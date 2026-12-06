@@ -1,0 +1,22 @@
+Date: 2026-12-06T18:59:32Z
+== Tests d'accès ==
+https://pokemonaca.netlify.app/api/sealed -> 000 0
+https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_6.json -> 000 0
+https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_6.json -> 000 0
+https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_6.json -> 000 0
+https://product-images.s3.cardmarket.com/ -> 000 0
+https://www.pkmcards.fr/products -> 000 0
+
+== Détail ==
+Code 000 = curl n'a pas pu établir la connexion : "curl: (56) CONNECT tunnel failed, response 403".
+Le proxy de sortie de la session cloud (allowlist réseau) refuse ces hôtes par politique :
+  pokemonaca.netlify.app, downloads.s3.cardmarket.com, product-images.s3.cardmarket.com, www.pkmcards.fr
+Aucun contournement tenté (consigne : signaler, ne pas router autrement).
+
+== Étape 3 (téléchargements) ==
+Aucun fichier téléchargé : aucune adresse n'a répondu 200.
+
+== Étape 4 (photos Cardmarket) ==
+Impossible : products_nonsingles_6.json non téléchargé (pas d'idProduct/idExpansion/idCategory disponibles),
+et product-images.s3.cardmarket.com bloqué lui aussi (403 proxy). Aucune forme d'adresse d'image n'a pu être testée.
+Listing racine product-images.s3.cardmarket.com : indisponible (même blocage).
