@@ -50,6 +50,7 @@ async function api(path, body) {
   return data;
 }
 
+/** Connexion. key = '' quand le serveur n'a pas de mot de passe. */
 export async function login(key) {
   const prev = S.key;
   S.key = key;
@@ -80,7 +81,7 @@ export function scheduleSync(ms = 1200) {
 }
 
 export async function syncNow() {
-  if (!S.key) return;
+  if (S.key == null) return;
   if (syncing) { again = true; return syncing; }
   syncing = (async () => {
     setS({ sync: { ...S.sync, state: 'syncing', error: null } });
@@ -213,7 +214,7 @@ function savePricesLocal() { idbSet('pm.prices', S.prices).catch(() => {}); }
 async function pushPrices() {
   const batch = pricesDirty; pricesDirty = {};
   savePricesLocal();
-  if (!S.key || !Object.keys(batch).length) return;
+  if (S.key == null || !Object.keys(batch).length) return;
   try { await api('/api/prices', { prices: batch }); }
   catch { pricesDirty = { ...batch, ...pricesDirty }; }
 }
@@ -251,7 +252,7 @@ export async function refreshPrices({ force = false } = {}) {
 // ---------- Démarrage ----------
 let started = false;
 export async function start() {
-  if (!S.key) return;
+  if (S.key == null) return;
   try {
     const local = await idbGet('pm.prices');
     if (local) setS({ prices: { ...local, ...S.prices } });

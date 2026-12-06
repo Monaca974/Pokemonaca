@@ -19,8 +19,8 @@ const TABS = [
 
 export default function App() {
   const key = useApp((s) => s.key);
-  useEffect(() => { if (key) start(); }, [key]);
-  if (!key) return <Login />;
+  useEffect(() => { if (key != null) start(); }, [key]);
+  if (key == null) return <Login />;
   return <Main />;
 }
 

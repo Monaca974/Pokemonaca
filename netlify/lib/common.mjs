@@ -39,10 +39,10 @@ export const json = (data, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-/** Renvoie une réponse d'erreur si le mot de passe est absent ou faux, sinon null. */
+/** Mot de passe facultatif : sans variable APP_PASSWORD, l'accès est libre. Sinon il doit correspondre. */
 export function checkAuth(req) {
   const pw = process.env.APP_PASSWORD;
-  if (!pw) return json({ error: "La variable APP_PASSWORD n'est pas configurée sur Netlify." }, 500);
+  if (!pw) return null;
   const got = req.headers.get('x-pm-key') || '';
   let diff = got.length ^ pw.length;
   for (let i = 0; i < Math.max(got.length, pw.length); i++) diff |= (got.charCodeAt(i) || 0) ^ (pw.charCodeAt(i) || 0);

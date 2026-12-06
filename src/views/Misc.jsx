@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login } from '../lib/store.js';
 import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
@@ -16,6 +16,7 @@ export function Settings() {
   const sync = useApp((s) => s.sync);
   const job = useApp((s) => s.priceJob);
   const n = useApp((s) => Object.keys(s.coll.cards).length);
+  const hasPw = useApp((s) => !!s.key);
   const [cleared, setCleared] = useState(false);
   return (
     <div className="page settings">
@@ -63,8 +64,8 @@ export function Settings() {
       </section>
 
       <section className="panel">
-        <h2 className="sec">Compte</h2>
-        <button className="btn danger ghost" onClick={logout}>Se déconnecter de cet appareil</button>
+        <h2 className="sec">Application</h2>
+        {hasPw ? <button className="btn danger ghost" onClick={logout}>Se déconnecter de cet appareil</button> : null}
         <p className="muted small">PokeMonaca v0.1 · étape 1 (cartes et valeur). Données des cartes : TCGdex. Prix : Cardmarket.</p>
       </section>
     </div>
@@ -88,12 +89,16 @@ export function Login() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
+  // Sans mot de passe côté serveur, on entre directement.
+  useEffect(() => { login('').catch(() => setChecking(false)); }, []);
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setErr(null);
     try { await login(pw); } catch (x) { setErr(x.message || 'Connexion impossible'); }
     setBusy(false);
   };
+  if (checking) return <div className="login"><img src="/icon-192.png" alt="" width="88" height="88" /></div>;
   return (
     <div className="login">
       <form onSubmit={submit}>

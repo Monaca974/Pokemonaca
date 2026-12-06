@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 process.env.PM_LOCAL_STORE ||= path.resolve('.local-store');
-process.env.APP_PASSWORD ||= 'test';
 const routes = {
   '/api/sync': (await import('../netlify/functions/sync.mjs')).default,
   '/api/prices': (await import('../netlify/functions/prices.mjs')).default,

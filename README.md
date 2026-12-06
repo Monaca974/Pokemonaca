@@ -8,12 +8,12 @@ Application personnelle de suivi de collection Pokémon (cartes françaises + sc
 ## Mise en ligne sur Netlify (une seule fois)
 
 1. Sur Netlify : **Add new project → Import an existing project → GitHub** et choisir le dépôt `Pokemonaca`.
-   Les réglages de build sont lus dans `netlify.toml` : il n'y a rien à modifier.
-2. Avant ou après le premier déploiement : **Project configuration → Environment variables → Add a variable**
-   - Key : `APP_PASSWORD`
-   - Value : le mot de passe de ton choix (il sera demandé une fois par appareil).
-   Puis **Deploys → Trigger deploy** pour que le mot de passe soit pris en compte.
-3. Ouvre l'adresse `https://<ton-site>.netlify.app` et connecte-toi.
+   Les réglages de build sont lus dans `netlify.toml` : il n'y a rien à modifier, clique sur **Deploy**.
+2. Ouvre l'adresse `https://<ton-site>.netlify.app` : l'app s'ouvre directement, sans mot de passe.
+
+Le site n'est pas référencé par les moteurs de recherche (`noindex` + `robots.txt`).
+Mot de passe facultatif : si tu ajoutes un jour une variable d'environnement `APP_PASSWORD` sur Netlify,
+l'app le demandera une fois par appareil.
 
 ## Installer sur l'iPhone
 
@@ -33,5 +33,5 @@ Ouvre l'adresse du site dans **Safari** → bouton Partager → **Sur l'écran d
 ```bash
 npm install
 npm run build
-APP_PASSWORD=test npm run local   # http://localhost:8888, données dans .local-store/
+npm run local   # http://localhost:8888, données dans .local-store/
 ```
