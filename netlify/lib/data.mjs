@@ -1,6 +1,6 @@
 import { store, today } from './common.mjs';
 import { mergeState, emptyState } from '../../src/lib/merge.js';
-import { summarize, compactPrice, qtyOf } from '../../src/lib/value.js';
+import { summarize, compactPrice, qtyOf, unitPrice, DEFAULT_SETTINGS } from '../../src/lib/value.js';
 import { variantsOf } from '../../src/lib/variants.js';
 import { fetchCardAny, pool } from '../../src/lib/tcgdexCore.js';
 
@@ -46,9 +46,9 @@ export async function snapshot(state, prices) {
 /** Rafraîchit depuis TCGdex les prix des cartes possédées, les plus anciens d'abord. */
 export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxAgeMs = 20 * 3600e3 } = {}) {
   const deadline = Date.now() + budgetMs;
-  const ids = Object.entries(state.cards || {})
-    .filter(([id, e]) => qtyOf(e) > 0 && Date.now() - (prices[id]?.f || 0) > maxAgeMs)
-    .map(([id]) => id)
+  const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const ids = [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
+    .filter((id) => Date.now() - (prices[id]?.f || 0) > maxAgeMs)
     .sort((a, b) => (prices[a]?.f || 0) - (prices[b]?.f || 0));
   let done = 0;
   await pool(ids, 6, async (id) => {
@@ -56,4 +56,22 @@ export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxA
     if (d) { prices[id] = compactPrice(d, variantsOf(d)); done++; }
   }, { deadline });
   return { done, pending: ids.length - done };
+}
+
+/** Cartes de la wishlist dont le prix est passé sous le prix cible (une alerte par carte et par prix). */
+export async function wishAlerts(state, prices) {
+  const s = store();
+  const sent = (await s.get('alerts-sent')) || {};
+  const settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
+  const hits = [];
+  for (const w of Object.values(state.lists || {})) {
+    if (w.kind !== 'wish' || w.del || !(w.target > 0)) continue;
+    const p = unitPrice(prices[w.id], w.vk, w.vt, settings.priceField);
+    if (p == null || p > w.target) { delete sent[w.id]; continue; }
+    if (sent[w.id] && sent[w.id] <= p + 0.005) continue; // déjà prévenu à ce prix ou moins
+    sent[w.id] = p;
+    hits.push({ ...w, price: p });
+  }
+  await s.setJSON('alerts-sent', sent);
+  return hits;
 }

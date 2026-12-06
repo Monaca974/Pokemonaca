@@ -66,20 +66,7 @@ export function Settings() {
       <section className="panel">
         <h2 className="sec">Application</h2>
         {hasPw ? <button className="btn danger ghost" onClick={logout}>Se déconnecter de cet appareil</button> : null}
-        <p className="muted small">PokeMonaca v0.1 · étape 1 (cartes et valeur). Données des cartes : TCGdex. Prix : Cardmarket.</p>
-      </section>
-    </div>
-  );
-}
-
-export function Sealed() {
-  return (
-    <div className="page">
-      <header className="page-head"><h1>Scellés</h1></header>
-      <section className="panel soon">
-        <Icon name="box" size={36} />
-        <h2>Arrive à l'étape 2</h2>
-        <p className="muted">Liste des displays, ETB, coffrets et petits produits français par set, avec quantité, prix et date d'achat, et relevé hebdomadaire des prix Cardmarket. Leur valeur s'ajoutera automatiquement au total de l'accueil.</p>
+        <p className="muted small">PokeMonaca v0.2. Données des cartes : TCGdex. Prix : Cardmarket.</p>
       </section>
     </div>
   );

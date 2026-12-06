@@ -5,12 +5,13 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, cardImage } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, settingsOf } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
 export default function CardSheet({ cardRef, idx, onClose }) {
   const entry = useApp((s) => s.coll.cards[cardRef.id]);
-  const owned = Object.values(entry?.q || {}).some((n) => n > 0);
+  const wished = useApp((s) => !!s.coll.lists[`wish:${cardRef.id}`] && !s.coll.lists[`wish:${cardRef.id}`].del);
+  const owned = Object.values(entry?.q || {}).some((n) => n > 0) || wished;
   const { data: card, error, loading, reload } = useAsync(async () => {
     const d = await getCard(cardRef.id, owned ? 20 * 3600e3 : 72 * 3600e3);
     if (owned) priceFromDetail(d);
@@ -85,6 +86,7 @@ function CardBody({ card, entry, idx }) {
           <a className="link-out" href={cm} target="_blank" rel="noreferrer">Voir sur Cardmarket <Icon name="external" size={15} /></a>
         </div>
       </div>
+      <CardActions card={card} entry={entry} base={baseVariants[0]} pe={pe} settings={settings} />
 
       <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket</small></h3>
       <ul className="variants">
@@ -211,5 +213,47 @@ function CopyForm({ card, variant, copy, onClose }) {
         <button type="submit" className="btn primary"><Icon name="check" size={16} /> Enregistrer</button>
       </div>
     </form>
+  );
+}
+
+function CardActions({ card, entry, base, pe, settings }) {
+  const wish = useApp((s) => s.coll.lists[`wish:${card.id}`]);
+  const lists = useApp((s) => s.coll.lists);
+  const cols = Object.values(lists).filter((l) => l.kind === 'col' && !l.del && l.rule?.type === 'manual');
+  const [showCols, setShowCols] = useState(false);
+  const wished = wish && !wish.del;
+  const owned = Object.values(entry?.q || {}).some((n) => n > 0);
+  const cur = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
+  return (
+    <div className="card-actions">
+      <div className="row-start">
+        <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} onClick={() => { setWish(card, base, !wished); if (!wished) priceFromDetail(card); }}>
+          <Icon name="heart" size={16} fill={wished} /> {wished ? 'Dans la wishlist' : 'Wishlist'}
+        </button>
+        <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={16} /> Collections</button>
+        {owned ? (
+          <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={16} /> {entry?.fs ? 'À vendre' : 'Marquer à vendre'}</button>
+        ) : null}
+      </div>
+      {wished ? (
+        <label className="field inline">
+          <span>Prix cible (actuel : {cur != null ? fmtEur(cur) : '—'})</span>
+          <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" defaultValue={wish.target ?? ''} onBlur={(e) => setWishTarget(card.id, e.target.value)} />
+        </label>
+      ) : null}
+      {showCols ? (
+        <div className="col-picker">
+          {cols.length ? cols.map((c) => {
+            const has = (c.cards || []).some((x) => x.id === card.id);
+            return (
+              <label key={c.id} className="toggle small-toggle">
+                <input type="checkbox" checked={has} onChange={() => toggleInCollection(c.id, card)} />
+                <span><strong>{c.name}</strong></span>
+              </label>
+            );
+          }) : <p className="muted small">Aucune collection manuelle. Crée-en une dans l'onglet Listes (les collections « Pokémon » se remplissent toutes seules).</p>}
+        </div>
+      ) : null}
+    </div>
   );
 }

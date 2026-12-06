@@ -9,6 +9,8 @@ const routes = {
   '/api/sync': (await import('../netlify/functions/sync.mjs')).default,
   '/api/prices': (await import('../netlify/functions/prices.mjs')).default,
   '/api/history': (await import('../netlify/functions/history.mjs')).default,
+  '/api/sealed': (await import('../netlify/functions/sealed.mjs')).default,
+  '/api/push': (await import('../netlify/functions/push.mjs')).default,
   '/api/daily': (await import('../netlify/functions/daily.mjs')).default,
 };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };

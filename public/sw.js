@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v2';
+const V = 'pm-v3';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
@@ -36,4 +36,19 @@ self.addEventListener('fetch', (e) => {
     );
   }
   e.respondWith(cacheFirst(req, SHELL));
+});
+
+// Alertes de prix
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { d = { title: 'PokeMonaca', body: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'PokeMonaca', { body: d.body, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = e.notification.data?.url || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => {
+    for (const c of list) if ('focus' in c) { c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

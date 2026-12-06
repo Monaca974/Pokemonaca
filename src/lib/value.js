@@ -76,7 +76,7 @@ export const qtyOf = (e) => Object.values(e?.q || {}).reduce((s, n) => s + (n > 
 
 /** Valeur d'une entrée de carte possédée. */
 export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
-  let value = 0, unpriced = 0, cost = 0, costKnown = 0;
+  let value = 0, unpriced = 0, cost = 0, costKnown = 0, costedValue = 0;
   const lines = [];
   for (const [vk, qty] of Object.entries(entry?.q || {})) {
     if (!(qty > 0)) continue;
@@ -86,10 +86,12 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
     const copies = (entry.c || []).filter((c) => c.vk === vk).slice(0, qty);
     let v = 0;
     for (const c of copies) {
-      if (num(c.gp)) v += c.gp;
-      else if (base != null) v += base * (settings.condAdjust && !c.gc ? COEF[c.cond] ?? 1 : 1);
+      let cv = 0;
+      if (num(c.gp)) cv = c.gp;
+      else if (base != null) cv = base * (settings.condAdjust && !c.gc ? COEF[c.cond] ?? 1 : 1);
       else unpriced++;
-      if (num(c.bp)) { cost += c.bp; costKnown++; }
+      v += cv;
+      if (num(c.bp)) { cost += c.bp; costKnown++; costedValue += cv; }
     }
     const rest = qty - copies.length;
     if (base != null) v += base * rest;
@@ -97,38 +99,44 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
     value += v;
     lines.push({ vk, qty, unit: base, value: v, manual: manual != null });
   }
-  return { value, unpriced, cost, costKnown, lines };
+  return { value, unpriced, cost, costKnown, costedValue, lines };
 }
 
 export function sealedValue(item) {
   const qty = item?.qty > 0 ? item.qty : 0;
   const unit = num(item?.mp) ?? num(item?.price);
-  const cost = (item?.lots || []).reduce((s, l) => s + (num(l.bp) || 0), 0);
-  return { qty, unit, value: unit ? unit * qty : 0, cost };
+  const lots = (item?.lots || []).filter((l) => num(l.bp));
+  const cost = lots.reduce((s, l) => s + l.bp, 0);
+  const costedQty = Math.min(qty, lots.reduce((s, l) => s + (l.qty || 1), 0));
+  return { qty, unit, value: unit ? unit * qty : 0, cost, costedValue: unit ? unit * costedQty : 0 };
 }
 
 /** Résumé global de la collection. */
 export function summarize(state, prices = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(state?.settings || {}) };
-  let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0;
+  let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0;
   const bySet = {};
   for (const [id, e] of Object.entries(state?.cards || {})) {
     const q = qtyOf(e);
     if (!q) continue;
     const r = cardValue(e, prices[id], settings);
-    cards += q; unique++; cardsValue += r.value; unpriced += r.unpriced; cardsCost += r.cost;
+    cards += q; unique++; cardsValue += r.value; unpriced += r.unpriced; cardsCost += r.cost; cardsCosted += r.costedValue;
     const s = (bySet[e.s] ||= { unique: 0, cards: 0, value: 0 });
     s.unique++; s.cards += q; s.value += r.value;
   }
-  let sealedCount = 0, sealedVal = 0, sealedCost = 0;
+  let sealedCount = 0, sealedVal = 0, sealedCost = 0, sealedCosted = 0;
+  const sealedBySet = {};
   for (const it of Object.values(state?.sealed || {})) {
     const r = sealedValue(it);
-    if (!r.qty) continue;
-    sealedCount += r.qty; sealedVal += r.value; sealedCost += r.cost;
+    if (!r.qty || it.del) continue;
+    sealedCount += r.qty; sealedVal += r.value; sealedCost += r.cost; sealedCosted += r.costedValue;
+    const k = it.s || '_';
+    sealedBySet[k] = (sealedBySet[k] || 0) + r.value;
   }
   return {
     cards, unique, cardsValue, unpriced, cardsCost,
-    sealedCount, sealedValue: sealedVal, sealedCost,
+    sealedCount, sealedValue: sealedVal, sealedCost, sealedBySet,
+    cost: cardsCost + sealedCost, costedValue: cardsCosted + sealedCosted,
     total: cardsValue + sealedVal, bySet,
   };
 }

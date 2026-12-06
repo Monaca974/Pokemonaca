@@ -19,6 +19,13 @@ const P = {
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   spark: 'M12 3l1.8 5.7L19.5 10l-5.7 1.8L12 17.5l-1.8-5.7L4.5 10l5.7-1.3z',
   chevron: 'M9 5l7 7-7 7',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  list2: 'M4 6h16M4 12h16M4 18h10',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+  copy2: 'M8 8h12v12H8zM4 16V4h12',
 };
 
 export default function Icon({ name, size = 20, stroke = 1.8, fill = false, className = '' }) {

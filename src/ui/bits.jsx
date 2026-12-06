@@ -20,10 +20,10 @@ export function CardImg({ src, alt, label, className = '', eager = false }) {
   );
 }
 
-export function Logo({ src, alt, className = '' }) {
+export function Logo({ src, alt, className = '', fallback }) {
   const [ok, setOk] = useState(true);
   const [ext, setExt] = useState('webp');
-  if (!src || !ok) return <div className={`logo-fallback ${className}`}>{alt}</div>;
+  if (!src || !ok) return fallback !== undefined ? fallback : <div className={`logo-fallback ${className}`}>{alt}</div>;
   return <img className={`logo ${className}`} src={`${src}.${ext}`} alt={alt} loading="lazy"
     onError={() => (ext === 'webp' ? setExt('png') : setOk(false))} />;
 }

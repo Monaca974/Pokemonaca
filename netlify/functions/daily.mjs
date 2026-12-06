@@ -1,7 +1,8 @@
 // Tâche quotidienne : met à jour les prix des cartes possédées, enregistre la valeur du jour
 // et garde une sauvegarde de la collection (30 derniers jours).
 import { store, today } from '../lib/common.mjs';
-import { loadState, loadPrices, refreshOwnedPrices, snapshot } from '../lib/data.mjs';
+import { loadState, loadPrices, refreshOwnedPrices, snapshot, wishAlerts } from '../lib/data.mjs';
+import { sendAll } from '../lib/push.mjs';
 
 export default async () => {
   const s = store();
@@ -10,6 +11,15 @@ export default async () => {
   const r = await refreshOwnedPrices(state, prices, { budgetMs: 20000 });
   await s.setJSON('prices', prices);
   const point = await snapshot(state, prices);
+
+  const hits = await wishAlerts(state, prices);
+  if (hits.length) {
+    const fmt = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    const body = hits.length === 1
+      ? `${hits[0].n} est à ${fmt(hits[0].price)} (ton prix cible : ${fmt(hits[0].target)}).`
+      : `${hits.length} cartes de ta wishlist sont sous ton prix cible : ${hits.slice(0, 3).map((h) => h.n).join(', ')}${hits.length > 3 ? '…' : ''}`;
+    try { await sendAll({ title: 'Alerte prix PokeMonaca', body, url: '/#/listes' }); } catch (e) { console.log('push', e.message); }
+  }
 
   await s.setJSON(`backup/${today()}`, state);
   const { blobs } = await s.list({ prefix: 'backup/' });

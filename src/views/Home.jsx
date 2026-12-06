@@ -7,6 +7,7 @@ import { fmtEur, fmtInt, ago } from '../lib/format.js';
 import { Progress, Logo } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
+import { ValueChart, Variations, Repartition } from './Stats.jsx';
 
 export default function Home({ idx, openCard }) {
   const coll = useApp((s) => s.coll);
@@ -41,6 +42,7 @@ export default function Home({ idx, openCard }) {
   return (
     <div className="page home">
       <section className="hero">
+        <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
         <p className="eyebrow">Valeur estimée de la collection</p>
         <p className="hero-value">{fmtEur(sum.total)}</p>
         <div className="split">
@@ -64,6 +66,15 @@ export default function Home({ idx, openCard }) {
         <div><strong>{fmtInt(new Set(Object.keys(sum.bySet).map((s) => idx?.[s]?.parent || s)).size)}</strong><span>sets entamés</span></div>
         <div><strong>{fmtInt(sum.sealedCount)}</strong><span>scellés</span></div>
       </section>
+      {sum.cost ? (
+        <section className="gain">
+          <div><small>Payé (achats renseignés)</small><strong>{fmtEur(sum.cost)}</strong></div>
+          <div><small>Valeur actuelle de ces achats</small><strong>{fmtEur(sum.costedValue)}</strong></div>
+          <div><small>Plus-value</small><strong className={sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}>
+            {sum.costedValue - sum.cost >= 0 ? '+' : ''}{fmtEur(sum.costedValue - sum.cost)}
+            <em> ({sum.cost ? Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100) : 0} %)</em></strong></div>
+        </section>
+      ) : null}
       {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
 
       {empty ? (
@@ -77,6 +88,7 @@ export default function Home({ idx, openCard }) {
         </section>
       ) : (
         <>
+          <ValueChart live={sum} />
           <section>
             <h2 className="sec">Mes cartes les plus précieuses</h2>
             <div className="hscroll">
@@ -89,6 +101,8 @@ export default function Home({ idx, openCard }) {
               {d.recent.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
             </div>
           </section>
+          <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />
+          <Repartition sum={sum} idx={idx} />
           <section>
             <h2 className="sec">Sets en cours</h2>
             <div className="sets">

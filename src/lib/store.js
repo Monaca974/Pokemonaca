@@ -192,6 +192,67 @@ export function addCustomVariant(card, variant) {
   });
 }
 
+// ---------- Scellés ----------
+const rid = () => Math.random().toString(36).slice(2, 10);
+const sealedBase = (m) => ({ id: m.id, s: m.s || null, type: m.type || 'autre', n: m.n, qty: 0, lots: [], custom: !!m.custom });
+
+/** Fixe la quantité possédée d'un produit scellé (m = { id, s, type, n }). */
+export function setSealedQty(m, qty) {
+  qty = Math.max(0, Math.min(999, qty | 0));
+  mutate('sealed', m.id, (e) => {
+    e = e || sealedBase(m);
+    if (qty > (e.qty || 0)) e.a = Date.now();
+    e.qty = qty; e.del = false;
+    return e;
+  });
+}
+
+export function updateSealed(m, patch) {
+  mutate('sealed', m.id, (e) => ({ ...(e || sealedBase(m)), ...patch }));
+}
+
+/** Ajoute ou modifie un achat (lot) : { id?, qty, bp (prix total payé), bd, note }. */
+export function saveLot(m, lot) {
+  mutate('sealed', m.id, (e) => {
+    e = e || sealedBase(m);
+    const l = { ...lot, id: lot.id || rid() };
+    const i = (e.lots || []).findIndex((x) => x.id === l.id);
+    e.lots = i >= 0 ? e.lots.map((x) => (x.id === l.id ? l : x)) : [...(e.lots || []), l];
+    const bought = e.lots.reduce((n, x) => n + (x.qty || 0), 0);
+    if ((e.qty || 0) < bought) { e.qty = bought; e.a = Date.now(); }
+    return e;
+  });
+}
+
+export function deleteLot(m, lotId) {
+  mutate('sealed', m.id, (e) => ({ ...e, lots: (e.lots || []).filter((x) => x.id !== lotId) }));
+}
+
+export function addCustomSealed({ n, s, type }) {
+  const id = `custom:${rid()}`;
+  mutate('sealed', id, () => ({ ...sealedBase({ id, s, type, n, custom: true }), qty: 1, a: Date.now() }));
+  return id;
+}
+
+export function removeSealed(id) {
+  mutate('sealed', id, (e) => ({ ...e, qty: 0, lots: [], del: true }));
+}
+
+/** Prix relevés chaque semaine (public/data/sealed-prices.json) recopiés dans les produits possédés. */
+export async function loadSealedPrices() {
+  try {
+    const r = await fetch('/data/sealed-prices.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const file = await r.json();
+    for (const [id, p] of Object.entries(file.prices || {})) {
+      const e = S.coll.sealed[id];
+      if (!e || !(e.qty > 0) || !(p.price > 0)) continue;
+      if (e.price === p.price && e.pu === p.date) continue;
+      mutate('sealed', id, (x) => ({ ...x, price: p.price, pu: p.date, src: p.src || 'Cardmarket' }));
+    }
+  } catch { /* hors ligne */ }
+}
+
 export function updateSettings(patch) {
   const settings = { ...settingsOf(), ...patch, t: Date.now() };
   S = { ...S, coll: { ...S.coll, settings } };
@@ -233,9 +294,9 @@ export function priceFromDetail(detail) {
 export async function refreshPrices({ force = false } = {}) {
   if (S.priceJob) return;
   const maxAge = force ? 0 : 20 * 3600e3;
-  const ids = Object.entries(S.coll.cards)
-    .filter(([id, e]) => qtyOf(e) > 0 && Date.now() - (S.prices[id]?.f || 0) > maxAge)
-    .map(([id]) => id);
+  const wanted = Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const ids = [...new Set([...Object.entries(S.coll.cards).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
+    .filter((id) => Date.now() - (S.prices[id]?.f || 0) > maxAge);
   if (!ids.length) return;
   setS({ priceJob: { done: 0, total: ids.length } });
   let done = 0;
@@ -268,6 +329,76 @@ export async function start() {
     savePricesLocal();
   } catch { /* hors ligne */ }
   refreshPrices();
+  loadSealedPrices();
   window.addEventListener('online', () => { syncNow(); refreshPrices(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncNow(); refreshPrices(); } });
+}
+
+// ---------- Historique ----------
+export async function fetchHistory() {
+  const { history } = await api('/api/history');
+  return history || [];
+}
+
+// ---------- Listes : wishlist, collections, à vendre ----------
+const briefOf = (card) => ({ n: card.name || card.n, s: card.set?.id || card.s || null, l: card.localId ?? card.l, img: card.image || card.img || null });
+
+export function setWish(card, variant, on, target) {
+  mutate('lists', `wish:${card.id}`, (e) => ({
+    ...(e || {}), kind: 'wish', id: card.id, ...briefOf(card),
+    vk: variant?.key || e?.vk || null, vt: variant?.type || e?.vt || 'normal',
+    target: target === undefined ? e?.target ?? null : target, del: !on,
+  }));
+}
+
+export function setWishTarget(cardId, target) {
+  mutate('lists', `wish:${cardId}`, (e) => ({ ...e, target: +target > 0 ? +(+target).toFixed(2) : null }));
+}
+
+export function createCollection({ name, rule }) {
+  const id = `col:${rid()}`;
+  mutate('lists', id, () => ({ kind: 'col', id, name, rule: rule || { type: 'manual' }, cards: [], del: false }));
+  return id;
+}
+
+export function updateCollection(id, patch) {
+  mutate('lists', id, (e) => ({ ...e, ...patch }));
+}
+
+export function toggleInCollection(colId, card) {
+  mutate('lists', colId, (e) => {
+    const has = (e.cards || []).some((c) => c.id === card.id);
+    return { ...e, cards: has ? e.cards.filter((c) => c.id !== card.id) : [...(e.cards || []), { id: card.id, ...briefOf(card) }] };
+  });
+}
+
+export function setForSale(card, on) {
+  mutate('cards', card.id, (e) => {
+    e = e || baseEntry(card);
+    e.fs = !!on;
+    return e;
+  });
+}
+
+// ---------- Notifications ----------
+export async function pushStatus() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub ? 'on' : 'off';
+}
+
+export async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications refusées. Autorise-les dans les réglages de l’iPhone (Notifications > PokeMonaca).');
+  const { publicKey } = await api('/api/push');
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (publicKey.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await api('/api/push', { subscription: sub.toJSON() });
+}
+
+export async function testPush() {
+  return api('/api/push', { test: true });
 }
