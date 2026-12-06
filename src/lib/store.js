@@ -195,13 +195,14 @@ export function addCustomVariant(card, variant) {
 
 // ---------- Scellés ----------
 const rid = () => Math.random().toString(36).slice(2, 10);
-const sealedBase = (m) => ({ id: m.id, p: m.p || null, s: m.s || null, type: m.type || 'autre', n: m.n, qty: 0, lots: [], custom: !!m.custom });
+const sealedBase = (m) => ({ id: m.id, p: m.p || null, s: m.s || null, type: m.type || 'autre', n: m.n, img: m.img || null, qty: 0, lots: [], custom: !!m.custom });
 
 /** Fixe la quantité possédée d'un produit scellé (m = { id, s, type, n }). */
 export function setSealedQty(m, qty) {
   qty = Math.max(0, Math.min(999, qty | 0));
   mutate('sealed', m.id, (e) => {
     e = e || sealedBase(m);
+    if (m.img && !e.img) e.img = m.img;
     if (qty > (e.qty || 0)) e.a = Date.now();
     e.qty = qty; e.del = false;
     return e;

@@ -459,8 +459,8 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .ptile { display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px; align-content: start; }
 .ptile.has { border-color: rgba(244, 198, 106, .45); box-shadow: 0 0 24px -14px rgba(244, 198, 106, .6); }
 .ptile-art { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 35%, var(--surface3), var(--bg2)); display: grid; place-items: center; }
-.ptile-art img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
-.ptile:not(.has) .ptile-art img { filter: saturate(.55) brightness(.8); }
+.ptile-art img { width: 100%; height: 100%; object-fit: contain; padding: 8px; filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+.ptile:not(.has) .ptile-art img { filter: saturate(.6) brightness(.75) drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
 .ptile-ph { display: grid; justify-items: center; gap: 8px; color: var(--faint); width: 70%; }
 .ptile-ph .logo { max-height: 34px; opacity: .6; }
 .ptile-name { text-align: left; font-weight: 700; font-size: 13px; line-height: 1.3; min-height: 34px; }
@@ -475,5 +475,5 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .sealed-photo { display: grid; gap: 8px; justify-items: center; }
 .sealed-photo-art { width: min(60vw, 240px); aspect-ratio: 1; border-radius: 16px; overflow: hidden; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 35%, var(--surface3), var(--bg2)); border: 1px solid var(--line); }
-.sealed-photo-art img { width: 100%; height: 100%; object-fit: cover; }
+.sealed-photo-art img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
 .sealed-photo-art .ptile-ph { width: 60%; }

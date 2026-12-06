@@ -29,9 +29,12 @@ function useCatalogTree(tree, catalog) {
   }, [tree, catalog]);
 }
 
+/** Photo du produit : la tienne, sinon celle du catalogue (version française), sinon une icône. */
 function ProductArt({ m, e, logo, size = 34 }) {
-  const url = sealedPhotoUrl(e);
-  return url ? <img src={url} alt="" loading="lazy" /> : (
+  const url = sealedPhotoUrl(e) || m.img || e?.img || null;
+  const [bad, setBad] = useState(null);
+  if (url && bad !== url) return <img src={url} alt="" loading="lazy" onError={() => setBad(url)} />;
+  return (
     <span className="ptile-ph"><Icon name="box" size={size} />{logo ? <Logo src={logo} alt="" fallback={null} /> : null}<small>{TYPES[m.type]?.label}</small></span>
   );
 }
@@ -106,7 +109,7 @@ function Mine({ owned, idx, sp, onOpen }) {
           {items.map((e) => {
             const r = sealedValue(e, sp.prices[e.p]);
             const st = idx?.[e.s];
-            const photo = sealedPhotoUrl(e);
+            const photo = sealedPhotoUrl(e) || e.img;
             return (
               <li key={e.id}>
                 <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n })}>
@@ -293,9 +296,9 @@ function SealedSheet({ meta, idx, sp, onClose }) {
     <Sheet onClose={onClose} title={item.n}>
       <div className="sheet-body">
         <div className="sealed-photo">
-          <div className="sealed-photo-art">{photo ? <img src={photo} alt={item.n} /> : <ProductArt m={item} e={null} logo={st?.logo} size={48} />}</div>
+          <div className="sealed-photo-art">{photo ? <img src={photo} alt={item.n} /> : <ProductArt m={{ ...item, img: item.img || meta.img }} e={null} logo={st?.logo} size={48} />}</div>
           <div className="row-start">
-            <button className="btn ghost small" onClick={() => fileRef.current?.click()}><Icon name="edit" size={16} /> {photo ? 'Changer la photo' : 'Ajouter une photo'}</button>
+            <button className="btn ghost small" onClick={() => fileRef.current?.click()}><Icon name="edit" size={16} /> {photo ? 'Changer ma photo' : 'Utiliser ma photo'}</button>
             {photo ? <button className="btn ghost small" onClick={() => removeSealedPhoto(meta)}><Icon name="trash" size={16} /> Retirer</button> : null}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
           </div>

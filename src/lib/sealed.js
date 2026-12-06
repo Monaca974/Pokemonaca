@@ -82,7 +82,7 @@ export const genericSetId = (serieId) => `x-${serieId}`;
 export function productsFor(st, catalog) {
   const list = st.generic ? catalog?.generic?.[st.serieId] : catalog?.sets?.[st.id];
   if (list?.length) {
-    return list.map((x) => ({ id: x.id, p: x.p, s: st.generic ? null : st.id, type: x.t, short: x.n, n: st.generic ? x.n : `${x.n} · ${st.name}`, en: x.en }));
+    return list.map((x) => ({ id: x.id, p: x.p, s: st.generic ? null : st.id, type: x.t, short: x.n, n: st.generic ? x.n : `${x.n} · ${st.name}`, en: x.en, img: x.img || null }));
   }
   if (st.generic) return [];
   return lineup(st).map((type) => ({ id: productId(st.id, type), s: st.id, type, n: productName(type, st.name), short: TYPES[type].label }));
