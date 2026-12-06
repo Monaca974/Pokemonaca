@@ -28,8 +28,9 @@ export async function mergePrices(incoming) {
 }
 
 /** Enregistre (ou remplace) le point du jour dans l'historique de valeur. */
-export async function snapshot(state, prices) {
-  const s = summarize(state, prices);
+export async function snapshot(state, prices, sealedPrices) {
+  if (!sealedPrices) sealedPrices = ((await store().get('cm-sealed')) || {}).prices || {};
+  const s = summarize(state, prices, sealedPrices);
   const hist = (await store().get('history')) || [];
   const d = today();
   const point = {

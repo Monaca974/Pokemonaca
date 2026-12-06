@@ -102,17 +102,27 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
   return { value, unpriced, cost, costKnown, costedValue, lines };
 }
 
-export function sealedValue(item) {
-  const qty = item?.qty > 0 ? item.qty : 0;
-  const unit = num(item?.mp) ?? num(item?.price);
+const FR_FRESH_MS = 30 * 864e5;
+
+/** Valeur d'un produit scellé. Prix : manuel > prix FR relevé (< 30 j) > Cardmarket du jour > dernier prix FR connu. */
+export function sealedValue(item, cm) {
+  const qty = item?.qty > 0 && !item?.del ? item.qty : 0;
+  const fr = num(item?.price);
+  const frFresh = fr && item?.pu && Date.now() - Date.parse(item.pu) < FR_FRESH_MS;
+  const cmUnit = cm ? num(cm.t) ?? num(cm.a) ?? num(cm.l) : null;
+  let unit = null, src = null;
+  if (num(item?.mp)) { unit = item.mp; src = 'manuel'; }
+  else if (frFresh) { unit = fr; src = item.src || 'Prix FR'; }
+  else if (cmUnit) { unit = cmUnit; src = 'Cardmarket'; }
+  else if (fr) { unit = fr; src = item.src || 'Prix FR'; }
   const lots = (item?.lots || []).filter((l) => num(l.bp));
   const cost = lots.reduce((s, l) => s + l.bp, 0);
   const costedQty = Math.min(qty, lots.reduce((s, l) => s + (l.qty || 1), 0));
-  return { qty, unit, value: unit ? unit * qty : 0, cost, costedValue: unit ? unit * costedQty : 0 };
+  return { qty, unit, src, value: unit ? unit * qty : 0, cost, costedValue: unit ? unit * costedQty : 0 };
 }
 
 /** Résumé global de la collection. */
-export function summarize(state, prices = {}) {
+export function summarize(state, prices = {}, sealedPrices = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(state?.settings || {}) };
   let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0;
   const bySet = {};
@@ -127,8 +137,8 @@ export function summarize(state, prices = {}) {
   let sealedCount = 0, sealedVal = 0, sealedCost = 0, sealedCosted = 0;
   const sealedBySet = {};
   for (const it of Object.values(state?.sealed || {})) {
-    const r = sealedValue(it);
-    if (!r.qty || it.del) continue;
+    const r = sealedValue(it, sealedPrices[it.p]);
+    if (!r.qty) continue;
     sealedCount += r.qty; sealedVal += r.value; sealedCost += r.cost; sealedCosted += r.costedValue;
     const k = it.s || '_';
     sealedBySet[k] = (sealedBySet[k] || 0) + r.value;

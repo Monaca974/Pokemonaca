@@ -3,14 +3,17 @@
 import { store, today } from '../lib/common.mjs';
 import { loadState, loadPrices, refreshOwnedPrices, snapshot, wishAlerts } from '../lib/data.mjs';
 import { sendAll } from '../lib/push.mjs';
+import { refreshSealedPrices, loadSealedPrices } from '../lib/cmprices.mjs';
 
 export default async () => {
   const s = store();
   const state = await loadState();
   const prices = await loadPrices();
-  const r = await refreshOwnedPrices(state, prices, { budgetMs: 20000 });
+  let sealedPrices;
+  try { sealedPrices = await refreshSealedPrices(); } catch (e) { console.log('cm-sealed', e.message); sealedPrices = await loadSealedPrices({ refreshIfOlderThanH: 1e9 }); }
+  const r = await refreshOwnedPrices(state, prices, { budgetMs: 15000 });
   await s.setJSON('prices', prices);
-  const point = await snapshot(state, prices);
+  const point = await snapshot(state, prices, sealedPrices.prices);
 
   const hits = await wishAlerts(state, prices);
   if (hits.length) {

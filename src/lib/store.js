@@ -20,6 +20,7 @@ let S = {
   prices: {},
   sync: { state: 'idle', at: LS.get('pm.syncAt', null), error: null },
   priceJob: null, // { done, total }
+  sealedPrices: LS.get('pm.sp', { at: null, prices: {} }),
 };
 const subs = new Set();
 const emit = () => subs.forEach((f) => f());
@@ -194,7 +195,7 @@ export function addCustomVariant(card, variant) {
 
 // ---------- Scellés ----------
 const rid = () => Math.random().toString(36).slice(2, 10);
-const sealedBase = (m) => ({ id: m.id, s: m.s || null, type: m.type || 'autre', n: m.n, qty: 0, lots: [], custom: !!m.custom });
+const sealedBase = (m) => ({ id: m.id, p: m.p || null, s: m.s || null, type: m.type || 'autre', n: m.n, qty: 0, lots: [], custom: !!m.custom });
 
 /** Fixe la quantité possédée d'un produit scellé (m = { id, s, type, n }). */
 export function setSealedQty(m, qty) {
@@ -330,6 +331,7 @@ export async function start() {
   } catch { /* hors ligne */ }
   refreshPrices();
   loadSealedPrices();
+  api('/api/sealed-prices').then((sp) => { if (sp?.prices) { LS.set('pm.sp', sp); setS({ sealedPrices: sp }); } }).catch(() => {});
   window.addEventListener('online', () => { syncNow(); refreshPrices(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncNow(); refreshPrices(); } });
 }
@@ -402,3 +404,23 @@ export async function enablePush() {
 export async function testPush() {
   return api('/api/push', { test: true });
 }
+
+// ---------- Photos des scellés ----------
+/** Réduit une photo (fichier) à 900 px de large en JPEG, puis l'envoie au serveur. */
+export async function uploadSealedPhoto(m, file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+  const res = await fetch(`/api/photo?id=${encodeURIComponent(m.id)}`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-pm-key': S.key || '' }, body: blob });
+  if (!res.ok) throw new Error('Envoi de la photo impossible');
+  mutate('sealed', m.id, (e) => ({ ...(e || sealedBase(m)), photo: Date.now() }));
+}
+
+export function removeSealedPhoto(m) {
+  mutate('sealed', m.id, (e) => ({ ...e, photo: null }));
+}
+
+export const sealedPhotoUrl = (e) => (e?.photo ? `/api/photo?id=${encodeURIComponent(e.id)}&v=${e.photo}` : null);

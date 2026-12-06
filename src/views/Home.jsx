@@ -13,10 +13,11 @@ export default function Home({ idx, openCard }) {
   const coll = useApp((s) => s.coll);
   const prices = useApp((s) => s.prices);
   const job = useApp((s) => s.priceJob);
+  const sp = useApp((s) => s.sealedPrices.prices);
   const settings = useApp(settingsOf);
 
   const d = useMemo(() => {
-    const sum = summarize(coll, prices);
+    const sum = summarize(coll, prices, sp);
     const owned = Object.entries(coll.cards).filter(([, e]) => qtyOf(e) > 0)
       .map(([id, e]) => ({ id, e, value: cardValue(e, prices[id], settings).value }));
     const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 12);
@@ -32,7 +33,7 @@ export default function Home({ idx, openCard }) {
     let latest = null;
     for (const o of owned) { const u = prices[o.id]?.u; if (u && (!latest || u > latest)) latest = u; }
     return { sum, top, recent, sets, latest };
-  }, [coll, prices, settings, idx]);
+  }, [coll, prices, settings, idx, sp]);
 
   const { sum } = d;
   const cardsShare = sum.total ? (sum.cardsValue / sum.total) * 100 : 100;

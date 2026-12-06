@@ -15,10 +15,10 @@ export const TYPES = {
   minitin: { label: 'Mini Tin', group: 'petits' },
   deck: { label: 'Deck à thème / Starter', group: 'petits' },
   kit: { label: 'Kit du dresseur', group: 'petits' },
-  autre: { label: 'Autre produit', group: 'petits' },
+  autre: { label: 'Carton, display ou lot de produits', group: 'displays' },
 };
 
-export const GROUPS = { displays: 'Displays', coffrets: 'ETB et coffrets', petits: 'Petits produits' };
+export const GROUPS = { displays: 'Displays et cartons', coffrets: 'ETB et coffrets', petits: 'Petits produits' };
 
 // Extensions « spéciales » : pas de display 36, mais ETB, coffrets, tripacks…
 const SPECIAL = new Set([
@@ -66,4 +66,24 @@ export function productName(type, setName) {
 export function cardmarketSealedUrl(name) {
   const q = name.replace(/\(ETB\)|·/g, ' ').replace(/\s+/g, ' ').trim();
   return `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(q)}`;
+}
+
+// ---------- Catalogue complet (Cardmarket, noms traduits) ----------
+let catalogPromise = null;
+export function getSealedCatalog() {
+  return (catalogPromise ||= fetch('/data/sealed-catalog.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => { catalogPromise = null; return null; }));
+}
+
+export const genericSetId = (serieId) => `x-${serieId}`;
+
+/** Produits d'un set : catalogue complet si disponible, sinon modèles standards. */
+export function productsFor(st, catalog) {
+  const list = st.generic ? catalog?.generic?.[st.serieId] : catalog?.sets?.[st.id];
+  if (list?.length) {
+    return list.map((x) => ({ id: x.id, p: x.p, s: st.generic ? null : st.id, type: x.t, short: x.n, n: st.generic ? x.n : `${x.n} · ${st.name}`, en: x.en }));
+  }
+  if (st.generic) return [];
+  return lineup(st).map((type) => ({ id: productId(st.id, type), s: st.id, type, n: productName(type, st.name), short: TYPES[type].label }));
 }

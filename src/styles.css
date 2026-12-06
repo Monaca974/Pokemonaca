@@ -467,3 +467,13 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .ptile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .ptile-foot .stepper button { width: 36px; height: 38px; }
 .ptile-foot .stepper span { min-width: 20px; font-size: 15px; }
+
+.ptile-ph small { font-size: 11px; font-weight: 700; text-align: center; line-height: 1.2; color: var(--muted); }
+.ptile-name small { font-weight: 500; }
+.ptile-price { font-family: var(--f-num); font-weight: 600; color: var(--gold2); white-space: nowrap; }
+.sphoto { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
+.sealed-photo { display: grid; gap: 8px; justify-items: center; }
+.sealed-photo-art { width: min(60vw, 240px); aspect-ratio: 1; border-radius: 16px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, var(--surface3), var(--bg2)); border: 1px solid var(--line); }
+.sealed-photo-art img { width: 100%; height: 100%; object-fit: cover; }
+.sealed-photo-art .ptile-ph { width: 60%; }
