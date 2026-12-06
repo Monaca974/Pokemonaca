@@ -157,3 +157,165 @@ for serie, products in cat['generic'].items():
 total = sum(len(v) for v in cat['sets'].values()) + sum(len(v) for v in cat['generic'].values())
 json.dump(cat, open(CAT, 'w'), ensure_ascii=False, separators=(',', ':'))
 print(f'photos FR rattachées : {done} / {total} produits ({len(items)} produits lus sur pkmcards.fr)')
+
+
+# ---------- Compléments : photos TCGplayer (version anglaise), via le catalogue public tcgcsv.com ----------
+import glob, subprocess
+
+
+def tcg_sealed():
+    d = os.path.join(CACHE, 'tcgcsv')
+    os.makedirs(d, exist_ok=True)
+    gp = os.path.join(d, 'groups.json')
+    if not os.path.exists(gp) or time.time() - os.path.getmtime(gp) > 7 * 86400:
+        subprocess.run(['curl', '-s', '-m', '60', '-o', gp, 'https://tcgcsv.com/tcgplayer/3/groups'], check=True)
+    groups = {g['groupId']: g['name'] for g in json.load(open(gp))['results']}
+    out = []
+    for gid, gname in groups.items():
+        p = os.path.join(d, f'{gid}.json')
+        if not os.path.exists(p) or time.time() - os.path.getmtime(p) > 7 * 86400:
+            subprocess.run(['curl', '-s', '-m', '60', '-o', p, f'https://tcgcsv.com/tcgplayer/3/{gid}/products'])
+            time.sleep(0.3)
+        try:
+            res = json.load(open(p)).get('results', [])
+        except Exception:
+            continue
+        for x in res:
+            ext = {e['name'] for e in x.get('extendedData', [])}
+            if 'Number' in ext or 'Rarity' in ext or not x.get('imageUrl'):
+                continue
+            out.append({'name': x['name'], 'group': gname, 'img': x['imageUrl'].replace('_200w', '_400w')})
+    return out
+
+
+PHRASES = [('pokemon center', 'pokemoncenter'), ('ultra premium', 'ultrapremium'), ('super premium', 'superpremium'),
+           ('elite trainer box', 'etb'), ('booster box', 'boosterbox'), ('booster display box', 'boosterbox'), ('booster bundle', 'boosterbundle'),
+           ('build battle stadium', 'buildbattlestadium'), ('build battle box', 'buildbattle'), ('mini tins', 'minitin'), ('mini tin', 'minitin'),
+           ('3 pack blister', 'tripack'), ('2 pack blister', 'duopack'), ('1 pack blister', 'onepack'), ('premium checklane blister', 'premiumchecklane'),
+           ('checklane blister', 'checklane'), ('sleeved booster', 'sleeved'), ('booster pack', 'booster'), ('booster box 18 boosters', 'halfbox'), ('booster box case', 'boxcase'), ('tech sticker collection', 'sticker'),
+           ('premium figure collection', 'premiumfigure'), ('figure collection', 'figure'), ('premium collection', 'premiumcoll'),
+           ('poster collection', 'poster'), ('binder collection', 'binder'), ('surprise box', 'surprise'), ('battle deck', 'battledeck'),
+           ('theme deck', 'themedeck'), ('collector chest', 'chest'), ('special collection', 'specialcoll'), ('knock out collection', 'knockout'),
+           ('booster bundle display', 'bundledisplay'), ('mini tin display', 'tindisplay')]
+TYPE_TOK = {p[1] for p in PHRASES} | {'booster', 'tin', 'collection', 'box', 'deck', 'case', 'display', 'blister'}
+DROP = {'pokemon', 'the', 'of', 'and', 'pack', 'version', 'international', 'retail', 'tcg', 'set', 'enhanced', 'cards', 'card'}
+
+
+def toks(name, set_en=''):
+    n = norm(name.replace('&', ' '))
+    if set_en:
+        n = re.sub(r'(^| )' + re.escape(norm(set_en)) + r'( |$)', ' ', n)
+    for a, b in PHRASES:
+        n = re.sub(r'(^| )' + a + r'( |$)', f' {b} ', n)
+    return {w for w in n.split() if w not in DROP}
+
+
+def group_key(g):
+    g = re.sub(r'^(SVE|MEE|SV|SWSH|SM|XY|ME|BW)\d*\s*[:\-]\s*', '', g)
+    return norm(g.replace('SM - ', '').replace('XY - ', ''))
+
+
+tcg = tcg_sealed()
+extras_sets = json.load(open(os.path.join(ROOT, 'public/data/extras.json')))['sets']
+by_group = {}
+for t in tcg:
+    by_group.setdefault(group_key(t['group']), []).append(t)
+en_name = {}
+for sid in cat['sets']:
+    p = os.path.join(CACHE, f'en_set_{sid}.json')
+    if os.path.exists(p):
+        d = json.load(open(p)) or {}
+        en_name[sid] = d.get('name', '')
+
+
+def best(p, pool, set_en, strict):
+    a = toks(p.get('en') or '', set_en)
+    if not a:
+        return None
+    at = a & TYPE_TOK
+    top, score = None, 0
+    for t in pool:
+        b = toks(t['name'], set_en)
+        if (b & TYPE_TOK) != at:  # même type de produit exactement
+            continue
+        if {'case', 'display'} & b - a:
+            continue
+        s = len(a & b) / len(a | b)
+        if s > score:
+            top, score = t, s
+    return top if score >= (0.75 if strict else 0.6) else None
+
+
+def gtoks(s):
+    return {w for w in norm(s.replace('&', ' and ')).split() if w not in {'and', 'ex', 'the', 'pokemon'}}
+
+
+def pool_for(set_en):
+    if not set_en:
+        return []
+    if norm(set_en) in by_group:
+        return by_group[norm(set_en)]
+    a = gtoks(set_en)
+    best_k, best_s = None, 0
+    for k in by_group:
+        b = gtoks(k)
+        sc = len(a & b) / len(a | b) if a | b else 0
+        if sc > best_s:
+            best_k, best_s = k, sc
+    return by_group[best_k] if best_s >= 0.8 else []
+
+
+# Produits standards : une photo du même type dans le même set convient (même illustration d'extension)
+FALLBACK = {'etb': ['etb'], 'boosterbox': ['boosterbox'], 'booster': ['booster'], 'boosterbundle': ['boosterbundle'],
+            'buildbattle': ['buildbattle'], 'sleeved': ['sleeved', 'booster']}
+
+
+def fallback(p, pool, set_en):
+    a = toks(p.get('en') or '', set_en)
+    at = a & TYPE_TOK
+    if len(at) != 1 and not ({'pokemoncenter', 'etb'} == at):
+        return None
+    kind = 'etb' if 'etb' in at else next(iter(at))
+    for want in FALLBACK.get(kind, []):
+        for t in pool:
+            b = toks(t['name'], set_en)
+            bt = b & TYPE_TOK
+            if want in bt and len(bt) == 1 + ('pokemoncenter' in bt) and (('pokemoncenter' in at) == ('pokemoncenter' in bt) or kind != 'etb'):
+                return t
+    return None
+
+
+# Correspondances que les noms ne permettent pas de deviner (nom Cardmarket -> nom TCGplayer)
+MANUAL = {
+    '30th Celebration: Espeon ex Ultra-Premium Collection': '30th Celebration Ultra-Premium Collection [Day]',
+    '30th Celebration: Umbreon ex Ultra-Premium Collection': '30th Celebration Ultra-Premium Collection [Night]',
+}
+tcg_by_name = {t['name']: t for t in tcg}
+
+added = 0
+for products in list(cat['sets'].values()) + list(cat['generic'].values()):
+    for p in products:
+        t = tcg_by_name.get(MANUAL.get(p.get('en'), ''))
+        if t and not p.get('img'):
+            p['img'] = t['img']; p['imgEn'] = 1; added += 1
+for sid, products in cat['sets'].items():
+    set_en = en_name.get(sid, '') or (extras_sets.get(sid) or {}).get('name', '')
+    pool = pool_for(set_en)
+    for p in products:
+        if p.get('img'):
+            continue
+        t = (best(p, pool, set_en, strict=False) if pool else None) or best(p, tcg, '', strict=True) or (fallback(p, pool, set_en) if pool else None)
+        if t:
+            p['img'] = t['img']; p['imgEn'] = 1; added += 1
+misc = by_group.get(group_key('Miscellaneous Cards & Products'), []) + tcg
+for serie, products in cat['generic'].items():
+    for p in products:
+        if p.get('img'):
+            continue
+        t = best(p, misc, '', strict=True)
+        if t:
+            p['img'] = t['img']; p['imgEn'] = 1; added += 1
+
+json.dump(cat, open(CAT, 'w'), ensure_ascii=False, separators=(',', ':'))
+withimg = sum(1 for v in list(cat['sets'].values()) + list(cat['generic'].values()) for p in v if p.get('img'))
+print(f'photos TCGplayer ajoutées : {added} ; total avec photo : {withimg} / {total}')
