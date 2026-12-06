@@ -1,5 +1,9 @@
 // Prix et valeur de la collection. Module partagé app + fonctions Netlify.
 import { typeOfKey } from './variants.js';
+import { FIRST_ED_RATIO, FIRST_ED_DEFAULT } from './editions.js';
+
+/** Version du format des prix : une entrée plus ancienne est recalculée. */
+export const PRICE_VERSION = 2;
 
 export const PRICE_FIELDS = {
   trend: { label: 'Prix tendance', short: 'Tendance', k: 't' },
@@ -24,14 +28,26 @@ export const DEFAULT_SETTINGS = { t: 0, priceField: 'trend', condAdjust: true };
 
 const num = (x) => (typeof x === 'number' && isFinite(x) && x > 0 ? x : null);
 
+// Le prix tendance de Cardmarket est parfois aberrant (0,02 € pour une carte dont la moyenne est de 470 €) :
+// dans ce cas on prend la moyenne 7 jours, sinon la moyenne 30 jours.
+function sane(t, a7, a30) {
+  const ref = a30 || a7;
+  if (!t || !ref || t >= ref * 0.2) return t;
+  return a7 && a7 >= ref * 0.2 ? a7 : ref;
+}
+
 function pick(cm) {
   if (!cm) return null;
+  const a7 = num(cm.avg7), a30 = num(cm.avg30), a7H = num(cm['avg7-holo']), a30H = num(cm['avg30-holo']);
   return {
     p: cm.idProduct || null,
-    t: num(cm.trend), a30: num(cm.avg30), a7: num(cm.avg7), a1: num(cm.avg1), l: num(cm.low),
-    tH: num(cm['trend-holo']), a30H: num(cm['avg30-holo']), a7H: num(cm['avg7-holo']), a1H: num(cm['avg1-holo']), lH: num(cm['low-holo']),
+    t: sane(num(cm.trend), a7, a30), a30, a7, a1: num(cm.avg1), l: num(cm.low),
+    tH: sane(num(cm['trend-holo']), a7H, a30H), a30H, a7H, a1H: num(cm['avg1-holo']), lH: num(cm['low-holo']),
   };
 }
+
+const mp = (x) => (x && typeof x === 'object' ? num(x.marketPrice) : num(x));
+const isFirstEd = (vk) => /(^|-)1re-edition(-|$)/.test(vk);
 
 /** Prix compact d'une carte à partir de son détail TCGdex (un prix par produit Cardmarket distinct). */
 export function compactPrice(detail, variants) {
@@ -47,6 +63,26 @@ export function compactPrice(detail, variants) {
     });
     if (Object.keys(v).length) out.v = v;
   }
+  out.k = PRICE_VERSION;
+  if (detail?.id) out.s = detail.id.slice(0, detail.id.lastIndexOf('-'));
+  // Écarts TCGplayer propres à la carte : 1re édition / illimitée, holo / normale
+  const tp = detail?.pricing?.tcgplayer || {};
+  const ratio = (a, b) => { const x = mp(tp[a]), y = mp(tp[b]); return x && y && y >= 0.5 ? +(x / y).toFixed(3) : null; };
+  const r = { h1: ratio('1st-edition-holofoil', 'unlimited-holofoil'), n1: ratio('1st-edition', 'unlimited') || ratio('1st-edition-normal', 'unlimited-normal'), hn: ratio('holofoil', 'normal') };
+  for (const k of Object.keys(r)) if (!r[k]) delete r[k];
+  if (Object.keys(r).length) out.r = r;
+  if (variants?.length) {
+    const pidOf = (x) => x.pid || b?.p || null;
+    // 1re édition rangée par Cardmarket sous le même produit qu'une autre édition : un seul prix pour les deux
+    const e = {};
+    for (const x of variants) {
+      if (isFirstEd(x.key) && variants.some((y) => y !== x && !isFirstEd(y.key) && pidOf(y) === pidOf(x))) e[x.key] = 1;
+    }
+    if (Object.keys(e).length) out.e = e;
+    // carte qui existe en normale et en holo sous le même produit : la holo prend le prix « foil »
+    const base = b?.p || null;
+    if (variants.some((x) => x.type === 'normal' && pidOf(x) === base) && variants.some((x) => x.type === 'holo' && pidOf(x) === base)) out.n = 1;
+  }
   return out;
 }
 
@@ -56,8 +92,29 @@ export function unitPrice(pe, vk, type, field = 'trend') {
   const p = (pe.v && pe.v[vk]) || pe.b;
   if (!p) return null;
   const k = PRICE_FIELDS[field]?.k || 't';
-  const main = p[k], holo = p[k + 'H'];
-  return type === 'reverse' ? holo || main || null : main || holo || null;
+  const own = !!(pe.v && pe.v[vk]);
+  const main = p[k], foil = p[k + 'H'];
+  let price;
+  if (type === 'reverse') price = foil || main;
+  else if (type === 'holo' && pe.n && !own) price = foil || (main && pe.r?.hn ? main * pe.r.hn : main);
+  else price = main || foil;
+  if (price && isFirstEd(vk) && pe.e?.[vk]) {
+    const h = type === 'holo' ? 'h' : 'n';
+    price *= pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
+  }
+  return price ? +price.toFixed(2) : null;
+}
+
+/** Explication courte quand le prix d'une variante est estimé à partir d'une autre (null sinon). */
+export function priceNote(pe, vk, type) {
+  if (!pe) return null;
+  if (isFirstEd(vk) && pe.e?.[vk]) {
+    const h = type === 'holo' ? 'h' : 'n';
+    const r = pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
+    return `estimé : prix Cardmarket × ${String(+r.toFixed(2)).replace('.', ',')} (écart 1re édition${pe.r?.[h + '1'] ? ' de cette carte' : ' moyen du set'})`;
+  }
+  if (type === 'holo' && pe.n && !(pe.v && pe.v[vk])) return 'prix de la version holo sur Cardmarket';
+  return null;
 }
 
 /** Variation récente d'une variante : prix courant vs moyenne 30 j (en %), null si inconnu. */

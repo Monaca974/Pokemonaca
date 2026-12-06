@@ -4,7 +4,7 @@ import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, cardImage } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { compactPrice, unitPrice, priceNote, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
@@ -102,13 +102,14 @@ function CardBody({ card, entry, idx }) {
                 <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
                   <i className={`pip ${v.type}`} />
                   <span>{v.label}</span>
-                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : ''}</em>
+                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : ''}{manual == null && priceNote(pe, v.key, v.type) ? ' · estimé' : ''}</em>
                   <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                 </button>
                 <Stepper value={q} onChange={(n) => setQty(card, v, n)} label={`Quantité ${v.label}`} />
               </div>
               {open ? (
                 <div className="vmore">
+                  {manual == null && priceNote(pe, v.key, v.type) ? <p className="muted small">{priceNote(pe, v.key, v.type)}</p> : null}
                   {copies.map((c) => (
                     <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
                       <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>

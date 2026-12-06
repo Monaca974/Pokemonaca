@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { mergeState, diffState, emptyState } from './merge.js';
-import { compactPrice, qtyOf, DEFAULT_SETTINGS } from './value.js';
+import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION } from './value.js';
 import { variantsOf } from './variants.js';
 import { getCard } from './tcgdex.js';
 import { pool } from './tcgdexCore.js';
@@ -287,7 +287,7 @@ export function priceFromDetail(detail) {
   if (!detail?.id || !detail.pricing) return;
   const cur = S.prices[detail.id];
   const pe = compactPrice(detail, variantsOf(detail));
-  if (cur && cur.u === pe.u && cur.f > Date.now() - 20 * 3600e3) return;
+  if (cur && cur.u === pe.u && (cur.k || 1) >= PRICE_VERSION && cur.f > Date.now() - 20 * 3600e3) return;
   storePrice(detail.id, pe);
   emit();
 }
@@ -298,7 +298,7 @@ export async function refreshPrices({ force = false } = {}) {
   const maxAge = force ? 0 : 20 * 3600e3;
   const wanted = Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
   const ids = [...new Set([...Object.entries(S.coll.cards).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
-    .filter((id) => Date.now() - (S.prices[id]?.f || 0) > maxAge);
+    .filter((id) => Date.now() - (S.prices[id]?.f || 0) > maxAge || (S.prices[id]?.k || 1) < PRICE_VERSION);
   if (!ids.length) return;
   setS({ priceJob: { done: 0, total: ids.length } });
   let done = 0;

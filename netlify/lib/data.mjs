@@ -1,6 +1,6 @@
 import { store, today } from './common.mjs';
 import { mergeState, emptyState } from '../../src/lib/merge.js';
-import { summarize, compactPrice, qtyOf, unitPrice, DEFAULT_SETTINGS } from '../../src/lib/value.js';
+import { summarize, compactPrice, qtyOf, unitPrice, DEFAULT_SETTINGS, PRICE_VERSION } from '../../src/lib/value.js';
 import { variantsOf } from '../../src/lib/variants.js';
 import { fetchCardAny, pool } from '../../src/lib/tcgdexCore.js';
 
@@ -49,7 +49,7 @@ export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxA
   const deadline = Date.now() + budgetMs;
   const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
   const ids = [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
-    .filter((id) => Date.now() - (prices[id]?.f || 0) > maxAgeMs)
+    .filter((id) => Date.now() - (prices[id]?.f || 0) > maxAgeMs || (prices[id]?.k || 1) < PRICE_VERSION)
     .sort((a, b) => (prices[a]?.f || 0) - (prices[b]?.f || 0));
   let done = 0;
   await pool(ids, 6, async (id) => {
