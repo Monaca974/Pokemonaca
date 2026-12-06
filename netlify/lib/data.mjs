@@ -2,7 +2,7 @@ import { store, today } from './common.mjs';
 import { mergeState, emptyState } from '../../src/lib/merge.js';
 import { summarize, compactPrice, qtyOf } from '../../src/lib/value.js';
 import { variantsOf } from '../../src/lib/variants.js';
-import { fetchJSON, pool } from '../../src/lib/tcgdexCore.js';
+import { fetchCardAny, pool } from '../../src/lib/tcgdexCore.js';
 
 export async function loadState() {
   return (await store().get('state')) || emptyState();
@@ -52,7 +52,7 @@ export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxA
     .sort((a, b) => (prices[a]?.f || 0) - (prices[b]?.f || 0));
   let done = 0;
   await pool(ids, 6, async (id) => {
-    const d = await fetchJSON(`/cards/${encodeURIComponent(id)}`, { tries: 2 });
+    const d = await fetchCardAny(id, { tries: 2 });
     if (d) { prices[id] = compactPrice(d, variantsOf(d)); done++; }
   }, { deadline });
   return { done, pending: ids.length - done };

@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v1';
+const V = 'pm-v2';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/')) return;
-  if (url.hostname === 'assets.tcgdex.net') return e.respondWith(cacheFirst(req, IMG));
+  if (['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'].includes(url.hostname)) return e.respondWith(cacheFirst(req, IMG));
   if (url.hostname.endsWith('gstatic.com') || url.hostname === 'fonts.googleapis.com') return e.respondWith(cacheFirst(req, FONT));
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {

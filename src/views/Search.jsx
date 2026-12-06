@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useAsync } from '../lib/hooks.js';
-import { getAllCards, cardImage } from '../lib/tcgdex.js';
+import { getAllCards, cardImage, extraCards } from '../lib/tcgdex.js';
 import { setIdOf } from '../lib/tcgdexCore.js';
 import { useApp, settingsOf } from '../lib/store.js';
 import { cardValue, qtyOf } from '../lib/value.js';
@@ -22,8 +22,9 @@ export default function Search({ idx, openCard }) {
 
   const index = useMemo(() => {
     if (!all.data || !idx) return null;
-    return all.data
-      .filter((c) => idx[setIdOf(c.id)])
+    const seen = new Set();
+    return [...all.data, ...extraCards()]
+      .filter((c) => idx[setIdOf(c.id)] && !seen.has(c.id) && seen.add(c.id))
       .map((c) => {
         const st = idx[setIdOf(c.id)];
         return { c, st, hay: norm(`${c.name} ${st.name}`) };

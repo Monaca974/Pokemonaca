@@ -20,14 +20,18 @@ export default function Home({ idx, openCard }) {
       .map(([id, e]) => ({ id, e, value: cardValue(e, prices[id], settings).value }));
     const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 12);
     const recent = [...owned].sort((a, b) => (b.e.a || b.e.t) - (a.e.a || a.e.t)).slice(0, 12);
-    const activity = {};
-    for (const o of owned) activity[o.e.s] = Math.max(activity[o.e.s] || 0, o.e.a || o.e.t || 0);
-    const sets = Object.entries(sum.bySet).map(([sid, b]) => ({ sid, ...b, at: activity[sid] || 0 }))
+    const P = (sid) => idx?.[sid]?.parent || sid;
+    const activity = {}, agg = {};
+    for (const o of owned) { const k = P(o.e.s); activity[k] = Math.max(activity[k] || 0, o.e.a || o.e.t || 0); }
+    for (const [sid, b] of Object.entries(sum.bySet)) {
+      const a = (agg[P(sid)] ||= { unique: 0, value: 0 }); a.unique += b.unique; a.value += b.value;
+    }
+    const sets = Object.entries(agg).map(([sid, b]) => ({ sid, ...b, at: activity[sid] || 0 }))
       .sort((a, b) => b.at - a.at).slice(0, 8);
     let latest = null;
     for (const o of owned) { const u = prices[o.id]?.u; if (u && (!latest || u > latest)) latest = u; }
     return { sum, top, recent, sets, latest };
-  }, [coll, prices, settings]);
+  }, [coll, prices, settings, idx]);
 
   const { sum } = d;
   const cardsShare = sum.total ? (sum.cardsValue / sum.total) * 100 : 100;
@@ -57,7 +61,7 @@ export default function Home({ idx, openCard }) {
       <section className="kpis">
         <div><strong>{fmtInt(sum.cards)}</strong><span>cartes</span></div>
         <div><strong>{fmtInt(sum.unique)}</strong><span>différentes</span></div>
-        <div><strong>{fmtInt(Object.keys(sum.bySet).length)}</strong><span>sets entamés</span></div>
+        <div><strong>{fmtInt(new Set(Object.keys(sum.bySet).map((s) => idx?.[s]?.parent || s)).size)}</strong><span>sets entamés</span></div>
         <div><strong>{fmtInt(sum.sealedCount)}</strong><span>scellés</span></div>
       </section>
       {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
@@ -90,7 +94,7 @@ export default function Home({ idx, openCard }) {
             <div className="sets">
               {d.sets.map((s) => {
                 const st = idx?.[s.sid];
-                const total = st?.cardCount?.total || 0;
+                const total = (st?.cardCount?.total || 0) + (st?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
                 return (
                   <button key={s.sid} className="set-card started" onClick={() => go('set', s.sid)}>
                     <div className="set-card-logo"><Logo src={st?.logo} alt={st?.name || s.sid} /></div>

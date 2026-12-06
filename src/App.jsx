@@ -42,7 +42,10 @@ function Main() {
   let view;
   if (page === 'blocs') view = <Blocs treeState={treeState} />;
   else if (page === 'bloc') view = <Serie id={arg} treeState={treeState} />;
-  else if (page === 'set') view = <SetView key={arg} id={arg} idx={idx} openCard={openCard} />;
+  else if (page === 'set') {
+    const sid = idx?.[arg]?.parent || arg; // un sous-ensemble s'affiche dans la page de son set
+    view = idx ? <SetView key={sid} id={sid} idx={idx} openCard={openCard} /> : null;
+  }
   else if (page === 'recherche') view = <Search idx={idx} openCard={openCard} />;
   else if (page === 'scelles') view = <Sealed />;
   else if (page === 'reglages') view = <Settings />;

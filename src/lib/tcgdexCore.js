@@ -1,5 +1,6 @@
 // Accès brut à l'API TCGdex (FR) avec relances. Partagé app + fonctions Netlify.
 export const API = 'https://api.tcgdex.net/v2/fr';
+export const API_EN = 'https://api.tcgdex.net/v2/en';
 export const EXCLUDED_SERIES = ['tcgp']; // Pokémon TCG Pocket (jeu mobile)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,3 +36,12 @@ export async function pool(items, limit, fn, { deadline } = {}) {
 }
 
 export const setIdOf = (cardId) => cardId.slice(0, cardId.lastIndexOf('-'));
+
+/** Détail d'une carte : version FR, sinon version anglaise (cartes absentes du catalogue FR). */
+export async function fetchCardAny(id, opts) {
+  const fr = await fetchJSON(`/cards/${encodeURIComponent(id)}`, opts);
+  if (fr) return fr;
+  const en = await fetchJSON(`${API_EN}/cards/${encodeURIComponent(id)}`, opts);
+  if (en) en.lang = 'en';
+  return en;
+}

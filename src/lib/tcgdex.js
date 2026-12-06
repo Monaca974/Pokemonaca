@@ -1,6 +1,7 @@
-// Catalogue TCGdex côté app, avec cache IndexedDB (fonctionne hors ligne une fois chargé).
+// Catalogue TCGdex côté app, avec cache IndexedDB (fonctionne hors ligne une fois chargé),
+// complété par public/data/extras.json (sous-ensembles, sets et cartes absents, images de secours).
 import { get, set, del, keys } from 'idb-keyval';
-import { fetchJSON, pool, EXCLUDED_SERIES, setIdOf } from './tcgdexCore.js';
+import { fetchJSON, fetchCardAny, pool, EXCLUDED_SERIES, setIdOf } from './tcgdexCore.js';
 
 const H = 3600e3;
 const mem = new Map();
@@ -26,59 +27,130 @@ async function cached(key, maxAge, loader, { force = false } = {}) {
   }
 }
 
+// ---------- Compléments ----------
+let EX = { parents: {}, hide: [], sets: {}, cards: {}, img: {} };
+let EXNAME = {};
+let extrasPromise = null;
+export function getExtras() {
+  return (extrasPromise ||= cached('extras', 6 * H, async () => {
+    const r = await fetch('/data/extras.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('extras');
+    return r.json();
+  }).then((x) => {
+    EX = x;
+    EXNAME = {};
+    for (const s of Object.values(x.sets || {})) for (const c of s.cards) EXNAME[c.id] = c.name;
+    for (const list of Object.values(x.cards || {})) for (const c of list) EXNAME[c.id] = c.name;
+    return x;
+  }).catch(() => EX));
+}
+
+/** Cartes ajoutées par les compléments (pour la recherche). */
+export function extraCards() {
+  const out = [];
+  for (const s of Object.values(EX.sets || {})) out.push(...s.cards);
+  for (const list of Object.values(EX.cards || {})) out.push(...list);
+  return out;
+}
+
+function applyExtras(raw, ex) {
+  const tree = raw.map((s) => ({
+    ...s,
+    sets: s.sets.filter((st) => !ex.hide?.includes(st.id)).map((st) => (ex.parents?.[st.id] ? { ...st, parent: ex.parents[st.id] } : st)),
+  }));
+  for (const es of Object.values(ex.sets || {})) {
+    const serie = tree.find((s) => s.id === es.serie);
+    if (!serie || serie.sets.some((x) => x.id === es.id)) continue;
+    const item = { id: es.id, name: es.name, logo: es.logo, symbol: es.symbol, cardCount: es.cardCount, lang: es.lang, extra: true };
+    const i = es.after ? serie.sets.findIndex((x) => x.id === es.after) : -1;
+    if (i >= 0) serie.sets.splice(i + 1, 0, item); else serie.sets.unshift(item);
+  }
+  return tree;
+}
+
 /** Blocs (séries) avec leurs sets, du plus récent au plus ancien. */
-export function getTree(opts) {
-  return cached('tree', 24 * H, async () => {
-    const list = (await fetchJSON('/series')).filter((s) => !EXCLUDED_SERIES.includes(s.id));
-    const out = [];
-    await pool(list, 4, async (s) => {
-      const d = await fetchJSON(`/series/${s.id}`);
-      if (d) out.push({ id: d.id, name: d.name, logo: d.logo || null, releaseDate: d.releaseDate || '', sets: d.sets || [] });
-    });
-    if (out.length < list.length) throw new Error('Catalogue incomplet, réessaie dans un instant');
-    return out.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
-  }, opts);
+export async function getTree(opts) {
+  const [raw, ex] = await Promise.all([
+    cached('tree', 24 * H, async () => {
+      const list = (await fetchJSON('/series')).filter((s) => !EXCLUDED_SERIES.includes(s.id));
+      const out = [];
+      await pool(list, 4, async (s) => {
+        const d = await fetchJSON(`/series/${s.id}`);
+        if (d) out.push({ id: d.id, name: d.name, logo: d.logo || null, releaseDate: d.releaseDate || '', sets: d.sets || [] });
+      });
+      if (out.length < list.length) throw new Error('Catalogue incomplet, réessaie dans un instant');
+      return out.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+    }, opts),
+    getExtras(),
+  ]);
+  return applyExtras(raw, ex);
 }
 
 let indexCache = null;
-/** Index setId -> { set, serie } construit depuis l'arbre. */
+/** Index setId -> { set, serie, parent, children } construit depuis l'arbre. */
 export function setIndex(tree) {
   if (indexCache?.tree === tree) return indexCache.idx;
   const idx = {};
   for (const s of tree || []) {
     s.sets.forEach((st, i) => {
-      idx[st.id] = { ...st, order: i, serieId: s.id, serieName: s.name, serieLogo: s.logo };
+      idx[st.id] = { ...st, order: i, serieId: s.id, serieName: s.name, serieLogo: s.logo, children: [] };
     });
   }
+  for (const st of Object.values(idx)) if (st.parent && idx[st.parent]) idx[st.parent].children.push(st.id);
   indexCache = { tree, idx };
   return idx;
 }
 
-export const getSet = (id, opts) => cached(`set:${id}`, 24 * H, () => fetchJSON(`/sets/${encodeURIComponent(id)}`), opts);
+/** Set + éventuelles cartes complémentaires. */
+export async function getSet(id, opts) {
+  await getExtras();
+  const es = EX.sets?.[id];
+  if (es) return { ...es, serie: { id: es.serie }, cards: es.cards };
+  const d = await cached(`set:${id}`, 24 * H, () => fetchJSON(`/sets/${encodeURIComponent(id)}`), opts);
+  const add = EX.cards?.[id];
+  if (!d || !add?.length) return d;
+  const have = new Set(d.cards.map((c) => c.localId));
+  return { ...d, cards: [...d.cards, ...add.filter((c) => !have.has(c.localId))] };
+}
 
-/** Détail d'une carte (variantes, prix…). maxAge court pour des prix frais. */
-export const getCard = (id, maxAge = 72 * H, opts) =>
-  cached(`card:${id}`, maxAge, () => fetchJSON(`/cards/${encodeURIComponent(id)}`), opts);
+/** Détail d'une carte (variantes, prix…). Repli sur la version anglaise si absente en FR. */
+export async function getCard(id, maxAge = 72 * H, opts) {
+  const d = await cached(`card:${id}`, maxAge, () => fetchCardAny(id), opts);
+  if (d && d.lang === 'en' && EXNAME[id]) return { ...d, name: EXNAME[id] };
+  return d;
+}
 
 /** Toutes les cartes FR (version courte) pour la recherche ; ~2 Mo, mis en cache 7 jours. */
 export const getAllCards = (opts) => cached('allcards', 7 * 24 * H, () => fetchJSON('/cards'), opts);
 
 export async function clearCatalogCache() {
   mem.clear();
-  try { for (const k of await keys()) if (/^(tree|set:|card:|allcards)/.test(String(k))) await del(k); } catch { /* rien */ }
+  extrasPromise = null;
+  try { for (const k of await keys()) if (/^(tree|set:|card:|allcards|extras)/.test(String(k))) await del(k); } catch { /* rien */ }
 }
 
-/** URL d'image (qualité low|high) avec repli sur la version anglaise si la carte FR n'a pas de scan. */
+/** URL d'une image de secours (pokemontcg.io / scrydex) pour une carte sans scan TCGdex. */
+function backupImage(id, q) {
+  const v = EX.img?.[id];
+  if (!v) return null;
+  if (v.startsWith('http')) return q === 'high' ? v.replace(/\/small$/, '/large') : v;
+  return `https://images.pokemontcg.io/${v}${q === 'high' ? '_hires' : ''}.png`;
+}
+
+/** URL d'image (qualité low|high) avec replis : scan FR, scan EN, image de secours. */
 export function cardImage(card, q = 'low', idx) {
   if (card?.image) return `${card.image}/${q}.webp`;
-  const sid = card?.s || (card?.id ? setIdOf(card.id) : null);
+  const id = card?.id;
+  const backup = id && backupImage(id, q);
+  if (backup) return backup;
+  const sid = card?.s || (id ? setIdOf(id) : null);
   const serie = idx?.[sid]?.serieId;
   const local = card?.l || card?.localId;
   if (serie && sid && local) return `https://assets.tcgdex.net/en/${serie}/${sid}/${local}/${q}.webp`;
   return null;
 }
 
-export const englishFallback = (url) => (url && url.includes('/fr/') ? url.replace('/fr/', '/en/') : null);
+export const englishFallback = (url) => (url && url.includes('assets.tcgdex.net/fr/') ? url.replace('/fr/', '/en/') : null);
 
 export function logoUrl(base, ext = 'webp') {
   return base ? `${base}.${ext}` : null;
