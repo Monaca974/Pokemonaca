@@ -452,3 +452,18 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .col-edit summary { cursor: pointer; padding: 6px 0; }
 .col-edit .row-start { margin-top: 8px; }
 .col-edit input { min-height: 40px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 10px; padding: 0 10px; }
+
+/* Catalogue scellés : tuiles produits */
+.ptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+@media (min-width: 700px) { .ptiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.ptile { display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px; align-content: start; }
+.ptile.has { border-color: rgba(244, 198, 106, .45); box-shadow: 0 0 24px -14px rgba(244, 198, 106, .6); }
+.ptile-art { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 35%, var(--surface3), var(--bg2)); display: grid; place-items: center; }
+.ptile-art img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.ptile:not(.has) .ptile-art img { filter: saturate(.55) brightness(.8); }
+.ptile-ph { display: grid; justify-items: center; gap: 8px; color: var(--faint); width: 70%; }
+.ptile-ph .logo { max-height: 34px; opacity: .6; }
+.ptile-name { text-align: left; font-weight: 700; font-size: 13px; line-height: 1.3; min-height: 34px; }
+.ptile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ptile-foot .stepper button { width: 36px; height: 38px; }
+.ptile-foot .stepper span { min-width: 20px; font-size: 15px; }

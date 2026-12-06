@@ -49,7 +49,7 @@ function Main() {
     view = idx ? <SetView key={sid} id={sid} idx={idx} openCard={openCard} /> : null;
   }
   else if (page === 'recherche') view = <Search idx={idx} openCard={openCard} />;
-  else if (page === 'scelles') view = <Sealed treeState={treeState} />;
+  else if (page === 'scelles') view = <Sealed treeState={treeState} sub={route.slice(1)} />;
   else if (page === 'listes') view = <Lists idx={idx} openCard={openCard} />;
   else if (page === 'pokemon') view = <PokemonView key={arg} dex={arg} idx={idx} openCard={openCard} />;
   else if (page === 'liste') view = <CollectionView key={arg} id={arg} idx={idx} openCard={openCard} />;
