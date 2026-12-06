@@ -1,0 +1,35 @@
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const eur0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const int = new Intl.NumberFormat('fr-FR');
+
+export const fmtEur = (n) => (n == null ? '—' : eur.format(n));
+export const fmtEurShort = (n) => (n == null ? '—' : n >= 1000 ? eur0.format(n) : eur.format(n));
+export const fmtInt = (n) => int.format(n || 0);
+export const fmtPct = (x) => (x == null ? '' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)} %`);
+
+export function ago(ts) {
+  if (!ts) return 'jamais';
+  const t = typeof ts === 'string' ? Date.parse(ts) : ts;
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.round(h / 24);
+  return `il y a ${d} j`;
+}
+
+export const year = (d) => (d ? d.slice(0, 4) : '');
+
+export const norm = (s) =>
+  String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Comparaison de numéros de carte : 2 < 10 < TG01 */
+export function cmpLocal(a, b) {
+  const na = parseInt(a, 10), nb = parseInt(b, 10);
+  const ia = !isNaN(na) && /^\d+$/.test(a), ib = !isNaN(nb) && /^\d+$/.test(b);
+  if (ia && ib) return na - nb;
+  if (ia) return -1;
+  if (ib) return 1;
+  return String(a).localeCompare(String(b), 'fr', { numeric: true });
+}

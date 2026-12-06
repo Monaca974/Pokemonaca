@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useApp, start } from './lib/store.js';
+import { useRoute, useTree, go } from './lib/hooks.js';
+import Home from './views/Home.jsx';
+import { Blocs, Serie } from './views/Blocs.jsx';
+import SetView from './views/SetView.jsx';
+import Search from './views/Search.jsx';
+import CardSheet from './views/CardSheet.jsx';
+import { Settings, Sealed, Login } from './views/Misc.jsx';
+import Icon from './ui/icons.jsx';
+
+const TABS = [
+  { id: 'accueil', label: 'Accueil', icon: 'home' },
+  { id: 'blocs', label: 'Blocs', icon: 'blocks', match: ['blocs', 'bloc', 'set'] },
+  { id: 'recherche', label: 'Recherche', icon: 'search' },
+  { id: 'scelles', label: 'Scellés', icon: 'box' },
+  { id: 'reglages', label: 'Réglages', icon: 'gear' },
+];
+
+export default function App() {
+  const key = useApp((s) => s.key);
+  useEffect(() => { if (key) start(); }, [key]);
+  if (!key) return <Login />;
+  return <Main />;
+}
+
+function SyncDot() {
+  const sync = useApp((s) => s.sync);
+  const label = { syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchro', ok: 'Synchronisé', idle: '' }[sync.state];
+  return <span className={`syncdot ${sync.state}`} title={label} aria-label={label} />;
+}
+
+function Main() {
+  const route = useRoute();
+  const treeState = useTree();
+  const [card, setCard] = useState(null);
+  const openCard = useCallback((c) => setCard(c), []);
+  const idx = treeState.idx;
+  const [page, arg] = route;
+  const active = TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
+
+  let view;
+  if (page === 'blocs') view = <Blocs treeState={treeState} />;
+  else if (page === 'bloc') view = <Serie id={arg} treeState={treeState} />;
+  else if (page === 'set') view = <SetView key={arg} id={arg} idx={idx} openCard={openCard} />;
+  else if (page === 'recherche') view = <Search idx={idx} openCard={openCard} />;
+  else if (page === 'scelles') view = <Sealed />;
+  else if (page === 'reglages') view = <Settings />;
+  else view = <Home idx={idx} openCard={openCard} />;
+
+  return (
+    <div className="shell">
+      <nav className="tabbar" aria-label="Navigation principale">
+        <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
+        {TABS.map((t) => (
+          <button key={t.id} className={active === t.id ? 'on' : ''} onClick={() => go(t.id)} aria-current={active === t.id ? 'page' : undefined}>
+            <Icon name={t.icon} size={22} />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      <main className="main">{view}</main>
+      {card ? <CardSheet cardRef={card} idx={idx} onClose={() => setCard(null)} /> : null}
+    </div>
+  );
+}

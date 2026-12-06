@@ -1,0 +1,215 @@
+import { useMemo, useRef, useState } from 'react';
+import { Sheet, CardImg, Stepper, Spinner, ErrorBox } from '../ui/bits.jsx';
+import Icon from '../ui/icons.jsx';
+import { useAsync } from '../lib/hooks.js';
+import { getCard, cardImage } from '../lib/tcgdex.js';
+import { variantsOf, customVariant } from '../lib/variants.js';
+import { compactPrice, unitPrice, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, settingsOf } from '../lib/store.js';
+import { fmtEur } from '../lib/format.js';
+
+export default function CardSheet({ cardRef, idx, onClose }) {
+  const entry = useApp((s) => s.coll.cards[cardRef.id]);
+  const owned = Object.values(entry?.q || {}).some((n) => n > 0);
+  const { data: card, error, loading, reload } = useAsync(async () => {
+    const d = await getCard(cardRef.id, owned ? 20 * 3600e3 : 72 * 3600e3);
+    if (owned) priceFromDetail(d);
+    return d;
+  }, [cardRef.id]);
+
+  return (
+    <Sheet onClose={onClose} title={cardRef.name} wide>
+      {error ? <ErrorBox error={error} onRetry={reload} /> : null}
+      {loading && !card ? <Spinner label="Chargement de la carte" /> : null}
+      {card ? <CardBody card={card} entry={entry} idx={idx} /> : null}
+    </Sheet>
+  );
+}
+
+function Holo({ src, alt, label }) {
+  const ref = useRef(null);
+  const move = (e) => {
+    const el = ref.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.setProperty('--rx', `${(0.5 - y) * 14}deg`);
+    el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`);
+    el.style.setProperty('--mx', `${x * 100}%`);
+    el.style.setProperty('--my', `${y * 100}%`);
+  };
+  const leave = () => { const el = ref.current; if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
+  return (
+    <div className="holo-card" ref={ref} onPointerMove={move} onPointerLeave={leave}>
+      <CardImg src={src} alt={alt} label={label} eager className="big" />
+      <div className="holo-shine" />
+    </div>
+  );
+}
+
+function CardBody({ card, entry, idx }) {
+  const settings = useApp(settingsOf);
+  const [openVk, setOpenVk] = useState(null);
+  const [editing, setEditing] = useState(null); // { variant, copy }
+  const [customLabel, setCustomLabel] = useState('');
+  const baseVariants = useMemo(() => variantsOf(card), [card]);
+  const pe = useMemo(() => compactPrice(card, baseVariants), [card, baseVariants]);
+  const variants = useMemo(() => {
+    const list = [...baseVariants, ...(entry?.cv || [])];
+    for (const k of Object.keys(entry?.q || {})) {
+      if (!list.some((v) => v.key === k) && entry.q[k] > 0) list.push({ key: k, label: entry.vl?.[k] || k, type: entry.vt?.[k] || 'normal' });
+    }
+    return list;
+  }, [baseVariants, entry]);
+  const val = entry ? cardValue(entry, pe, settings) : null;
+  const total = Object.values(entry?.q || {}).reduce((s, n) => s + n, 0);
+  const setName = card.set?.name || idx?.[card.set?.id]?.name;
+  const official = card.set?.cardCount?.official;
+  const img = cardImage(card, 'high', idx);
+  const cm = `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(card.name)}`;
+
+  return (
+    <div className="card-body">
+      <div className="card-hero">
+        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} />
+        <div className="card-head">
+          <p className="eyebrow">{setName} · n° {card.localId}{official ? ` / ${official}` : ''}</p>
+          <h2>{card.name}</h2>
+          <p className="meta">
+            {card.rarity ? <span>{card.rarity}</span> : null}
+            {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
+          </p>
+          <div className="owned-sum">
+            <div><small>Possédées</small><strong>{total}</strong></div>
+            <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
+          </div>
+          <a className="link-out" href={cm} target="_blank" rel="noreferrer">Voir sur Cardmarket <Icon name="external" size={15} /></a>
+        </div>
+      </div>
+
+      <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket</small></h3>
+      <ul className="variants">
+        {variants.map((v) => {
+          const q = entry?.q?.[v.key] || 0;
+          const manual = entry?.mp?.[v.key];
+          const unit = manual ?? unitPrice(pe, v.key, v.type, settings.priceField);
+          const copies = (entry?.c || []).filter((c) => c.vk === v.key);
+          const open = openVk === v.key;
+          return (
+            <li key={v.key} className={`variant ${q ? 'has' : ''}`}>
+              <div className="vrow">
+                <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
+                  <i className={`pip ${v.type}`} />
+                  <span>{v.label}</span>
+                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : ''}</em>
+                  <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
+                </button>
+                <Stepper value={q} onChange={(n) => setQty(card, v, n)} label={`Quantité ${v.label}`} />
+              </div>
+              {open ? (
+                <div className="vmore">
+                  {copies.map((c) => (
+                    <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
+                      <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
+                      <span className="muted">
+                        {c.bp ? `acheté ${fmtEur(c.bp)}` : ''}{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
+                      </span>
+                      <Icon name="edit" size={16} />
+                    </button>
+                  ))}
+                  <button className="btn ghost small" onClick={() => setEditing({ variant: v, copy: { cond: 'NM' } })}>
+                    <Icon name="plus" size={16} /> Détailler un exemplaire
+                  </button>
+                  <label className="field inline">
+                    <span>Prix manuel (€)</span>
+                    <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Auto"
+                      defaultValue={manual ?? ''} onBlur={(e) => setManualPrice(card, v, e.target.value)} />
+                  </label>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <form className="custom-variant" onSubmit={(e) => {
+        e.preventDefault();
+        if (!customLabel.trim()) return;
+        const v = customVariant(customLabel.trim());
+        addCustomVariant(card, v); setOpenVk(v.key); setCustomLabel('');
+      }}>
+        <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Autre variante (tampon, erreur…)" />
+        <button className="btn ghost small" type="submit" disabled={!customLabel.trim()}><Icon name="plus" size={16} /> Ajouter</button>
+      </form>
+
+      {editing ? (
+        <CopyForm card={card} {...editing} onClose={() => setEditing(null)} />
+      ) : null}
+    </div>
+  );
+}
+
+function CopyForm({ card, variant, copy, onClose }) {
+  const [c, setC] = useState({ cond: 'NM', ...copy });
+  const [graded, setGraded] = useState(!!copy.gc);
+  const up = (k) => (e) => setC({ ...c, [k]: e.target.value });
+  const save = (e) => {
+    e.preventDefault();
+    const out = {
+      id: c.id, cond: graded ? null : c.cond, note: c.note?.trim() || undefined,
+      bp: c.bp ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
+      gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
+      gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
+    };
+    saveCopy(card, variant, out);
+    onClose();
+  };
+  return (
+    <form className="copy-form" onSubmit={save}>
+      <h3 className="sub">{copy.id ? 'Modifier' : 'Nouvel'} exemplaire · {variant.label}</h3>
+      <div className="seg small wrap">
+        <button type="button" className={!graded ? 'on' : ''} onClick={() => setGraded(false)}>Brute</button>
+        <button type="button" className={graded ? 'on' : ''} onClick={() => setGraded(true)}>Gradée</button>
+      </div>
+      {!graded ? (
+        <div className="chips">
+          {CONDITIONS.map((x) => (
+            <button type="button" key={x.k} className={`chip ${c.cond === x.k ? 'on' : ''}`} onClick={() => setC({ ...c, cond: x.k })}>
+              {x.k} <small>{x.label}</small>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="grid3">
+          <label className="field"><span>Société</span>
+            <select value={c.gc || 'PSA'} onChange={up('gc')}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
+          </label>
+          <label className="field"><span>Note</span>
+            <input value={c.gn || ''} onChange={up('gn')} placeholder="10" inputMode="decimal" />
+          </label>
+          <label className="field"><span>Valeur (€)</span>
+            <input type="number" inputMode="decimal" min="0" step="0.01" value={c.gp || ''} onChange={up('gp')} placeholder="Prix gradée" />
+          </label>
+        </div>
+      )}
+      <div className="grid2">
+        <label className="field"><span>Prix d'achat (€)</span>
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={c.bp || ''} onChange={up('bp')} />
+        </label>
+        <label className="field"><span>Date d'achat</span>
+          <input type="date" value={c.bd || ''} onChange={up('bd')} />
+        </label>
+      </div>
+      <label className="field"><span>Note</span>
+        <input value={c.note || ''} onChange={up('note')} placeholder="Classeur bleu p.4, signée…" />
+      </label>
+      <div className="row-end">
+        {copy.id ? (
+          <button type="button" className="btn danger ghost" onClick={() => { deleteCopy(card.id, copy.id, true); onClose(); }}>
+            <Icon name="trash" size={16} /> Supprimer
+          </button>
+        ) : null}
+        <button type="button" className="btn ghost" onClick={onClose}>Annuler</button>
+        <button type="submit" className="btn primary"><Icon name="check" size={16} /> Enregistrer</button>
+      </div>
+    </form>
+  );
+}

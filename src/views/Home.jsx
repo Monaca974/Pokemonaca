@@ -1,0 +1,111 @@
+import { useMemo } from 'react';
+import { go } from '../lib/hooks.js';
+import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
+import { summarize, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
+import { cardImage } from '../lib/tcgdex.js';
+import { fmtEur, fmtInt, ago } from '../lib/format.js';
+import { Progress, Logo } from '../ui/bits.jsx';
+import CardTile from '../ui/CardTile.jsx';
+import Icon from '../ui/icons.jsx';
+
+export default function Home({ idx, openCard }) {
+  const coll = useApp((s) => s.coll);
+  const prices = useApp((s) => s.prices);
+  const job = useApp((s) => s.priceJob);
+  const settings = useApp(settingsOf);
+
+  const d = useMemo(() => {
+    const sum = summarize(coll, prices);
+    const owned = Object.entries(coll.cards).filter(([, e]) => qtyOf(e) > 0)
+      .map(([id, e]) => ({ id, e, value: cardValue(e, prices[id], settings).value }));
+    const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 12);
+    const recent = [...owned].sort((a, b) => (b.e.a || b.e.t) - (a.e.a || a.e.t)).slice(0, 12);
+    const activity = {};
+    for (const o of owned) activity[o.e.s] = Math.max(activity[o.e.s] || 0, o.e.a || o.e.t || 0);
+    const sets = Object.entries(sum.bySet).map(([sid, b]) => ({ sid, ...b, at: activity[sid] || 0 }))
+      .sort((a, b) => b.at - a.at).slice(0, 8);
+    let latest = null;
+    for (const o of owned) { const u = prices[o.id]?.u; if (u && (!latest || u > latest)) latest = u; }
+    return { sum, top, recent, sets, latest };
+  }, [coll, prices, settings]);
+
+  const { sum } = d;
+  const cardsShare = sum.total ? (sum.cardsValue / sum.total) * 100 : 100;
+  const empty = !sum.unique && !sum.sealedCount;
+  const tileOf = (o) => ({ id: o.id, name: o.e.n, localId: o.e.l, image: o.e.img, s: o.e.s });
+
+  return (
+    <div className="page home">
+      <section className="hero">
+        <p className="eyebrow">Valeur estimée de la collection</p>
+        <p className="hero-value">{fmtEur(sum.total)}</p>
+        <div className="split">
+          <div className="split-bar"><i style={{ width: `${cardsShare}%` }} /><b /></div>
+          <div className="split-legend">
+            <button onClick={() => go('blocs')}><i className="dot cards" /> Cartes <strong>{fmtEur(sum.cardsValue)}</strong></button>
+            <button onClick={() => go('scelles')}><i className="dot sealed" /> Scellés <strong>{fmtEur(sum.sealedValue)}</strong></button>
+          </div>
+        </div>
+        <p className="price-note muted small">
+          {PRICE_FIELDS[settings.priceField].label} Cardmarket{d.latest ? ` · mis à jour ${ago(d.latest)}` : ''}
+          {job ? <span className="job"> · actualisation {job.done}/{job.total}</span> : (
+            <button className="link" onClick={() => refreshPrices({ force: true })}><Icon name="refresh" size={14} /> Actualiser</button>
+          )}
+        </p>
+      </section>
+
+      <section className="kpis">
+        <div><strong>{fmtInt(sum.cards)}</strong><span>cartes</span></div>
+        <div><strong>{fmtInt(sum.unique)}</strong><span>différentes</span></div>
+        <div><strong>{fmtInt(Object.keys(sum.bySet).length)}</strong><span>sets entamés</span></div>
+        <div><strong>{fmtInt(sum.sealedCount)}</strong><span>scellés</span></div>
+      </section>
+      {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
+
+      {empty ? (
+        <section className="empty-home">
+          <h2>Commence ta collection</h2>
+          <p className="muted">Ouvre un set et touche une carte pour l'ajouter, ou utilise la saisie rapide par numéros au retour d'un booster.</p>
+          <div className="row-start">
+            <button className="btn primary" onClick={() => go('blocs')}><Icon name="blocks" size={18} /> Parcourir les blocs</button>
+            <button className="btn ghost" onClick={() => go('recherche')}><Icon name="search" size={18} /> Rechercher une carte</button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section>
+            <h2 className="sec">Mes cartes les plus précieuses</h2>
+            <div className="hscroll">
+              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
+            </div>
+          </section>
+          <section>
+            <h2 className="sec">Ajoutées récemment</h2>
+            <div className="hscroll">
+              {d.recent.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
+            </div>
+          </section>
+          <section>
+            <h2 className="sec">Sets en cours</h2>
+            <div className="sets">
+              {d.sets.map((s) => {
+                const st = idx?.[s.sid];
+                const total = st?.cardCount?.total || 0;
+                return (
+                  <button key={s.sid} className="set-card started" onClick={() => go('set', s.sid)}>
+                    <div className="set-card-logo"><Logo src={st?.logo} alt={st?.name || s.sid} /></div>
+                    <div className="set-card-info">
+                      <strong>{st?.name || s.sid}</strong>
+                      <Progress value={s.unique} max={total} thin />
+                      <span className="small"><span>{fmtInt(s.unique)} / {fmtInt(total)}</span><b className="gold">{fmtEur(s.value)}</b></span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
