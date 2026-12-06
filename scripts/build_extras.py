@@ -78,7 +78,7 @@ EXTRA_SETS = {  # id EN -> (bloc dans l'app, set FR après lequel l'insérer)
     'bw11': ('bw', 'bw10'), 'pop5': ('pop', 'pop4'), 'pop6': ('pop', 'pop5'), 'pop8': ('pop', 'pop7'),
     'fut2020': ('swsh', 'swsh3'), 'mfb': ('tk', None), '2018sm': ('mc', '2018sm-fr'), '2019sm': ('mc', '2019sm-fr'),
 }
-FR_NAME_SETS = {'pl4': 'Platine : Arceus'}  # sorti en français : noms traduits
+FR_NAME_SETS = {'pl4': 'Platine : Arceus', 'bw11': 'Legendary Treasures'}  # cartes françaises : noms traduits
 sets_out = {}
 for sid, (serie, after) in EXTRA_SETS.items():
     d = EN.get(sid)
@@ -161,7 +161,36 @@ for sid, miss in todo.items():
             ok += 1
     stats.append((sid, ok, len(miss), pid))
 
-out = {'v': 1, 'parents': parents, 'hide': sorted(hide), 'sets': sets_out, 'cards': cards_out, 'img': img}
+# ---------- Scans français non listés par TCGdex ----------
+# Le dossier FR de TCGdex contient parfois des scans absents des listes. Vérifié à l'œil :
+# seuls ces sets ont de vrais scans FR (ailleurs ce sont des images anglaises).
+FR_SCAN_SETS = {'svp', 'sm10', 'bw11'}
+fr_paths = {}
+cands = []
+for sid in FR_SCAN_SETS:
+    serie = (FR.get(sid) or {}).get('serie', {}).get('id') or (EN.get(sid) or {}).get('serie', {}).get('id')
+    cl = [c for c in (FR.get(sid) or {}).get('cards') or [] if 'image' not in c] + cards_out.get(sid, []) + (sets_out.get(sid) or {}).get('cards', [])
+    cands += [(c['id'], f'{serie}/{sid}/{c["localId"]}') for c in cl]
+def head(t):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'https://assets.tcgdex.net/fr/{t[1]}/low.webp', method='HEAD'), timeout=20) as r:
+            return t if r.status == 200 else None
+    except Exception:
+        return None
+with cf.ThreadPoolExecutor(8) as ex:
+    for r in ex.map(head, cands):
+        if r: fr_paths[r[0]] = r[1]
+for s_ in sets_out.values():
+    for c in s_['cards']:
+        if c['id'] in fr_paths: c['image'] = 'https://assets.tcgdex.net/fr/' + fr_paths.pop(c['id'])
+for lst in cards_out.values():
+    for c in lst:
+        if c['id'] in fr_paths: c['image'] = 'https://assets.tcgdex.net/fr/' + fr_paths.pop(c['id'])
+for k in list(img):
+    if k in fr_paths: del img[k]
+print('scans FR retrouvés :', len(fr_paths), '+ cartes complémentaires mises à jour')
+
+out = {'v': 1, 'fr': fr_paths, 'parents': parents, 'hide': sorted(hide), 'sets': sets_out, 'cards': cards_out, 'img': img}
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('écrit', OUT, os.path.getsize(OUT) // 1024, 'Ko')
 print('sets ajoutés :', len(sets_out), sum(len(s['cards']) for s in sets_out.values()), 'cartes')

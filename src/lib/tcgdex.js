@@ -28,8 +28,8 @@ async function cached(key, maxAge, loader, { force = false } = {}) {
 }
 
 // ---------- Compléments ----------
-let EX = { parents: {}, hide: [], sets: {}, cards: {}, img: {} };
-let EXNAME = {};
+let EX = { fr: {}, parents: {}, hide: [], sets: {}, cards: {}, img: {} };
+let EXB = {}; // fiches courtes des cartes complémentaires
 let extrasPromise = null;
 export function getExtras() {
   return (extrasPromise ||= cached('extras', 6 * H, async () => {
@@ -38,9 +38,9 @@ export function getExtras() {
     return r.json();
   }).then((x) => {
     EX = x;
-    EXNAME = {};
-    for (const s of Object.values(x.sets || {})) for (const c of s.cards) EXNAME[c.id] = c.name;
-    for (const list of Object.values(x.cards || {})) for (const c of list) EXNAME[c.id] = c.name;
+    EXB = {};
+    for (const s of Object.values(x.sets || {})) for (const c of s.cards) EXB[c.id] = c;
+    for (const list of Object.values(x.cards || {})) for (const c of list) EXB[c.id] = c;
     return x;
   }).catch(() => EX));
 }
@@ -116,7 +116,8 @@ export async function getSet(id, opts) {
 /** Détail d'une carte (variantes, prix…). Repli sur la version anglaise si absente en FR. */
 export async function getCard(id, maxAge = 72 * H, opts) {
   const d = await cached(`card:${id}`, maxAge, () => fetchCardAny(id), opts);
-  if (d && d.lang === 'en' && EXNAME[id]) return { ...d, name: EXNAME[id] };
+  const b = EXB[id];
+  if (d && d.lang === 'en' && b) return { ...d, name: b.name, image: b.image || d.image };
   return d;
 }
 
@@ -141,6 +142,7 @@ function backupImage(id, q) {
 export function cardImage(card, q = 'low', idx) {
   if (card?.image) return `${card.image}/${q}.webp`;
   const id = card?.id;
+  if (id && EX.fr?.[id]) return `https://assets.tcgdex.net/fr/${EX.fr[id]}/${q}.webp`;
   const backup = id && backupImage(id, q);
   if (backup) return backup;
   const sid = card?.s || (id ? setIdOf(id) : null);
