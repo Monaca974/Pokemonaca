@@ -327,7 +327,7 @@ export async function refreshPrices({ force = false } = {}) {
 }
 
 /** Prix des cartes françaises : demandés au serveur (qui les relève sur pkmcards.fr) par petits lots. */
-const frStale = (fr) => !fr || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
+const frStale = (fr) => !fr || (!fr.none && (fr.v || 1) < 2) || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
 let frJob = false;
 const frQueue = new Set();
 export async function refreshFrPrices(only) {

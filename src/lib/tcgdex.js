@@ -162,8 +162,11 @@ export function logoUrl(base, ext = 'webp') {
 export const getEnName = (id) =>
   cached(`en:${id}`, 30 * 24 * H, async () => (await fetchJSON(`${API_EN}/cards/${encodeURIComponent(id)}`, { tries: 2 }))?.name || null).catch(() => null);
 
-/** Lien vers la carte sur Cardmarket (site en français) : produit exact si on connaît son identifiant, sinon recherche par nom anglais. */
-export function cardmarketCardUrl(name, idProduct) {
-  if (idProduct) return `/api/cm-link?p=${idProduct}&n=${encodeURIComponent(name || '')}`;
-  return `https://www.cardmarket.com/fr/Pokemon/Products/Search?category=-1&searchString=${encodeURIComponent(name || '')}&mode=gallery`;
+/** Lien vers la carte sur Cardmarket (site en français), filtré sur les annonces FR en état Good ou mieux quand la fiche est retrouvée. */
+export function cardmarketCardUrl(name, idProduct, cardId) {
+  const q = new URLSearchParams();
+  if (cardId) q.set('c', cardId);
+  if (idProduct) q.set('p', idProduct);
+  q.set('n', name || '');
+  return `/api/cm-link?${q}`;
 }

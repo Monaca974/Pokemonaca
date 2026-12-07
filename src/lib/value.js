@@ -150,7 +150,7 @@ export function priceSource(pe, vk, type, field = 'trend') {
 export function priceNote(pe, vk, type, field = 'trend') {
   if (!pe) return null;
   const src = priceSource(pe, vk, type, field);
-  if (src === 'fr') return `prix des cartes françaises sur Cardmarket (${field === 'low' ? 'plus bas actuel' : field === 'avg30' ? 'moyenne sur 30 jours du plus bas prix' : 'médiane sur 7 jours du plus bas prix'}, Near Mint)`;
+  if (src === 'fr') return `prix des cartes françaises sur Cardmarket (${field === 'low' ? 'dernier relevé du plus bas prix' : field === 'avg30' ? 'moyenne sur 30 jours du plus bas prix' : 'médiane sur 7 jours du plus bas prix'}, relevés anormalement bas ou hauts écartés ; état des annonces non précisé par la source)`;
   const parts = [];
   if (isFirstEd(vk) && pe.e?.[vk]) {
     const h = type === 'holo' ? 'h' : 'n';

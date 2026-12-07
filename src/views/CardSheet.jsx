@@ -71,7 +71,7 @@ function CardBody({ card, entry, idx }) {
   const official = card.set?.cardCount?.official;
   const img = cardImage(card, 'high', idx);
   const { data: enName } = useAsync(() => (card.lang === 'en' ? card.name : getEnName(card.id)), [card.id]);
-  const cm = cardmarketCardUrl(enName || card.name, card.pricing?.cardmarket?.idProduct);
+  const cm = cardmarketCardUrl(enName || card.name, card.pricing?.cardmarket?.idProduct, card.lang === 'en' ? null : card.id);
 
   return (
     <div className="card-body">
@@ -88,7 +88,7 @@ function CardBody({ card, entry, idx }) {
             <div><small>Possédées</small><strong>{total}</strong></div>
             <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
           </div>
-          <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket</a>
+          <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket <small>FR · Good+</small></a>
         </div>
       </div>
       <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} />

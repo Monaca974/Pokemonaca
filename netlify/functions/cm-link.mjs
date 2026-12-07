@@ -1,17 +1,58 @@
-// GET /api/cm-link?p=<idProduct Cardmarket>&n=<nom anglais> : redirige vers la carte sur Cardmarket (site en français).
-// Recherche sur le nom exact du produit Cardmarket ; à défaut, sur le nom de la carte.
+// GET /api/cm-link?c=<id TCGdex>&p=<idProduct Cardmarket>&n=<nom anglais>
+// Redirige vers la fiche Cardmarket de la carte (site en français), filtrée sur les annonces
+// en français en état Good ou mieux. À défaut, recherche sur le nom exact du produit Cardmarket.
+import { store } from '../lib/common.mjs';
 import { cmName } from '../lib/cmnames.mjs';
 
+const FILTERS = { language: '2', minCondition: '4' }; // 2 = français ; 4 = Good (MT 1, NM 2, EX 3, GD 4)
 const search = (q) => `https://www.cardmarket.com/fr/Pokemon/Products/Search?category=-1&searchString=${encodeURIComponent(q)}&mode=gallery`;
+
+let setsCache = null;
+async function ptcgSets() {
+  if (setsCache) return setsCache;
+  const base = process.env.URL || 'https://pokemonaca.netlify.app';
+  setsCache = await fetch(`${base}/data/ptcg-sets.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return setsCache;
+}
+
+/** Chemin de la fiche Cardmarket d'une carte, retrouvé via pokemontcg.io (gardé en cache). */
+async function productPath(cardId) {
+  const s = store();
+  const cache = (await s.get('cm-paths')) || {};
+  if (cache[cardId] !== undefined) return cache[cardId];
+  const m = cardId.match(/^(.*)-([^-]+)$/);
+  if (!m) return null;
+  const ps = (await ptcgSets())[m[1]];
+  if (!ps) return null;
+  const num = /^\d+$/.test(m[2]) ? String(parseInt(m[2], 10)) : m[2];
+  let path = null;
+  try {
+    const r = await fetch(`https://prices.pokemontcg.io/cardmarket/${ps}-${num}`, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
+    const loc = r.headers.get('location');
+    if (loc && /cardmarket\.com\/[a-z]{2}\/Pokemon\/Products\/Singles\//.test(loc)) path = new URL(loc).pathname.replace(/^\/[a-z]{2}\//, '/fr/');
+  } catch (e) { console.log('cm-path', cardId, e.message); return null; }
+  cache[cardId] = path;
+  await s.setJSON('cm-paths', cache);
+  return path;
+}
 
 export default async (req) => {
   const u = new URL(req.url);
+  const c = (u.searchParams.get('c') || '').slice(0, 60);
   const p = parseInt(u.searchParams.get('p'), 10);
   const n = (u.searchParams.get('n') || '').slice(0, 120);
-  let name = null;
-  if (p > 0) { try { name = await cmName(p); } catch (e) { console.log('cm-link', e.message); } }
-  const q = name || n;
-  return new Response(null, { status: 302, headers: { location: q ? search(q) : 'https://www.cardmarket.com/fr/Pokemon', 'cache-control': 'public, max-age=86400' } });
+  let location = null;
+  if (c) {
+    const path = await productPath(c).catch(() => null);
+    if (path) location = `https://www.cardmarket.com${path}?${new URLSearchParams(FILTERS)}`;
+  }
+  if (!location) {
+    let name = null;
+    if (p > 0) { try { name = await cmName(p); } catch (e) { console.log('cm-link', e.message); } }
+    const q = name || n;
+    location = q ? search(q) : 'https://www.cardmarket.com/fr/Pokemon';
+  }
+  return new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store' } });
 };
 
 export const config = { path: '/api/cm-link' };

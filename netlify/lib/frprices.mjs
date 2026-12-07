@@ -23,7 +23,20 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.leng
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const r2 = (x) => +x.toFixed(2);
 
-/** Lit la courbe de prix d'une fiche pkmcards et en tire tendance (médiane 7 j), moyenne 30 j et prix actuel. */
+/**
+ * Écarte les relevés aberrants : un creux net sous le niveau des jours voisins (souvent un exemplaire
+ * abîmé, Poor / Played, ou une affaire isolée) ou un pic isolé. Le voisinage suit la tendance, donc une
+ * vraie baisse durable est gardée.
+ */
+export function cleanSeries(v) {
+  return v.filter((x, i) => {
+    const around = v.slice(Math.max(0, i - 3), i + 4);
+    const m = median(around);
+    return x >= m * 0.7 && x <= m * 1.6;
+  });
+}
+
+/** Lit la courbe de prix d'une fiche pkmcards : tendance (médiane 7 j), moyenne 30 j et dernier prix, après filtrage. */
 export function parseFrPage(html) {
   const m = html.match(/data-symfony--ux-chartjs--chart-view-value="([^"]+)"/);
   if (!m) return null;
@@ -34,11 +47,16 @@ export function parseFrPage(html) {
   const sets = chart?.data?.datasets || [];
   const cm = sets.find((d) => /cardmarket/i.test(d.label));
   const cn = sets.find((d) => /cardnexus/i.test(d.label));
-  let src = 'cm', v = nums(cm?.data);
-  if (!v.length) { src = 'cn'; v = nums(cn?.data); }
-  if (!v.length) return null;
-  const last7 = v.slice(-7);
-  return { t: r2(median(last7)), a7: r2(mean(last7)), a30: r2(mean(v)), l: r2(v[v.length - 1]), n: v.length, src, d: Date.now() };
+  let src = 'cm', raw = nums(cm?.data);
+  if (!raw.length) { src = 'cn'; raw = nums(cn?.data); }
+  if (!raw.length) return null;
+  const v = cleanSeries(raw);
+  const kept = v.length ? v : raw;
+  const last7 = kept.slice(-7);
+  return {
+    t: r2(median(last7)), a7: r2(mean(last7)), a30: r2(mean(kept)), l: r2(kept[kept.length - 1]),
+    n: raw.length, out: raw.length - kept.length, src, v: 2, d: Date.now(),
+  };
 }
 
 export async function fetchFrPrice(slug) {
@@ -48,7 +66,7 @@ export async function fetchFrPrice(slug) {
 }
 
 /** Âge maximal d'un prix FR : 20 h pour les cartes de plus de 5 €, 3 jours pour les autres. */
-export const frStale = (fr) => !fr || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
+export const frStale = (fr) => !fr || (!fr.none && (fr.v || 1) < 2) || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
 
 /**
  * Met à jour les prix FR des cartes demandées dans `prices` (modifié sur place).
