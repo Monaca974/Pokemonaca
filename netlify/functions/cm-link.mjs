@@ -15,6 +15,28 @@ async function ptcgSets() {
   return setsCache;
 }
 
+// Sets trop récents pour pokemontcg.io : adresse Cardmarket reconstruite (extension + code + numéro).
+// Plusieurs cartes du même nom dans un set sont distinguées par V1, V2… dans l'ordre des numéros.
+const CM_SETS = { '30th': { exp: '30th-Celebration', code: '30C' } };
+const setCards = {};
+const slug = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’.]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+async function builtPath(cardId) {
+  const m = cardId.match(/^(.*)-([^-]+)$/);
+  const conf = m && CM_SETS[m[1]];
+  if (!conf) return null;
+  if (!setCards[m[1]]) {
+    const st = await fetch(`https://api.tcgdex.net/v2/en/sets/${m[1]}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+    setCards[m[1]] = st.cards || [];
+  }
+  const cards = setCards[m[1]];
+  const card = cards.find((c) => c.localId === m[2]);
+  if (!card) return null;
+  const same = cards.filter((c) => c.name === card.name).sort((a, b) => a.localId.localeCompare(b.localId, 'en', { numeric: true }));
+  const v = same.length > 1 ? `-V${same.indexOf(card) + 1}` : '';
+  return `/fr/Pokemon/Products/Singles/${conf.exp}/${slug(card.name)}${v}-${conf.code}${card.localId}`;
+}
+
 /** Chemin de la fiche Cardmarket d'une carte, retrouvé via pokemontcg.io (gardé en cache). */
 async function productPath(cardId, dbg) {
   const s = store();
@@ -52,7 +74,8 @@ export default async (req) => {
   let location = null;
   const dbg = u.searchParams.has('dbg') ? [] : null;
   if (c) {
-    const path = await productPath(c, dbg).catch((e) => { dbg?.push(String(e)); return null; });
+    const path = (await builtPath(c).catch((e) => { dbg?.push(String(e)); return null; }))
+      || (await productPath(c, dbg).catch((e) => { dbg?.push(String(e)); return null; }));
     if (dbg) return new Response(JSON.stringify({ path, dbg }), { headers: { 'content-type': 'application/json' } });
     if (path) location = `https://www.cardmarket.com${path}?${new URLSearchParams(FILTERS)}`;
   }
