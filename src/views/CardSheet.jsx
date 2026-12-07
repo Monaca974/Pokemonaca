@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet, CardImg, Stepper, Spinner, ErrorBox } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
-import { getCard, cardImage } from '../lib/tcgdex.js';
+import { getCard, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale } from '../lib/store.js';
+import { compactPrice, unitPrice, priceNote, priceSource, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
 export default function CardSheet({ cardRef, idx, onClose }) {
@@ -47,13 +47,17 @@ function Holo({ src, alt, label }) {
   );
 }
 
+const SRC = { fr: ' · FR', 'fr~': ' · FR estimé', cm: ' · toutes langues' };
+
 function CardBody({ card, entry, idx }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
   const [editing, setEditing] = useState(null); // { variant, copy }
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
-  const pe = useMemo(() => compactPrice(card, baseVariants), [card, baseVariants]);
+  const fr = useApp((s) => s.prices[card.id]?.fr);
+  useEffect(() => { if (!fr || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
+  const pe = useMemo(() => { const p = compactPrice(card, baseVariants); if (fr) p.fr = fr; return p; }, [card, baseVariants, fr]);
   const variants = useMemo(() => {
     const list = [...baseVariants, ...(entry?.cv || [])];
     for (const k of Object.keys(entry?.q || {})) {
@@ -66,7 +70,8 @@ function CardBody({ card, entry, idx }) {
   const setName = card.set?.name || idx?.[card.set?.id]?.name;
   const official = card.set?.cardCount?.official;
   const img = cardImage(card, 'high', idx);
-  const cm = `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${encodeURIComponent(card.name)}`;
+  const { data: enName } = useAsync(() => (card.lang === 'en' ? card.name : getEnName(card.id)), [card.id]);
+  const cm = cardmarketCardUrl(enName || card.name, card.pricing?.cardmarket?.idProduct);
 
   return (
     <div className="card-body">
@@ -83,12 +88,12 @@ function CardBody({ card, entry, idx }) {
             <div><small>Possédées</small><strong>{total}</strong></div>
             <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
           </div>
-          <a className="link-out" href={cm} target="_blank" rel="noreferrer">Voir sur Cardmarket <Icon name="external" size={15} /></a>
+          <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket</a>
         </div>
       </div>
       <CardActions card={card} entry={entry} base={baseVariants[0]} pe={pe} settings={settings} />
 
-      <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket</small></h3>
+      <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
       <ul className="variants">
         {variants.map((v) => {
           const q = entry?.q?.[v.key] || 0;
@@ -102,14 +107,14 @@ function CardBody({ card, entry, idx }) {
                 <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
                   <i className={`pip ${v.type}`} />
                   <span>{v.label}</span>
-                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : ''}{manual == null && priceNote(pe, v.key, v.type) ? ' · estimé' : ''}</em>
+                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
                   <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                 </button>
                 <Stepper value={q} onChange={(n) => setQty(card, v, n)} label={`Quantité ${v.label}`} />
               </div>
               {open ? (
                 <div className="vmore">
-                  {manual == null && priceNote(pe, v.key, v.type) ? <p className="muted small">{priceNote(pe, v.key, v.type)}</p> : null}
+                  {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
                   {copies.map((c) => (
                     <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
                       <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>

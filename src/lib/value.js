@@ -86,12 +86,10 @@ export function compactPrice(detail, variants) {
   return out;
 }
 
-/** Prix unitaire de marché d'une variante (null si inconnu). */
-export function unitPrice(pe, vk, type, field = 'trend') {
-  if (!pe) return null;
+/** Prix Cardmarket (toutes langues confondues) d'une variante. */
+function cmUnit(pe, vk, type, k) {
   const p = (pe.v && pe.v[vk]) || pe.b;
   if (!p) return null;
-  const k = PRICE_FIELDS[field]?.k || 't';
   const own = !!(pe.v && pe.v[vk]);
   const main = p[k], foil = p[k + 'H'];
   let price;
@@ -102,24 +100,74 @@ export function unitPrice(pe, vk, type, field = 'trend') {
     const h = type === 'holo' ? 'h' : 'n';
     price *= pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
   }
+  return price || null;
+}
+
+/** Prix français frais (moins de 45 jours) pour le champ demandé. */
+const FR_MAX_AGE = 45 * 864e5;
+function frBase(pe, k) {
+  const fr = pe?.fr;
+  if (!fr || !(Date.now() - (fr.d || 0) < FR_MAX_AGE)) return null;
+  return num(fr[k]) || num(fr.t) || num(fr.l) || null;
+}
+
+/** Variante « de base » de la carte : celle que suit le prix français (même produit Cardmarket, ni reverse ni 1re édition). */
+const isBase = (pe, vk, type) => type !== 'reverse' && !(pe.v && pe.v[vk]) && !isFirstEd(vk) && !(type === 'holo' && pe.n);
+
+/**
+ * Prix unitaire de marché d'une variante (null si inconnu).
+ * Priorité au prix des cartes françaises ; les autres variantes (reverse, 1re édition…) gardent
+ * l'écart de prix observé sur Cardmarket par rapport à la version de base.
+ */
+export function unitPrice(pe, vk, type, field = 'trend') {
+  if (!pe) return null;
+  const k = PRICE_FIELDS[field]?.k || 't';
+  const cm = cmUnit(pe, vk, type, k);
+  const fr = frBase(pe, k);
+  let price = cm;
+  const frR = type === 'reverse' && !(pe.v && pe.v[vk]) && fr ? num(pe.fr.r?.[k]) || num(pe.fr.r?.t) : null;
+  if (frR) price = frR;
+  else if (fr) {
+    if (isBase(pe, vk, type)) price = fr;
+    else {
+      const ref = pe.b ? pe.b[k] || pe.b[k + 'H'] : null;
+      if (cm && ref) price = fr * Math.min(50, Math.max(0.2, cm / ref));
+    }
+  }
   return price ? +price.toFixed(2) : null;
 }
 
-/** Explication courte quand le prix d'une variante est estimé à partir d'une autre (null sinon). */
-export function priceNote(pe, vk, type) {
+/** Origine du prix d'une variante : 'fr' (cartes françaises), 'fr~' (FR + écart de variante), 'cm' (toutes langues). */
+export function priceSource(pe, vk, type, field = 'trend') {
+  const k = PRICE_FIELDS[field]?.k || 't';
+  if (!pe || !frBase(pe, k)) return pe ? 'cm' : null;
+  if (isBase(pe, vk, type) || (type === 'reverse' && !(pe.v && pe.v[vk]) && pe.fr.r?.t)) return 'fr';
+  const ref = pe.b ? pe.b[k] || pe.b[k + 'H'] : null;
+  return cmUnit(pe, vk, type, k) && ref ? 'fr~' : 'cm';
+}
+
+/** Explication courte de l'origine du prix d'une variante. */
+export function priceNote(pe, vk, type, field = 'trend') {
   if (!pe) return null;
+  const src = priceSource(pe, vk, type, field);
+  if (src === 'fr') return `prix des cartes françaises sur Cardmarket (${field === 'low' ? 'plus bas actuel' : field === 'avg30' ? 'moyenne sur 30 jours du plus bas prix' : 'médiane sur 7 jours du plus bas prix'}, Near Mint)`;
+  const parts = [];
   if (isFirstEd(vk) && pe.e?.[vk]) {
     const h = type === 'holo' ? 'h' : 'n';
     const r = pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
-    return `estimé : prix Cardmarket × ${String(+r.toFixed(2)).replace('.', ',')} (écart 1re édition${pe.r?.[h + '1'] ? ' de cette carte' : ' moyen du set'})`;
-  }
-  if (type === 'holo' && pe.n && !(pe.v && pe.v[vk])) return 'prix de la version holo sur Cardmarket';
-  return null;
+    parts.push(`écart 1re édition × ${String(+r.toFixed(2)).replace('.', ',')}${pe.r?.[h + '1'] ? ' (cette carte)' : ' (moyenne du set)'}`);
+  } else if (type === 'holo' && pe.n && !(pe.v && pe.v[vk])) parts.push('écart holo / normale');
+  else if (type === 'reverse') parts.push('écart reverse / normale');
+  else if (pe.v && pe.v[vk]) parts.push('écart avec la version de base');
+  if (src === 'fr~') return `estimé : prix FR de la version de base${parts.length ? ' × ' + parts.join(', ') : ''} (Cardmarket)`;
+  return `prix Cardmarket toutes langues${parts.length ? ' · ' + parts.join(', ') : ''} (pas encore de prix FR)`;
 }
 
 /** Variation récente d'une variante : prix courant vs moyenne 30 j (en %), null si inconnu. */
 export function priceChange(pe, vk, type) {
   if (!pe) return null;
+  const fr = frBase(pe, 't') && pe.fr;
+  if (fr && isBase(pe, vk, type) && fr.a7 && fr.a30 && fr.n >= 14) return (fr.a7 - fr.a30) / fr.a30;
   const p = (pe.v && pe.v[vk]) || pe.b;
   if (!p) return null;
   const rev = type === 'reverse';

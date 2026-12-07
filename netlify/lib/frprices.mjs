@@ -1,0 +1,90 @@
+// Prix des cartes françaises : relevés quotidiens du prix le plus bas des cartes FR sur Cardmarket
+// (30 derniers jours), tels que publiés sur les fiches de pkmcards.fr.
+import { store } from './common.mjs';
+import { pool } from '../../src/lib/tcgdexCore.js';
+
+const UA = 'PokeMonaca/1.0 (collection personnelle)';
+let mapCache = null, mapAt = 0;
+
+/** Correspondance carte TCGdex -> fiche pkmcards (public/data/fr-map.json). */
+export async function loadFrMap() {
+  if (mapCache && Date.now() - mapAt < 6 * 3600e3) return mapCache;
+  const base = process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://pokemonaca.netlify.app';
+  const r = await fetch(`${base}/data/fr-map.json`);
+  if (!r.ok) throw new Error(`fr-map ${r.status}`);
+  const j = await r.json();
+  mapCache = { cards: j.cards || {}, rev: j.rev || {} };
+  mapAt = Date.now();
+  return mapCache;
+}
+
+const nums = (a) => (a || []).map((x) => (x == null ? null : parseFloat(x))).filter((x) => x > 0);
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const r2 = (x) => +x.toFixed(2);
+
+/** Lit la courbe de prix d'une fiche pkmcards et en tire tendance (médiane 7 j), moyenne 30 j et prix actuel. */
+export function parseFrPage(html) {
+  const m = html.match(/data-symfony--ux-chartjs--chart-view-value="([^"]+)"/);
+  if (!m) return null;
+  let chart;
+  try {
+    chart = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&'));
+  } catch { return null; }
+  const sets = chart?.data?.datasets || [];
+  const cm = sets.find((d) => /cardmarket/i.test(d.label));
+  const cn = sets.find((d) => /cardnexus/i.test(d.label));
+  let src = 'cm', v = nums(cm?.data);
+  if (!v.length) { src = 'cn'; v = nums(cn?.data); }
+  if (!v.length) return null;
+  const last7 = v.slice(-7);
+  return { t: r2(median(last7)), a7: r2(mean(last7)), a30: r2(mean(v)), l: r2(v[v.length - 1]), n: v.length, src, d: Date.now() };
+}
+
+export async function fetchFrPrice(slug) {
+  const r = await fetch(`https://www.pkmcards.fr/cards/${slug}`, { headers: { 'user-agent': UA, accept: 'text/html' }, signal: AbortSignal.timeout(4500) });
+  if (!r.ok) throw new Error(`pkmcards ${r.status}`);
+  return parseFrPage(await r.text());
+}
+
+/** Âge maximal d'un prix FR : 20 h pour les cartes de plus de 5 €, 3 jours pour les autres. */
+export const frStale = (fr) => !fr || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
+
+/**
+ * Met à jour les prix FR des cartes demandées dans `prices` (modifié sur place).
+ * Renvoie { done, missing, pending, fr: { id: fr } }.
+ */
+export async function refreshFrPrices(ids, prices, { budgetMs = 8000, concurrency = 3, force = false } = {}) {
+  const { cards: map, rev } = await loadFrMap();
+  const deadline = Date.now() + budgetMs;
+  const todo = ids.filter((id) => map[id] && (force || frStale(prices[id]?.fr)))
+    .sort((a, b) => (prices[a]?.fr?.d || 0) - (prices[b]?.fr?.d || 0));
+  const out = {};
+  let done = 0;
+  await pool(todo, concurrency, async (id) => {
+    try {
+      const fr = await fetchFrPrice(map[id]);
+      // fiche sans relevé : on note la date pour ne pas la redemander à chaque fois
+      const val = fr || { d: Date.now(), none: 1 };
+      if (rev[id]) { // version reverse vendue à part : son propre prix FR
+        const r = await fetchFrPrice(rev[id]).catch(() => null);
+        if (r) { delete r.d; val.r = r; }
+      }
+      prices[id] = { ...(prices[id] || { f: 0 }), fr: val };
+      out[id] = val;
+      done++;
+    } catch (e) { console.log('fr', id, e.message); }
+  }, { deadline });
+  return { done, missing: ids.filter((id) => !map[id]).length, pending: todo.length - done, fr: out };
+}
+
+/** Enregistre des prix FR dans le cache serveur des prix, sans toucher aux prix Cardmarket. */
+export async function saveFr(frs) {
+  const s = store();
+  const cur = (await s.get('prices')) || {};
+  for (const [id, fr] of Object.entries(frs)) {
+    if (!cur[id] || (cur[id].fr?.d || 0) <= fr.d) cur[id] = { ...(cur[id] || { f: 0 }), fr };
+  }
+  await s.setJSON('prices', cur);
+  return cur;
+}

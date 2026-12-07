@@ -148,6 +148,7 @@ export function setQty(card, variant, qty) {
     return e;
   });
   if (qty > 0 && !S.prices[id]) priceFromDetail(card);
+  if (qty > 0 && !S.prices[id]?.fr) refreshFrPrices([id]);
 }
 
 export const addQty = (card, variant, delta) => setQty(card, variant, (S.coll.cards[card.id]?.q?.[variant.key] || 0) + delta);
@@ -266,6 +267,8 @@ let pricesDirty = {};
 let pushTimer = null;
 
 function storePrice(id, pe) {
+  const old = S.prices[id]?.fr;
+  if (old && (pe.fr?.d || 0) < (old.d || 0)) pe = { ...pe, fr: old };
   S = { ...S, prices: { ...S.prices, [id]: pe } };
   pricesDirty[id] = pe;
   clearTimeout(pushTimer);
@@ -312,6 +315,38 @@ export async function refreshPrices({ force = false } = {}) {
   await pushPrices();
 }
 
+/** Prix des cartes françaises : demandés au serveur (qui les relève sur pkmcards.fr) par petits lots. */
+const frStale = (fr) => !fr || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
+let frJob = false;
+const frQueue = new Set();
+export async function refreshFrPrices(only) {
+  (only || trackedIds().filter((id) => frStale(S.prices[id]?.fr))).forEach((id) => frQueue.add(id));
+  if (frJob || S.key == null || !navigator.onLine || !frQueue.size) return;
+  frJob = true;
+  try {
+    while (frQueue.size) {
+      const batch = [...frQueue].slice(0, 12);
+      const r = await api('/api/fr-prices', { ids: batch });
+      const got = Object.entries(r?.fr || {});
+      if (got.length) {
+        const prices = { ...S.prices };
+        for (const [id, fr] of got) prices[id] = { ...(prices[id] || { f: 0 }), fr };
+        setS({ prices });
+        savePricesLocal();
+      }
+      // le serveur traite ce qu'il peut en quelques secondes : on renvoie le lot tant qu'il en reste
+      if (!r?.pending) batch.forEach((id) => frQueue.delete(id));
+      else if (!got.length) break;
+    }
+  } catch { /* hors ligne ou serveur indisponible : on réessaiera */ }
+  frJob = false;
+}
+
+function trackedIds() {
+  const wanted = Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  return [...new Set([...Object.entries(S.coll.cards).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])];
+}
+
 // ---------- Démarrage ----------
 let started = false;
 export async function start() {
@@ -326,15 +361,21 @@ export async function start() {
   try {
     const { prices } = await api('/api/prices');
     const merged = { ...S.prices };
-    for (const [id, pe] of Object.entries(prices || {})) if (!merged[id] || (pe.f || 0) > (merged[id].f || 0)) merged[id] = pe;
+    for (const [id, pe] of Object.entries(prices || {})) {
+      const old = merged[id];
+      const fr = (pe.fr?.d || 0) >= (old?.fr?.d || 0) ? pe.fr : old?.fr;
+      const base = !old || (pe.f || 0) > (old.f || 0) ? pe : old;
+      merged[id] = fr ? { ...base, fr } : base;
+    }
     setS({ prices: merged });
     savePricesLocal();
   } catch { /* hors ligne */ }
   refreshPrices();
+  refreshFrPrices();
   loadSealedPrices();
   api('/api/sealed-prices').then((sp) => { if (sp?.prices) { LS.set('pm.sp', sp); setS({ sealedPrices: sp }); } }).catch(() => {});
   window.addEventListener('online', () => { syncNow(); refreshPrices(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncNow(); refreshPrices(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncNow(); refreshPrices(); refreshFrPrices(); } });
 }
 
 // ---------- Historique ----------
@@ -352,6 +393,7 @@ export function setWish(card, variant, on, target) {
     vk: variant?.key || e?.vk || null, vt: variant?.type || e?.vt || 'normal',
     target: target === undefined ? e?.target ?? null : target, del: !on,
   }));
+  if (on && !S.prices[card.id]?.fr) refreshFrPrices([card.id]);
 }
 
 export function setWishTarget(cardId, target) {

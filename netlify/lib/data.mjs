@@ -21,7 +21,11 @@ export async function loadPrices() {
 export async function mergePrices(incoming) {
   const cur = await loadPrices();
   for (const [id, pe] of Object.entries(incoming || {})) {
-    if (pe && (!cur[id] || (pe.f || 0) >= (cur[id].f || 0))) cur[id] = pe;
+    if (!pe) continue;
+    const old = cur[id];
+    const fr = (pe.fr?.d || 0) >= (old?.fr?.d || 0) ? pe.fr : old?.fr;
+    const base = !old || (pe.f || 0) >= (old.f || 0) ? pe : old;
+    cur[id] = fr ? { ...base, fr } : base;
   }
   await store().setJSON('prices', cur);
   return cur;
@@ -45,6 +49,12 @@ export async function snapshot(state, prices, sealedPrices) {
 }
 
 /** Rafraîchit depuis TCGdex les prix des cartes possédées, les plus anciens d'abord. */
+/** Cartes dont on suit le prix : possédées et en wishlist. */
+export function trackedIds(state) {
+  const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  return [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])];
+}
+
 export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxAgeMs = 20 * 3600e3 } = {}) {
   const deadline = Date.now() + budgetMs;
   const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
@@ -54,7 +64,7 @@ export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxA
   let done = 0;
   await pool(ids, 6, async (id) => {
     const d = await fetchCardAny(id, { tries: 2 });
-    if (d) { prices[id] = compactPrice(d, variantsOf(d)); done++; }
+    if (d) { const fr = prices[id]?.fr; prices[id] = compactPrice(d, variantsOf(d)); if (fr) prices[id].fr = fr; done++; }
   }, { deadline });
   return { done, pending: ids.length - done };
 }

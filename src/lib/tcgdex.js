@@ -1,7 +1,7 @@
 // Catalogue TCGdex côté app, avec cache IndexedDB (fonctionne hors ligne une fois chargé),
 // complété par public/data/extras.json (sous-ensembles, sets et cartes absents, images de secours).
 import { get, set, del, keys } from 'idb-keyval';
-import { fetchJSON, fetchCardAny, pool, EXCLUDED_SERIES, setIdOf } from './tcgdexCore.js';
+import { fetchJSON, fetchCardAny, pool, EXCLUDED_SERIES, setIdOf, API_EN } from './tcgdexCore.js';
 
 const H = 3600e3;
 const mem = new Map();
@@ -156,4 +156,14 @@ export const englishFallback = (url) => (url && url.includes('assets.tcgdex.net/
 
 export function logoUrl(base, ext = 'webp') {
   return base ? `${base}.${ext}` : null;
+}
+
+/** Nom anglais d'une carte (Cardmarket nomme les cartes Pokémon en anglais). */
+export const getEnName = (id) =>
+  cached(`en:${id}`, 30 * 24 * H, async () => (await fetchJSON(`${API_EN}/cards/${encodeURIComponent(id)}`, { tries: 2 }))?.name || null).catch(() => null);
+
+/** Lien vers la carte sur Cardmarket (site en français) : produit exact si on connaît son identifiant, sinon recherche par nom anglais. */
+export function cardmarketCardUrl(name, idProduct) {
+  if (idProduct) return `/api/cm-link?p=${idProduct}&n=${encodeURIComponent(name || '')}`;
+  return `https://www.cardmarket.com/fr/Pokemon/Products/Search?category=-1&searchString=${encodeURIComponent(name || '')}&mode=gallery`;
 }

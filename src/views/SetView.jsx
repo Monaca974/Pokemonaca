@@ -4,6 +4,8 @@ import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { compactPrice, unitPrice, cardValue, qtyOf } from '../lib/value.js';
+
+const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
 import { useApp, settingsOf, addQty, priceFromDetail } from '../lib/store.js';
 import { fmtEur, fmtInt, cmpLocal, year } from '../lib/format.js';
 import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg } from '../ui/bits.jsx';
@@ -53,7 +55,7 @@ export default function SetView({ id, idx, openCard }) {
     const rows = allCards.map((c) => {
       const d = details[c.id];
       const vars = d ? variantsOf(d) : null;
-      const pe = d ? compactPrice(d, vars) : prices[c.id];
+      const pe = d ? withFr(compactPrice(d, vars), prices[c.id]?.fr) : prices[c.id];
       const base = vars?.[0];
       const unit = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
       const e = cards[c.id];

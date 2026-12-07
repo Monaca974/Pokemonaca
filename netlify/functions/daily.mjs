@@ -1,7 +1,8 @@
 // Tâche quotidienne : met à jour les prix des cartes possédées, enregistre la valeur du jour
 // et garde une sauvegarde de la collection (30 derniers jours).
 import { store, today } from '../lib/common.mjs';
-import { loadState, loadPrices, refreshOwnedPrices, snapshot, wishAlerts } from '../lib/data.mjs';
+import { loadState, loadPrices, refreshOwnedPrices, snapshot, wishAlerts, trackedIds } from '../lib/data.mjs';
+import { refreshFrPrices } from '../lib/frprices.mjs';
 import { sendAll } from '../lib/push.mjs';
 import { refreshSealedPrices, loadSealedPrices } from '../lib/cmprices.mjs';
 
@@ -11,7 +12,8 @@ export default async () => {
   const prices = await loadPrices();
   let sealedPrices;
   try { sealedPrices = await refreshSealedPrices(); } catch (e) { console.log('cm-sealed', e.message); sealedPrices = await loadSealedPrices({ refreshIfOlderThanH: 1e9 }); }
-  const r = await refreshOwnedPrices(state, prices, { budgetMs: 15000 });
+  const r = await refreshOwnedPrices(state, prices, { budgetMs: 11000 });
+  try { r.fr = (({ done, pending, missing }) => ({ done, pending, missing }))(await refreshFrPrices(trackedIds(state), prices, { budgetMs: 7000 })); } catch (e) { console.log('fr', e.message); }
   await s.setJSON('prices', prices);
   const point = await snapshot(state, prices, sealedPrices.prices);
 

@@ -6,9 +6,9 @@ import { ago, fmtInt } from '../lib/format.js';
 import Icon from '../ui/icons.jsx';
 
 const FIELD_HELP = {
-  trend: 'Moyenne pondérée des ventes récentes sur Cardmarket, lissée pour écarter les ventes aberrantes. La référence la plus utilisée.',
-  avg30: 'Moyenne des ventes des 30 derniers jours. Plus stable, réagit plus lentement aux hausses et baisses.',
-  low: "L'annonce la moins chère du moment. Estimation prudente, proche d'une revente rapide.",
+  trend: 'Cartes FR : médiane des 7 derniers relevés quotidiens du prix le plus bas en français (Near Mint). Écarte une annonce isolée trop basse ou trop haute.',
+  avg30: 'Cartes FR : moyenne des relevés quotidiens du prix le plus bas en français sur 30 jours. Plus stable, réagit plus lentement.',
+  low: "Cartes FR : l'annonce française la moins chère du jour. Estimation prudente, proche d'une revente rapide.",
 };
 
 export function Settings() {
@@ -32,7 +32,7 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <p className="muted small">Source : Cardmarket via TCGdex, mis à jour une fois par jour. Le prix couvre en général toutes les langues ; pour les reverses, c'est le prix reverse de Cardmarket qui est utilisé.</p>
+        <p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche.</p>
       </section>
 
       <section className="panel">

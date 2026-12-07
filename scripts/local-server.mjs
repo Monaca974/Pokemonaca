@@ -14,6 +14,8 @@ const routes = {
   '/api/photo': (await import('../netlify/functions/photo.mjs')).default,
   '/api/sealed-prices': (await import('../netlify/functions/sealed-prices.mjs')).default,
   '/api/daily': (await import('../netlify/functions/daily.mjs')).default,
+  '/api/cm-link': (await import('../netlify/functions/cm-link.mjs')).default,
+  '/api/fr-prices': (await import('../netlify/functions/fr-prices.mjs')).default,
 };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
