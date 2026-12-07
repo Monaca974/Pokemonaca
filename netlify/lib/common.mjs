@@ -19,18 +19,20 @@ function fileStore(dir) {
   };
 }
 
-let cached;
+let local;
+/**
+ * Accès au stockage. En production, le client Netlify Blobs est recréé à chaque appel : il porte un jeton
+ * propre à la requête en cours, qui expire ; le garder d'une requête à l'autre provoquait des erreurs 502.
+ */
 export function store() {
-  if (cached) return cached;
-  if (process.env.PM_LOCAL_STORE) return (cached = fileStore(process.env.PM_LOCAL_STORE));
-  const s = getStore({ name: 'pokemonaca', consistency: 'strong' });
-  cached = {
-    get: (k) => s.get(k, { type: 'json' }),
-    setJSON: (k, v) => s.setJSON(k, v),
-    delete: (k) => s.delete(k),
-    list: (o) => s.list(o),
+  if (process.env.PM_LOCAL_STORE) return (local ||= fileStore(process.env.PM_LOCAL_STORE));
+  const s = () => getStore({ name: 'pokemonaca', consistency: 'strong' });
+  return {
+    get: (k) => s().get(k, { type: 'json' }),
+    setJSON: (k, v) => s().setJSON(k, v),
+    delete: (k) => s().delete(k),
+    list: (o) => s().list(o),
   };
-  return cached;
 }
 
 export const json = (data, status = 200) =>
