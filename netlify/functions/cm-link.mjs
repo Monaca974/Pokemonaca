@@ -18,7 +18,7 @@ async function ptcgSets() {
 /** Chemin de la fiche Cardmarket d'une carte, retrouvé via pokemontcg.io (gardé en cache). */
 async function productPath(cardId, dbg) {
   const s = store();
-  const cache = (await s.get('cm-paths')) || {};
+  const cache = (await s.get('cm-paths2')) || {};
   const hit = cache[cardId];
   if (!dbg && typeof hit === 'string') return hit;
   if (!dbg && hit && Date.now() - hit.miss < 7 * 864e5) return null; // introuvable : on réessaie dans une semaine
@@ -27,15 +27,20 @@ async function productPath(cardId, dbg) {
   const ps = (await ptcgSets())[m[1]];
   if (!ps) return null;
   const num = /^\d+$/.test(m[2]) ? String(parseInt(m[2], 10)) : m[2];
-  let path = null;
-  try {
-    const r = await fetch(`https://prices.pokemontcg.io/cardmarket/${ps}-${num}`, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
-    const loc = r.headers.get('location');
-    if (dbg) dbg.push({ url: `${ps}-${num}`, status: r.status, loc });
-    if (loc && /cardmarket\.com\/[a-z]{2}\/Pokemon\/Products\/Singles\//.test(loc)) path = new URL(loc).pathname.replace(/^\/[a-z]{2}\//, '/fr/');
-  } catch (e) { console.log('cm-path', cardId, e.message); return null; }
+  let path = null, notFound = false;
+  for (let i = 0; i < 3 && !path && !notFound; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 500));
+    try {
+      const r = await fetch(`https://prices.pokemontcg.io/cardmarket/${ps}-${num}`, { redirect: 'manual', signal: AbortSignal.timeout(3000) });
+      const loc = r.headers.get('location');
+      if (dbg) dbg.push({ url: `${ps}-${num}`, status: r.status, loc });
+      if (loc && /cardmarket\.com\/[a-z]{2}\/Pokemon\/Products\/Singles\//.test(loc)) path = new URL(loc).pathname.replace(/^\/[a-z]{2}\//, '/fr/');
+      else if (r.status === 404) notFound = true;
+    } catch (e) { console.log('cm-path', cardId, e.message); }
+  }
+  if (!path && !notFound) return null; // service indisponible : on ne garde rien en cache
   cache[cardId] = path || { miss: Date.now() };
-  await s.setJSON('cm-paths', cache);
+  await s.setJSON('cm-paths2', cache);
   return path;
 }
 
