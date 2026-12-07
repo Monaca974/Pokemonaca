@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../lib/hooks.js';
 import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
 import { summarize, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
@@ -19,9 +19,9 @@ export default function Home({ idx, openCard }) {
   const d = useMemo(() => {
     const sum = summarize(coll, prices, sp);
     const owned = Object.entries(coll.cards).filter(([, e]) => qtyOf(e) > 0)
-      .map(([id, e]) => ({ id, e, value: cardValue(e, prices[id], settings).value }));
-    const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 12);
-    const recent = [...owned].sort((a, b) => (b.e.a || b.e.t) - (a.e.a || a.e.t)).slice(0, 12);
+      .map(([id, e]) => { const r = cardValue(e, prices[id], settings); return { id, e, value: r.value, intl: r.intl }; });
+    const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 20);
+    const recent = [...owned].sort((a, b) => (b.e.a || b.e.t) - (a.e.a || a.e.t)).slice(0, 20);
     const P = (sid) => idx?.[sid]?.parent || sid;
     const activity = {}, agg = {};
     for (const o of owned) { const k = P(o.e.s); activity[k] = Math.max(activity[k] || 0, o.e.a || o.e.t || 0); }
@@ -54,7 +54,7 @@ export default function Home({ idx, openCard }) {
           </div>
         </div>
         <p className="price-note muted small">
-          {PRICE_FIELDS[settings.priceField].label} Cardmarket{d.latest ? ` · mis à jour ${ago(d.latest)}` : ''}
+          {PRICE_FIELDS[settings.priceField].label} · cartes FR sur Cardmarket{d.latest ? ` · mis à jour ${ago(d.latest)}` : ''}
           {job ? <span className="job"> · actualisation {job.done}/{job.total}</span> : (
             <button className="link" onClick={() => refreshPrices({ force: true })}><Icon name="refresh" size={14} /> Actualiser</button>
           )}
@@ -76,6 +76,9 @@ export default function Home({ idx, openCard }) {
             <em> ({sum.cost ? Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100) : 0} %)</em></strong></div>
         </section>
       ) : null}
+      {sum.intlCards ? (
+        <p className="intl-note muted small"><b>TL</b><span>{fmtEur(sum.intlValue)} ({fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''}) au prix Cardmarket toutes langues : aucun prix FR n'existe pour ces cartes (blocs Wizards, collection classique des 30 ans, promos…). Leur prix est marqué TL.</span></p>
+      ) : null}
       {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
 
       {empty ? (
@@ -92,15 +95,15 @@ export default function Home({ idx, openCard }) {
           <ValueChart live={sum} />
           <section>
             <h2 className="sec">Mes cartes les plus précieuses</h2>
-            <div className="hscroll">
-              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
-            </div>
+            <HScroll>
+              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
+            </HScroll>
           </section>
           <section>
             <h2 className="sec">Ajoutées récemment</h2>
-            <div className="hscroll">
+            <HScroll>
               {d.recent.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
-            </div>
+            </HScroll>
           </section>
           <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />
           <Repartition sum={sum} idx={idx} />
@@ -125,6 +128,22 @@ export default function Home({ idx, openCard }) {
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+/** Rangée défilante : glisse libre au doigt, flèches à la souris. */
+function HScroll({ children }) {
+  const ref = useRef(null);
+  const [edge, setEdge] = useState({ l: true, r: false });
+  const upd = () => { const el = ref.current; if (el) setEdge({ l: el.scrollLeft < 8, r: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 }); };
+  useEffect(() => { upd(); }, [children]);
+  const by = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  return (
+    <div className="hs-wrap">
+      <button className="hs-arrow l" disabled={edge.l} onClick={() => by(-1)} aria-label="Cartes précédentes"><Icon name="back" size={18} /></button>
+      <div className="hscroll" ref={ref} onScroll={upd}>{children}</div>
+      <button className="hs-arrow r" disabled={edge.r} onClick={() => by(1)} aria-label="Cartes suivantes"><Icon name="chevron" size={18} /></button>
     </div>
   );
 }

@@ -4,11 +4,14 @@ import { getAllCards, cardImage, extraCards } from '../lib/tcgdex.js';
 import { setIdOf } from '../lib/tcgdexCore.js';
 import {
   useApp, settingsOf, setWishTarget, setWish, createCollection, updateCollection, setForSale,
-  pushStatus, enablePush, testPush,
+  pushStatus, enablePush, testPush, setCart, clearCart, refreshFrPrices,
 } from '../lib/store.js';
-import { cardValue, qtyOf, unitPrice } from '../lib/value.js';
+import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
+import { cardValue, qtyOf, unitPrice, CONDITIONS, PRICE_FIELDS } from '../lib/value.js';
+
+const CONDITION_LABEL = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.label]));
 import { fmtEur, fmtInt, norm, cmpLocal } from '../lib/format.js';
-import { Progress, Segmented, Spinner, ErrorBox, CardImg } from '../ui/bits.jsx';
+import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -55,6 +58,8 @@ export function Lists({ idx, openCard }) {
   const [creating, setCreating] = useState(false);
   const cols = Object.values(lists).filter((l) => l.kind === 'col' && !l.del);
   const wishes = Object.values(lists).filter((l) => l.kind === 'wish' && !l.del);
+  const cart = Object.values(lists).filter((l) => l.kind === 'cart' && !l.del);
+  const [prefs, setPrefs] = useCostPrefs();
 
   const dupes = useMemo(() => Object.entries(cards).map(([id, e]) => {
     const extra = Object.values(e.q || {}).reduce((s, n) => s + Math.max(0, n - 1), 0);
@@ -86,7 +91,9 @@ export function Lists({ idx, openCard }) {
         </div>
       </section>
 
-      <Wishlist wishes={wishes} prices={prices} settings={settings} idx={idx} openCard={openCard} />
+      <Cart items={cart} prices={prices} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
+
+      <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} idx={idx} openCard={openCard} />
 
       <section>
         <h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
@@ -161,7 +168,70 @@ function CollectionCard({ col }) {
   );
 }
 
-function Wishlist({ wishes, prices, settings, idx, openCard }) {
+/** Panier : cartes à acheter, regroupées par bloc, au prix FR selon l'état choisi. */
+function Cart({ items, prices, prefs, setPrefs, idx, openCard }) {
+  const [confirm, setConfirm] = useState(false);
+  const res = useMemo(() => costOf(items.map((l) => ({ ...l, qty: l.qty || 1 })), prices, prefs), [items, prices, prefs]);
+  useEffect(() => {
+    const stale = [...new Set(items.map((l) => l.id))].filter((id) => { const fr = prices[id]?.fr; return !fr || Date.now() - (fr.d || 0) > 72 * 3600e3; });
+    if (stale.length) refreshFrPrices(stale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length]);
+  const blocs = useMemo(() => {
+    const m = new Map();
+    for (const l of res.lines) {
+      const meta = idx?.[l.s];
+      const top = meta?.parent ? idx?.[meta.parent] : meta;
+      const key = top?.serieName || meta?.serieName || 'Autres';
+      if (!m.has(key)) m.set(key, { name: key, rows: [], total: 0, at: top?.order ?? meta?.order ?? 9999 });
+      const b = m.get(key);
+      b.rows.push({ ...l, setName: meta?.name || l.s });
+      b.total += (l.unit || 0) * (l.qty || 1);
+    }
+    for (const b of m.values()) b.rows.sort((a, c) => (a.setName || '').localeCompare(c.setName || '') || cmpLocal(a.l, c.l));
+    return [...m.values()].sort((a, b) => a.at - b.at);
+  }, [res, idx]);
+  const tile = (l) => ({ id: l.id, name: l.n, localId: l.l, image: l.img, s: l.s });
+  return (
+    <section>
+      <div className="row-between">
+        <h2 className="sec">Panier <small className="muted">{fmtInt(res.n)} carte{res.n > 1 ? 's' : ''}</small></h2>
+        {items.length ? (confirm ? (
+          <span className="row-start"><button className="btn small danger" onClick={() => { clearCart(); setConfirm(false); }}>Vider</button>
+            <button className="btn small ghost" onClick={() => setConfirm(false)}>Annuler</button></span>
+        ) : <button className="btn ghost small" onClick={() => setConfirm(true)}><Icon name="trash" size={16} /> Vider</button>) : null}
+      </div>
+      {!items.length ? (
+        <p className="muted small">Ajoute des cartes depuis leur fiche (bouton « Panier »), depuis un set avec le mode panier <Icon name="cart" size={14} />, ou d'un coup avec « Coût pour compléter ». Le total s'affiche ici au prix FR, selon l'état choisi.</p>
+      ) : (
+        <div className="panel cart">
+          <CostControls prefs={prefs} onChange={setPrefs} />
+          <CostSummary res={res} label="Total du panier" />
+          {blocs.map((b) => (
+            <div key={b.name} className="cart-bloc">
+              <h3 className="sub">{b.name} <small className="gold">{fmtEur(b.total)}</small></h3>
+              <ul className="rows">
+                {b.rows.map((l) => (
+                  <li key={l.id + l.vk}>
+                    <button className="var-row" onClick={() => openCard(tile(l))}>
+                      <CardImg src={cardImage(tile(l), 'low', idx)} alt="" label={l.l} className="thumb" />
+                      <span className="row-main"><strong>{l.n}</strong><small className="muted">{l.setName} · n° {l.l} · {l.vl}</small></span>
+                      <span className="row-price"><strong>{l.unit != null ? fmtEur(l.unit) : '—'}{l.src === 'cm' ? <i className="intl-mark">TL</i> : null}</strong>
+                        {(l.qty || 1) > 1 && l.unit != null ? <small className="muted">{fmtEur(l.unit * l.qty)}</small> : null}</span>
+                    </button>
+                    <Stepper value={l.qty || 1} onChange={(n) => setCart(tile(l), { key: l.vk, type: l.vt, label: l.vl }, n)} label={`Quantité de ${l.n} au panier`} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
   const [push, setPush] = useState('…');
   const [msg, setMsg] = useState(null);
   useEffect(() => { pushStatus().then(setPush).catch(() => setPush('unsupported')); }, []);
@@ -172,7 +242,12 @@ function Wishlist({ wishes, prices, settings, idx, openCard }) {
   const tile = (w) => ({ id: w.id, name: w.n, localId: w.l, image: w.img, s: w.s });
   return (
     <section>
-      <h2 className="sec">Wishlist <small className="muted">{rows.length} carte{rows.length > 1 ? 's' : ''} · {fmtEur(rows.reduce((s, r) => s + (r.p || 0), 0))}</small></h2>
+      <h2 className="sec">Wishlist <small className="muted">{rows.length} carte{rows.length > 1 ? 's' : ''}</small></h2>
+      {rows.length ? (() => {
+        const all = costOf(wishes.map((w) => ({ id: w.id, vk: w.vk, vt: w.vt || 'normal' })), prices, prefs);
+        return <p className="wish-total small">Tout acheter : <strong className="gold">{fmtEur(all.total)}</strong>
+          <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''} (réglages du panier)</span></p>;
+      })() : null}
       {!rows.length ? <p className="muted small">Ajoute une carte avec le bouton « Wishlist » de sa fiche. Indique un prix cible pour être prévenu quand elle passe en dessous.</p> : (
         <ul className="rows">
           {rows.map(({ w, p, hit }) => (

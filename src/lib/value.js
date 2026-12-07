@@ -181,7 +181,7 @@ export const qtyOf = (e) => Object.values(e?.q || {}).reduce((s, n) => s + (n > 
 
 /** Valeur d'une entrée de carte possédée. */
 export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
-  let value = 0, unpriced = 0, cost = 0, costKnown = 0, costedValue = 0;
+  let value = 0, unpriced = 0, cost = 0, costKnown = 0, costedValue = 0, intlValue = 0;
   const lines = [];
   for (const [vk, qty] of Object.entries(entry?.q || {})) {
     if (!(qty > 0)) continue;
@@ -202,9 +202,11 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
     if (base != null) v += base * rest;
     else unpriced += rest;
     value += v;
-    lines.push({ vk, qty, unit: base, value: v, manual: manual != null });
+    const intl = manual == null && base != null && priceSource(pe, vk, type, settings.priceField) === 'cm';
+    if (intl) intlValue += v;
+    lines.push({ vk, qty, unit: base, value: v, manual: manual != null, intl });
   }
-  return { value, unpriced, cost, costKnown, costedValue, lines };
+  return { value, unpriced, cost, costKnown, costedValue, lines, intlValue, intl: intlValue > 0 && intlValue >= value / 2 };
 }
 
 const FR_FRESH_MS = 30 * 864e5;
@@ -229,13 +231,14 @@ export function sealedValue(item, cm) {
 /** Résumé global de la collection. */
 export function summarize(state, prices = {}, sealedPrices = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(state?.settings || {}) };
-  let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0;
+  let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0, intlValue = 0, intlCards = 0;
   const bySet = {};
   for (const [id, e] of Object.entries(state?.cards || {})) {
     const q = qtyOf(e);
     if (!q) continue;
     const r = cardValue(e, prices[id], settings);
     cards += q; unique++; cardsValue += r.value; unpriced += r.unpriced; cardsCost += r.cost; cardsCosted += r.costedValue;
+    if (r.intlValue) { intlValue += r.intlValue; intlCards++; }
     const s = (bySet[e.s] ||= { unique: 0, cards: 0, value: 0 });
     s.unique++; s.cards += q; s.value += r.value;
   }
@@ -249,7 +252,7 @@ export function summarize(state, prices = {}, sealedPrices = {}) {
     sealedBySet[k] = (sealedBySet[k] || 0) + r.value;
   }
   return {
-    cards, unique, cardsValue, unpriced, cardsCost,
+    cards, unique, cardsValue, unpriced, cardsCost, intlValue, intlCards,
     sealedCount, sealedValue: sealedVal, sealedCost, sealedBySet,
     cost: cardsCost + sealedCost, costedValue: cardsCosted + sealedCosted,
     total: cardsValue + sealedVal, bySet,

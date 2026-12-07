@@ -51,13 +51,13 @@ export async function snapshot(state, prices, sealedPrices) {
 /** Rafraîchit depuis TCGdex les prix des cartes possédées, les plus anciens d'abord. */
 /** Cartes dont on suit le prix : possédées et en wishlist. */
 export function trackedIds(state) {
-  const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const wanted = Object.values(state.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id);
   return [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])];
 }
 
 export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxAgeMs = 20 * 3600e3 } = {}) {
   const deadline = Date.now() + budgetMs;
-  const wanted = Object.values(state.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const wanted = Object.values(state.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id);
   const ids = [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
     .filter((id) => Date.now() - (prices[id]?.f || 0) > maxAgeMs || (prices[id]?.k || 1) < PRICE_VERSION)
     .sort((a, b) => (prices[a]?.f || 0) - (prices[b]?.f || 0));

@@ -5,7 +5,7 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
 export default function CardSheet({ cardRef, idx, onClose }) {
@@ -91,8 +91,11 @@ function CardBody({ card, entry, idx }) {
           <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket</a>
         </div>
       </div>
-      <CardActions card={card} entry={entry} base={baseVariants[0]} pe={pe} settings={settings} />
+      <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} />
 
+      {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
+        <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
+      ) : null}
       <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
       <ul className="variants">
         {variants.map((v) => {
@@ -222,7 +225,8 @@ function CopyForm({ card, variant, copy, onClose }) {
   );
 }
 
-function CardActions({ card, entry, base, pe, settings }) {
+function CardActions({ card, entry, base, variants, pe, settings }) {
+  const [showCart, setShowCart] = useState(false);
   const wish = useApp((s) => s.coll.lists[`wish:${card.id}`]);
   const lists = useApp((s) => s.coll.lists);
   const cols = Object.values(lists).filter((l) => l.kind === 'col' && !l.del && l.rule?.type === 'manual');
@@ -230,6 +234,8 @@ function CardActions({ card, entry, base, pe, settings }) {
   const wished = wish && !wish.del;
   const owned = Object.values(entry?.q || {}).some((n) => n > 0);
   const cur = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
+  const cartQty = (v) => { const l = lists[`cart:${card.id}:${v.key}`]; return l && !l.del ? l.qty || 1 : 0; };
+  const inCart = (variants || []).reduce((s, v) => s + cartQty(v), 0);
   return (
     <div className="card-actions">
       <div className="row-start">
@@ -237,6 +243,7 @@ function CardActions({ card, entry, base, pe, settings }) {
           <Icon name="heart" size={16} fill={wished} /> {wished ? 'Dans la wishlist' : 'Wishlist'}
         </button>
         <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={16} /> Collections</button>
+        <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={16} /> {inCart ? `Panier (${inCart})` : 'Panier'}</button>
         {owned ? (
           <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={16} /> {entry?.fs ? 'À vendre' : 'Marquer à vendre'}</button>
         ) : null}
@@ -246,6 +253,17 @@ function CardActions({ card, entry, base, pe, settings }) {
           <span>Prix cible (actuel : {cur != null ? fmtEur(cur) : '—'})</span>
           <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" defaultValue={wish.target ?? ''} onBlur={(e) => setWishTarget(card.id, e.target.value)} />
         </label>
+      ) : null}
+      {showCart ? (
+        <div className="col-picker">
+          <p className="muted small">Variantes à acheter :</p>
+          {(variants || []).map((v) => (
+            <div key={v.key} className="cart-pick">
+              <span><i className={`pip ${v.type}`} /> {v.label}</span>
+              <Stepper value={cartQty(v)} onChange={(n) => setCart(card, v, n, card)} label={`Quantité au panier, ${v.label}`} />
+            </div>
+          ))}
+        </div>
       ) : null}
       {showCols ? (
         <div className="col-picker">

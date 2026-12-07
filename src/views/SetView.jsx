@@ -3,10 +3,11 @@ import { useAsync, go } from '../lib/hooks.js';
 import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
-import { compactPrice, unitPrice, cardValue, qtyOf } from '../lib/value.js';
+import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
+import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart } from '../lib/store.js';
+import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
-import { useApp, settingsOf, addQty, priceFromDetail } from '../lib/store.js';
 import { fmtEur, fmtInt, cmpLocal, year } from '../lib/format.js';
 import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
@@ -30,6 +31,14 @@ export default function SetView({ id, idx, openCard }) {
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const lists = useApp((s) => s.coll.lists);
+  const inCart = useMemo(() => {
+    const m = {};
+    for (const l of Object.values(lists)) if (l.kind === 'cart' && !l.del) m[l.id] = (m[l.id] || 0) + (l.qty || 1);
+    return m;
+  }, [lists]);
 
   useEffect(() => { try { localStorage.setItem(LSK, view); } catch { /* rien */ } }, [view]);
 
@@ -58,11 +67,12 @@ export default function SetView({ id, idx, openCard }) {
       const pe = d ? withFr(compactPrice(d, vars), prices[c.id]?.fr) : prices[c.id];
       const base = vars?.[0];
       const unit = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
+      const intl = unit != null && priceSource(pe, base.key, base.type, settings.priceField) === 'cm';
       const e = cards[c.id];
       const q = qtyOf(e);
       const value = q ? cardValue(e, prices[c.id] || pe, settings).value : 0;
       const ownedVariants = vars ? vars.filter((v) => e?.q?.[v.key] > 0).length : 0;
-      return { c, d, vars, unit, e, q, value, ownedVariants };
+      return { c, d, vars, pe, unit, intl, e, q, value, ownedVariants };
     });
     const owned = rows.filter((r) => r.q > 0);
     const loaded = rows.filter((r) => r.vars);
@@ -94,6 +104,13 @@ export default function SetView({ id, idx, openCard }) {
   const meta = idx?.[id];
   const total = info ? info.rows.length : 0;
   const isEn = set?.lang === 'en' || meta?.lang === 'en';
+
+  const togglePick = (r) => {
+    const v = r.vars?.[0];
+    if (!v) return;
+    const on = lists[`cart:${r.c.id}:${v.key}`];
+    setCart({ ...r.c, s: r.c.g }, v, on && !on.del ? 0 : 1, r.d);
+  };
 
   return (
     <div className="page set-page">
@@ -128,6 +145,7 @@ export default function SetView({ id, idx, openCard }) {
               <small>Valeur du set</small>
               <strong className="gold">{fmtEur(info.value)}</strong>
               <span className="muted small">{fmtInt(info.copies)} exemplaire{info.copies > 1 ? 's' : ''}</span>
+              <button className="btn ghost small cost-btn" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Coût pour compléter</button>
             </div>
           </section>
 
@@ -138,10 +156,17 @@ export default function SetView({ id, idx, openCard }) {
             <div className="toolbar-right">
               <button className={`icon-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trier par numéro' : 'Trier par prix'} title="Trier par prix">€</button>
               <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid' }, { value: 'list', icon: 'list' }]} />
+              <button className={`icon-btn ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-label="Mode panier : toucher les cartes à acheter" title="Mode panier"><Icon name="cart" /></button>
               <button className="btn primary small" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
           </div>
 
+          {picking ? (
+            <div className="pick-bar">
+              <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
+              <button className="btn small primary" onClick={() => setPicking(false)}>Terminé</button>
+            </div>
+          ) : null}
           {isEn ? <p className="muted small note-en">Set absent du catalogue français : noms et images en anglais (cartes non sorties en France ou absentes de la base TCGdex FR).</p> : null}
           {!shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte de ce set pour le moment.' : 'Set complet, bravo !'}</p> : null}
 
@@ -151,14 +176,15 @@ export default function SetView({ id, idx, openCard }) {
               {view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
-                    <CardTile key={r.c.id} card={r.c} entry={r.e} price={r.unit} img={cardImage(r.c, 'low', idx)} onOpen={openCard} />
+                    <CardTile key={r.c.id} card={r.c} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)}
+                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : openCard} />
                   ))}
                 </div>
               ) : (
                 <ul className="rows">
                   {rows.map((r) => (
                     <li key={r.c.id} className={r.q ? 'owned' : 'missing'}>
-                      <button className="row" onClick={() => openCard(r.c)}>
+                      <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : openCard(r.c))}>
                         <span className="num">{r.c.localId}</span>
                         <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
                         <span className="row-main">
@@ -187,6 +213,7 @@ export default function SetView({ id, idx, openCard }) {
         </>
       ) : null}
 
+      {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}
     </div>
   );
@@ -262,6 +289,66 @@ function QuickAdd({ groups, details, idx, onClose }) {
             {busy ? 'Ajout…' : `Ajouter ${found.length || ''} carte${found.length > 1 ? 's' : ''}`}
           </button>
         </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Combien coûterait de compléter le set (une carte par numéro) ou le master set (toutes les variantes). */
+function CompleteSheet({ info, loadedCount, onClose }) {
+  const [mode, setMode] = useState('set');
+  const [prefs, setPrefs] = useCostPrefs();
+  const prices = useApp((s) => s.prices);
+  const [added, setAdded] = useState(0);
+  const items = useMemo(() => {
+    const out = [];
+    for (const r of info.rows) {
+      if (!r.vars?.length) continue;
+      const card = { ...r.c, s: r.c.g };
+      if (mode === 'set') {
+        if (!r.q) out.push({ id: r.c.id, vk: r.vars[0].key, vt: r.vars[0].type, pe: r.pe, card, variant: r.vars[0], detail: r.d });
+      } else {
+        for (const v of r.vars) if (!(r.e?.q?.[v.key] > 0)) out.push({ id: r.c.id, vk: v.key, vt: v.type, pe: r.pe, card, variant: v, detail: r.d });
+      }
+    }
+    return out;
+  }, [info, mode]);
+  const res = useMemo(() => costOf(items, prices, prefs), [items, prices, prefs]);
+  const ids = useMemo(() => [...new Set(items.map((i) => i.id))], [items]);
+  useEffect(() => {
+    const stale = ids.filter((id) => { const fr = prices[id]?.fr; return !fr || Date.now() - (fr.d || 0) > 72 * 3600e3; });
+    if (stale.length) refreshFrPrices(stale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids.join(',')]);
+  const top = [...res.lines].filter((l) => l.unit != null).sort((a, b) => b.unit - a.unit).slice(0, 8);
+
+  return (
+    <Sheet onClose={onClose} title="Coût pour compléter">
+      <div className="cost-sheet">
+        <Segmented value={mode} onChange={setMode} options={[{ value: 'set', label: 'Set (1 par numéro)' }, { value: 'master', label: 'Master set' }]} />
+        <CostControls prefs={prefs} onChange={setPrefs} />
+        {!info.masterReady ? <p className="muted small">Chargement des cartes… {loadedCount} / {info.rows.length}</p> : null}
+        {!items.length && info.masterReady ? <p className="empty">Rien ne manque, bravo !</p> : (
+          <>
+            <CostSummary res={res} label={mode === 'set' ? `${res.n} carte${res.n > 1 ? 's' : ''} manquante${res.n > 1 ? 's' : ''}` : `${res.n} variante${res.n > 1 ? 's' : ''} manquante${res.n > 1 ? 's' : ''}`} />
+            {top.length ? (
+              <>
+                <h3 className="sub">Les plus chères</h3>
+                <ul className="cost-top">
+                  {top.map((l) => (
+                    <li key={l.id + l.vk}><span>{l.card.localId} · {l.card.name}{mode === 'master' ? <small className="muted"> · {l.variant.label}</small> : null}</span>
+                      <strong>{fmtEur(l.unit)}{l.src === 'cm' ? <i className="intl-mark">TL</i> : null}</strong></li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            <button className="btn primary" disabled={!items.length} onClick={() => { addManyToCart(items); setAdded(items.length); }}>
+              <Icon name="cart" size={18} /> Tout ajouter au panier ({fmtInt(items.length)})
+            </button>
+            {added ? <p className="ok small"><Icon name="check" size={16} /> {fmtInt(added)} ajoutée{added > 1 ? 's' : ''} au panier (onglet Listes).</p> : null}
+            <p className="muted small">Prix des cartes françaises ({PRICE_FIELDS[prefs.field].label.toLowerCase()}) ajusté selon l'état. TL : pas de prix FR, prix Cardmarket toutes langues.</p>
+          </>
+        )}
       </div>
     </Sheet>
   );

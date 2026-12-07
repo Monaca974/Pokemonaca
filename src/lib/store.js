@@ -20,6 +20,7 @@ let S = {
   prices: {},
   sync: { state: 'idle', at: LS.get('pm.syncAt', null), error: null },
   priceJob: null, // { done, total }
+  frJob: null, // prix FR en cours de relevé { done, total }
   sealedPrices: LS.get('pm.sp', { at: null, prices: {} }),
 };
 const subs = new Set();
@@ -110,6 +111,16 @@ export async function syncNow() {
 
 // ---------- Modifications de la collection ----------
 const fillEntry = (e) => (e ? Object.assign(e, { q: e.q || {}, vt: e.vt || {}, vl: e.vl || {}, c: e.c || [], mp: e.mp || {} }) : null);
+
+/** Plusieurs modifications d'un coup, une seule sauvegarde. */
+function mutateMany(map, changes) {
+  if (!changes.length) return;
+  const t = Date.now();
+  const m = { ...S.coll[map] };
+  for (const [id, fn] of changes) { const cur = m[id]; const next = fn(cur ? structuredClone(cur) : null); next.t = t; m[id] = next; }
+  S = { ...S, coll: { ...S.coll, [map]: m } };
+  persist(); emit(); scheduleSync();
+}
 
 function mutate(map, id, fn) {
   const cur = S.coll[map][id];
@@ -299,7 +310,7 @@ export function priceFromDetail(detail) {
 export async function refreshPrices({ force = false } = {}) {
   if (S.priceJob) return;
   const maxAge = force ? 0 : 20 * 3600e3;
-  const wanted = Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const wanted = Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id);
   const ids = [...new Set([...Object.entries(S.coll.cards).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
     .filter((id) => Date.now() - (S.prices[id]?.f || 0) > maxAge || (S.prices[id]?.k || 1) < PRICE_VERSION);
   if (!ids.length) return;
@@ -323,8 +334,11 @@ export async function refreshFrPrices(only) {
   (only || trackedIds().filter((id) => frStale(S.prices[id]?.fr))).forEach((id) => frQueue.add(id));
   if (frJob || S.key == null || !navigator.onLine || !frQueue.size) return;
   frJob = true;
+  let total = frQueue.size, done = 0;
   try {
     while (frQueue.size) {
+      total = Math.max(total, done + frQueue.size);
+      setS({ frJob: { done, total } });
       const batch = [...frQueue].slice(0, 12);
       const r = await api('/api/fr-prices', { ids: batch });
       const got = Object.entries(r?.fr || {});
@@ -335,15 +349,17 @@ export async function refreshFrPrices(only) {
         savePricesLocal();
       }
       // le serveur traite ce qu'il peut en quelques secondes : on renvoie le lot tant qu'il en reste
-      if (!r?.pending) batch.forEach((id) => frQueue.delete(id));
+      if (!r?.pending) { batch.forEach((id) => frQueue.delete(id)); done += batch.length; }
       else if (!got.length) break;
+      else done += got.length;
     }
   } catch { /* hors ligne ou serveur indisponible : on réessaiera */ }
   frJob = false;
+  setS({ frJob: null });
 }
 
 function trackedIds() {
-  const wanted = Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id);
+  const wanted = Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id);
   return [...new Set([...Object.entries(S.coll.cards).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])];
 }
 
@@ -394,6 +410,40 @@ export function setWish(card, variant, on, target) {
     target: target === undefined ? e?.target ?? null : target, del: !on,
   }));
   if (on && !S.prices[card.id]?.fr) refreshFrPrices([card.id]);
+}
+
+// ---------- Panier (liste d'achats) ----------
+/** Ajoute, change la quantité ou retire (qty 0) une variante de carte du panier. */
+export function setCart(card, variant, qty, detail) {
+  const key = `cart:${card.id}:${variant.key}`;
+  mutate('lists', key, (e) => ({
+    ...(e || {}), kind: 'cart', id: card.id, ...briefOf(card),
+    vk: variant.key, vt: variant.type || 'normal', vl: variant.label || e?.vl || variant.key,
+    qty: Math.max(0, qty | 0), del: !(qty > 0),
+  }));
+  if (qty > 0) {
+    if (detail) priceFromDetail(detail);
+    if (!S.prices[card.id]?.fr) refreshFrPrices([card.id]);
+  }
+}
+
+/** Ajoute plusieurs cartes d'un coup ({ card, variant, detail }). */
+export function addManyToCart(items) {
+  const changes = [];
+  for (const { card, variant, detail } of items) {
+    const cur = S.coll.lists[`cart:${card.id}:${variant.key}`];
+    if (cur && !cur.del) continue;
+    changes.push([`cart:${card.id}:${variant.key}`, () => ({
+      kind: 'cart', id: card.id, ...briefOf(card), vk: variant.key, vt: variant.type || 'normal', vl: variant.label || variant.key, qty: 1, del: false,
+    })]);
+    if (detail) priceFromDetail(detail);
+  }
+  mutateMany('lists', changes);
+  refreshFrPrices(items.map((i) => i.card.id).filter((id) => !S.prices[id]?.fr));
+}
+
+export function clearCart() {
+  mutateMany('lists', Object.entries(S.coll.lists).filter(([, l]) => l.kind === 'cart' && !l.del).map(([k]) => [k, (e) => ({ ...e, del: true, qty: 0 })]));
 }
 
 export function setWishTarget(cardId, target) {
