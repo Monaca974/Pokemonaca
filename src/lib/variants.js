@@ -58,7 +58,29 @@ export function variantsOf(detail) {
     if (b.wPromo) push({ key: 'normal-promo-w', label: 'Promo W', type: 'normal', special: true });
     if (!out.length) push({ key: 'normal', label: 'Normale', type: 'normal' });
   }
+  if (!out.some((v) => v.type === 'reverse') && reverseMissing(detail, out)) {
+    push({ key: 'reverse', label: 'Reverse', type: 'reverse', inferred: true });
+  }
   return out.sort((a, b) => (a.special ? 1 : 0) - (b.special ? 1 : 0) || (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9));
+}
+
+const NO_REVERSE_SETS = /^(base|gym|neo|basep|si1|wp|jumbo)/;
+const REV_RARITY = /^(commune|peu commune|rare|common|uncommon)$/i;
+
+/**
+ * TCGdex oublie la version reverse de beaucoup de cartes (notamment Soleil et Lune et XY).
+ * On la déduit des prix : TCGplayer liste une cote « reverse holofoil », ou, à défaut, Cardmarket
+ * cote une version brillante d'une carte commune / peu commune / rare non holo.
+ */
+function reverseMissing(detail, found) {
+  const sid = detail.set?.id || String(detail.id || '').replace(/-[^-]+$/, '');
+  if (NO_REVERSE_SETS.test(sid) || /(tg|gg|sv)$/.test(sid)) return false; // galeries et coffres chromatiques : jamais de reverse
+  const tp = detail.pricing?.tcgplayer;
+  const tpKeys = tp ? Object.keys(tp).filter((k) => k !== 'unit' && k !== 'updated') : [];
+  if (tpKeys.some((k) => /reverse/i.test(k))) return true;
+  if (tpKeys.length) return false;
+  const cm = detail.pricing?.cardmarket;
+  return !!(cm && (cm['trend-holo'] || cm['avg30-holo']) && REV_RARITY.test(detail.rarity || '') && !/\b(ex|gx|v|vmax|vstar|lv\.?x)\b/i.test(detail.name || '') && !found.some((v) => v.type === 'holo'));
 }
 
 /** Type (normal/holo/reverse) déduit d'une clé de variante (utile côté serveur sans détail). */
