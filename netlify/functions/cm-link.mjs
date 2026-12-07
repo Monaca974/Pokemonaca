@@ -16,10 +16,12 @@ async function ptcgSets() {
 }
 
 /** Chemin de la fiche Cardmarket d'une carte, retrouvé via pokemontcg.io (gardé en cache). */
-async function productPath(cardId) {
+async function productPath(cardId, dbg) {
   const s = store();
   const cache = (await s.get('cm-paths')) || {};
-  if (cache[cardId] !== undefined) return cache[cardId];
+  const hit = cache[cardId];
+  if (!dbg && typeof hit === 'string') return hit;
+  if (!dbg && hit && Date.now() - hit.miss < 7 * 864e5) return null; // introuvable : on réessaie dans une semaine
   const m = cardId.match(/^(.*)-([^-]+)$/);
   if (!m) return null;
   const ps = (await ptcgSets())[m[1]];
@@ -29,9 +31,10 @@ async function productPath(cardId) {
   try {
     const r = await fetch(`https://prices.pokemontcg.io/cardmarket/${ps}-${num}`, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
     const loc = r.headers.get('location');
+    if (dbg) dbg.push({ url: `${ps}-${num}`, status: r.status, loc });
     if (loc && /cardmarket\.com\/[a-z]{2}\/Pokemon\/Products\/Singles\//.test(loc)) path = new URL(loc).pathname.replace(/^\/[a-z]{2}\//, '/fr/');
   } catch (e) { console.log('cm-path', cardId, e.message); return null; }
-  cache[cardId] = path;
+  cache[cardId] = path || { miss: Date.now() };
   await s.setJSON('cm-paths', cache);
   return path;
 }
@@ -42,8 +45,10 @@ export default async (req) => {
   const p = parseInt(u.searchParams.get('p'), 10);
   const n = (u.searchParams.get('n') || '').slice(0, 120);
   let location = null;
+  const dbg = u.searchParams.has('dbg') ? [] : null;
   if (c) {
-    const path = await productPath(c).catch(() => null);
+    const path = await productPath(c, dbg).catch((e) => { dbg?.push(String(e)); return null; });
+    if (dbg) return new Response(JSON.stringify({ path, dbg }), { headers: { 'content-type': 'application/json' } });
     if (path) location = `https://www.cardmarket.com${path}?${new URLSearchParams(FILTERS)}`;
   }
   if (!location) {
