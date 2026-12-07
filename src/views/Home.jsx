@@ -22,6 +22,8 @@ export default function Home({ idx, openCard }) {
       .map(([id, e]) => { const r = cardValue(e, prices[id], settings); return { id, e, value: r.value, intl: r.intl }; });
     const top = [...owned].sort((a, b) => b.value - a.value).slice(0, 20);
     const recent = [...owned].sort((a, b) => (b.e.a || b.e.t) - (a.e.a || a.e.t)).slice(0, 20);
+    const boost = Object.values(coll.lists).filter((l) => l.kind === 'boost' && !l.del)
+      .reduce((o, l) => ({ n: o.n + (l.n || 0), spent: o.spent + (l.p != null ? (l.n || 0) * l.p : 0) }), { n: 0, spent: 0 });
     const P = (sid) => idx?.[sid]?.parent || sid;
     const activity = {}, agg = {};
     for (const o of owned) { const k = P(o.e.s); activity[k] = Math.max(activity[k] || 0, o.e.a || o.e.t || 0); }
@@ -32,7 +34,7 @@ export default function Home({ idx, openCard }) {
       .sort((a, b) => b.at - a.at).slice(0, 8);
     let latest = null;
     for (const o of owned) { const u = prices[o.id]?.u; if (u && (!latest || u > latest)) latest = u; }
-    return { sum, top, recent, sets, latest };
+    return { sum, top, recent, sets, latest, boost };
   }, [coll, prices, settings, idx, sp]);
 
   const { sum } = d;
@@ -67,15 +69,20 @@ export default function Home({ idx, openCard }) {
         <div><strong>{fmtInt(new Set(Object.keys(sum.bySet).map((s) => idx?.[s]?.parent || s)).size)}</strong><span>sets entamés</span></div>
         <div><strong>{fmtInt(sum.sealedCount)}</strong><span>scellés</span></div>
       </section>
-      {sum.cost ? (
+      <button className="gain-link" onClick={() => go('bilan')}>
         <section className="gain">
-          <div><small>Payé (achats renseignés)</small><strong>{fmtEur(sum.cost)}</strong></div>
-          <div><small>Valeur actuelle de ces achats</small><strong>{fmtEur(sum.costedValue)}</strong></div>
+          <div><small>Dépensé (cartes + scellés)</small><strong>{fmtEur(sum.cost)}</strong></div>
+          <div><small>Valeur de ces achats</small><strong>{fmtEur(sum.costedValue)}</strong></div>
           <div><small>Plus-value</small><strong className={sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}>
             {sum.costedValue - sum.cost >= 0 ? '+' : ''}{fmtEur(sum.costedValue - sum.cost)}
-            <em> ({sum.cost ? Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100) : 0} %)</em></strong></div>
+            {sum.cost ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
         </section>
-      ) : null}
+        <span className="gain-foot small">
+          <span><span className="origin booster">Booster</span> {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} · {fmtEur(sum.boosterValue)}</span>
+          {d.boost.n ? <span className="muted">{fmtInt(d.boost.n)} booster{d.boost.n > 1 ? 's' : ''} ouvert{d.boost.n > 1 ? 's' : ''}{d.boost.spent ? ` · ${fmtEur(d.boost.spent)}` : ''}</span> : null}
+          <span className="gold">Voir le bilan <Icon name="chevron" size={14} /></span>
+        </span>
+      </button>
       {sum.intlCards ? (
         <p className="intl-note muted small"><b>TL</b><span>{fmtEur(sum.intlValue)} ({fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''}) au prix Cardmarket toutes langues : aucun prix FR n'existe pour ces cartes (blocs Wizards, collection classique des 30 ans, promos…). Leur prix est marqué TL.</span></p>
       ) : null}

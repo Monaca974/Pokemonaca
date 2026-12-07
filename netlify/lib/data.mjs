@@ -39,7 +39,7 @@ export async function snapshot(state, prices, sealedPrices) {
   const d = today();
   const point = {
     d, total: +s.total.toFixed(2), cards: +s.cardsValue.toFixed(2), sealed: +s.sealedValue.toFixed(2),
-    cost: +(s.cardsCost + s.sealedCost).toFixed(2), n: s.cards,
+    cost: +(s.cardsCost + s.sealedCost).toFixed(2), costed: +s.costedValue.toFixed(2), n: s.cards,
   };
   const i = hist.findIndex((h) => h.d === d);
   if (i >= 0) hist[i] = point; else hist.push(point);

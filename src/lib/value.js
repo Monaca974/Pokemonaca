@@ -180,9 +180,29 @@ export function priceChange(pe, vk, type) {
 export const qtyOf = (e) => Object.values(e?.q || {}).reduce((s, n) => s + (n > 0 ? n : 0), 0);
 
 /** Valeur d'une entrée de carte possédée. */
+/** Prix payé d'un exemplaire ou d'un lot : nombre ≥ 0, ou null si rien n'est saisi (carte de booster). */
+export const paidOf = (c) => {
+  const v = c?.bp;
+  if (v === undefined || v === null || v === '') return null;
+  const n = +v;
+  return isFinite(n) && n >= 0 ? n : null;
+};
+
+/** Valeur d'un exemplaire (prix gradée, sinon prix de la variante × coefficient de l'état). */
+export function copyValue(c, base, settings = DEFAULT_SETTINGS) {
+  if (num(c.gp)) return c.gp;
+  if (base == null) return null;
+  return base * (settings.condAdjust && !c.gc ? COEF[c.cond] ?? 1 : 1);
+}
+
+/**
+ * Valeur d'une carte possédée, avec le détail achats / boosters :
+ * un exemplaire sans prix d'achat saisi vient d'un booster ; un prix saisi (0 € compris) est un achat.
+ */
 export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
   let value = 0, unpriced = 0, cost = 0, costKnown = 0, costedValue = 0, intlValue = 0;
-  const lines = [];
+  let booster = 0, boosterValue = 0;
+  const lines = [], bought = [];
   for (const [vk, qty] of Object.entries(entry?.q || {})) {
     if (!(qty > 0)) continue;
     const type = entry.vt?.[vk] || typeOfKey(vk);
@@ -191,22 +211,24 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
     const copies = (entry.c || []).filter((c) => c.vk === vk).slice(0, qty);
     let v = 0;
     for (const c of copies) {
-      let cv = 0;
-      if (num(c.gp)) cv = c.gp;
-      else if (base != null) cv = base * (settings.condAdjust && !c.gc ? COEF[c.cond] ?? 1 : 1);
-      else unpriced++;
-      v += cv;
-      if (num(c.bp)) { cost += c.bp; costKnown++; costedValue += cv; }
+      const cv = copyValue(c, base, settings);
+      if (cv == null) unpriced++;
+      v += cv || 0;
+      const paid = paidOf(c);
+      if (paid != null) {
+        cost += paid; costKnown++; costedValue += cv || 0;
+        bought.push({ vk, id: c.id, paid, value: cv, bd: c.bd || null });
+      } else { booster++; boosterValue += cv || 0; }
     }
     const rest = qty - copies.length;
-    if (base != null) v += base * rest;
-    else unpriced += rest;
+    booster += rest;
+    if (base != null) { v += base * rest; boosterValue += base * rest; } else unpriced += rest;
     value += v;
     const intl = manual == null && base != null && priceSource(pe, vk, type, settings.priceField) === 'cm';
     if (intl) intlValue += v;
     lines.push({ vk, qty, unit: base, value: v, manual: manual != null, intl });
   }
-  return { value, unpriced, cost, costKnown, costedValue, lines, intlValue, intl: intlValue > 0 && intlValue >= value / 2 };
+  return { value, unpriced, cost, costKnown, costedValue, booster, boosterValue, bought, lines, intlValue, intl: intlValue > 0 && intlValue >= value / 2 };
 }
 
 const FR_FRESH_MS = 30 * 864e5;
@@ -222,8 +244,8 @@ export function sealedValue(item, cm) {
   else if (frFresh) { unit = fr; src = item.src || 'Prix FR'; }
   else if (cmUnit) { unit = cmUnit; src = 'Cardmarket'; }
   else if (fr) { unit = fr; src = item.src || 'Prix FR'; }
-  const lots = (item?.lots || []).filter((l) => num(l.bp));
-  const cost = lots.reduce((s, l) => s + l.bp, 0);
+  const lots = (item?.lots || []).filter((l) => paidOf(l) != null);
+  const cost = lots.reduce((s, l) => s + paidOf(l), 0);
   const costedQty = Math.min(qty, lots.reduce((s, l) => s + (l.qty || 1), 0));
   return { qty, unit, src, value: unit ? unit * qty : 0, cost, costedValue: unit ? unit * costedQty : 0 };
 }
@@ -232,6 +254,7 @@ export function sealedValue(item, cm) {
 export function summarize(state, prices = {}, sealedPrices = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(state?.settings || {}) };
   let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0, intlValue = 0, intlCards = 0;
+  let cardsBought = 0, boosterCards = 0, boosterValue = 0;
   const bySet = {};
   for (const [id, e] of Object.entries(state?.cards || {})) {
     const q = qtyOf(e);
@@ -239,21 +262,27 @@ export function summarize(state, prices = {}, sealedPrices = {}) {
     const r = cardValue(e, prices[id], settings);
     cards += q; unique++; cardsValue += r.value; unpriced += r.unpriced; cardsCost += r.cost; cardsCosted += r.costedValue;
     if (r.intlValue) { intlValue += r.intlValue; intlCards++; }
-    const s = (bySet[e.s] ||= { unique: 0, cards: 0, value: 0 });
+    cardsBought += r.costKnown; boosterCards += r.booster; boosterValue += r.boosterValue;
+    const s = (bySet[e.s] ||= { unique: 0, cards: 0, value: 0, cost: 0, costedValue: 0, bought: 0, booster: 0, boosterValue: 0 });
     s.unique++; s.cards += q; s.value += r.value;
+    s.cost += r.cost; s.costedValue += r.costedValue; s.bought += r.costKnown; s.booster += r.booster; s.boosterValue += r.boosterValue;
   }
   let sealedCount = 0, sealedVal = 0, sealedCost = 0, sealedCosted = 0;
-  const sealedBySet = {};
+  const sealedBySet = {}, sealedCostBySet = {};
   for (const it of Object.values(state?.sealed || {})) {
     const r = sealedValue(it, sealedPrices[it.p]);
     if (!r.qty) continue;
     sealedCount += r.qty; sealedVal += r.value; sealedCost += r.cost; sealedCosted += r.costedValue;
     const k = it.s || '_';
     sealedBySet[k] = (sealedBySet[k] || 0) + r.value;
+    if (r.cost || r.costedValue) {
+      const c = (sealedCostBySet[k] ||= { cost: 0, costedValue: 0 });
+      c.cost += r.cost; c.costedValue += r.costedValue;
+    }
   }
   return {
-    cards, unique, cardsValue, unpriced, cardsCost, intlValue, intlCards,
-    sealedCount, sealedValue: sealedVal, sealedCost, sealedBySet,
+    cards, unique, cardsValue, unpriced, cardsCost, cardsCosted, cardsBought, boosterCards, boosterValue, intlValue, intlCards,
+    sealedCount, sealedValue: sealedVal, sealedCost, sealedCosted, sealedBySet, sealedCostBySet,
     cost: cardsCost + sealedCost, costedValue: cardsCosted + sealedCosted,
     total: cardsValue + sealedVal, bySet,
   };

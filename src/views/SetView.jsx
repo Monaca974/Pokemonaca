@@ -4,12 +4,12 @@ import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart } from '../lib/store.js';
+import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
 import { fmtEur, fmtInt, cmpLocal, year } from '../lib/format.js';
-import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg } from '../ui/bits.jsx';
+import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -70,9 +70,10 @@ export default function SetView({ id, idx, openCard }) {
       const intl = unit != null && priceSource(pe, base.key, base.type, settings.priceField) === 'cm';
       const e = cards[c.id];
       const q = qtyOf(e);
-      const value = q ? cardValue(e, prices[c.id] || pe, settings).value : 0;
+      const cv = q ? cardValue(e, prices[c.id] || pe, settings) : null;
+      const value = cv ? cv.value : 0;
       const ownedVariants = vars ? vars.filter((v) => e?.q?.[v.key] > 0).length : 0;
-      return { c, d, vars, pe, unit, intl, e, q, value, ownedVariants };
+      return { c, d, vars, pe, unit, intl, e, q, value, cv, ownedVariants };
     });
     const owned = rows.filter((r) => r.q > 0);
     const loaded = rows.filter((r) => r.vars);
@@ -81,6 +82,10 @@ export default function SetView({ id, idx, openCard }) {
       owned: owned.length,
       copies: owned.reduce((s, r) => s + r.q, 0),
       value: owned.reduce((s, r) => s + r.value, 0),
+      boosterValue: owned.reduce((s, r) => s + r.cv.boosterValue, 0),
+      boosterCards: owned.reduce((s, r) => s + r.cv.booster, 0),
+      cost: owned.reduce((s, r) => s + r.cv.cost, 0),
+      costedValue: owned.reduce((s, r) => s + r.cv.costedValue, 0),
       masterTotal: loaded.reduce((s, r) => s + r.vars.length, 0),
       masterOwned: loaded.reduce((s, r) => s + r.ownedVariants, 0),
       masterReady: loaded.length === rows.length,
@@ -148,6 +153,8 @@ export default function SetView({ id, idx, openCard }) {
               <button className="btn ghost small cost-btn" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Coût pour compléter</button>
             </div>
           </section>
+
+          <BoosterPanel setId={set.id} info={info} />
 
           <div className="toolbar">
             <Segmented small value={filter} onChange={setFilter} options={[
@@ -351,5 +358,34 @@ function CompleteSheet({ info, loadedCount, onClose }) {
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Boosters ouverts dans cette extension : dépense à part, comparée à la valeur des cartes obtenues en booster. */
+function BoosterPanel({ setId, info }) {
+  const b = useApp((s) => s.coll.lists[`boost:${setId}`]);
+  const n = b && !b.del ? b.n || 0 : 0;
+  const p = b?.p;
+  const spent = p != null ? n * p : null;
+  return (
+    <section className="booster-panel">
+      <div className="bp-count">
+        <small>Boosters ouverts</small>
+        <Stepper value={n} onChange={(v) => setBoosters(setId, v)} label="Nombre de boosters ouverts" />
+      </div>
+      <label className="bp-price"><small>Prix moyen d'un booster</small>
+        <span><input key={p ?? 'x'} type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" defaultValue={p ?? ''}
+          onBlur={(e) => { if (e.target.value !== String(p ?? '')) setBoosterPrice(setId, e.target.value); }} /> €</span>
+      </label>
+      <div className="bp-res">
+        <small>Dépensé en boosters</small>
+        <strong>{spent != null ? fmtEur(spent) : n ? 'prix à saisir' : '—'}</strong>
+      </div>
+      <div className="bp-res">
+        <small>Cartes booster gardées ({fmtInt(info.boosterCards)})</small>
+        <strong className="gold">{fmtEur(info.boosterValue)}</strong>
+        {spent ? <span className={`small ${info.boosterValue - spent >= 0 ? 'up' : 'down'}`}>{info.boosterValue - spent >= 0 ? '+' : ''}{fmtEur(info.boosterValue - spent)} · × {String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')} la dépense</span> : null}
+      </div>
+    </section>
   );
 }

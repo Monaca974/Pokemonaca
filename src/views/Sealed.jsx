@@ -336,7 +336,7 @@ function SealedSheet({ meta, idx, sp, onClose }) {
         {(item.lots || []).map((l) => (
           <button key={l.id} className="copy" onClick={() => setLot(l)}>
             <span>×{l.qty || 1}</span>
-            <span className="muted">{l.bp ? `${fmtEur(l.bp)} payé` : 'prix non renseigné'}{l.bd ? ` le ${new Date(l.bd).toLocaleDateString('fr-FR')}` : ''}{l.note ? ` · ${l.note}` : ''}</span>
+            <span className="muted">{l.bp != null && l.bp !== '' ? `${fmtEur(+l.bp)} payé` : 'prix non renseigné'}{l.bd ? ` le ${new Date(l.bd).toLocaleDateString('fr-FR')}` : ''}{l.note ? ` · ${l.note}` : ''}</span>
             <Icon name="edit" size={16} />
           </button>
         ))}
@@ -362,12 +362,12 @@ function LotForm({ meta, lot, onClose }) {
   return (
     <form className="copy-form" onSubmit={(x) => {
       x.preventDefault();
-      saveLot(meta, { id: l.id, qty: Math.max(1, +l.qty || 1), bp: +l.bp > 0 ? +(+l.bp).toFixed(2) : undefined, bd: l.bd || undefined, note: l.note?.trim() || undefined });
+      saveLot(meta, { id: l.id, qty: Math.max(1, +l.qty || 1), bp: l.bp !== '' && l.bp != null && +l.bp >= 0 ? +(+l.bp).toFixed(2) : undefined, bd: l.bd || undefined, note: l.note?.trim() || undefined });
       onClose();
     }}>
       <div className="grid3">
         <label className="field"><span>Quantité</span><input type="number" inputMode="numeric" min="1" value={l.qty || 1} onChange={up('qty')} /></label>
-        <label className="field"><span>Prix payé total (€)</span><input type="number" inputMode="decimal" min="0" step="0.01" value={l.bp || ''} onChange={up('bp')} /></label>
+        <label className="field"><span>Prix payé total (€)</span><input type="number" inputMode="decimal" min="0" step="0.01" value={l.bp ?? ''} onChange={up('bp')} /></label>
         <label className="field"><span>Date</span><input type="date" value={l.bd || ''} onChange={up('bd')} /></label>
       </div>
       <label className="field"><span>Note</span><input value={l.note || ''} onChange={up('note')} placeholder="Boutique, précommande…" /></label>

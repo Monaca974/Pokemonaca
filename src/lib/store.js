@@ -412,6 +412,31 @@ export function setWish(card, variant, on, target) {
   if (on && !S.prices[card.id]?.fr) refreshFrPrices([card.id]);
 }
 
+// ---------- Boosters ouverts (dépense à part, par extension) ----------
+const month = () => new Date().toLocaleDateString('fr-CA').slice(0, 7);
+/** Nombre de boosters ouverts d'une extension ; l'écart est noté dans le mois en cours pour l'historique. */
+export function setBoosters(setId, n) {
+  n = Math.max(0, n | 0);
+  mutate('lists', `boost:${setId}`, (e) => {
+    e = e || { kind: 'boost', s: setId, n: 0, log: {} };
+    const d = n - (e.n || 0);
+    const m = month();
+    e.log = { ...(e.log || {}) };
+    e.log[m] = (e.log[m] || 0) + d;
+    if (!e.log[m]) delete e.log[m];
+    return { ...e, n, del: false };
+  });
+}
+export function setBoosterPrice(setId, p) {
+  const v = p === '' || p == null ? null : Math.max(0, +(+p).toFixed(2));
+  mutate('lists', `boost:${setId}`, (e) => ({ ...(e || { kind: 'boost', s: setId, n: 0, log: {} }), p: v, del: false }));
+}
+
+/** Ajoute un exemplaire acheté (prix payé, 0 € compris) à une variante déjà comptée. */
+export function addPaidCopy(card, variant, bp) {
+  saveCopy(card, variant, { cond: 'NM', bp: +(+bp).toFixed(2), bd: new Date().toLocaleDateString('fr-CA') });
+}
+
 // ---------- Panier (liste d'achats) ----------
 /** Ajoute, change la quantité ou retire (qty 0) une variante de carte du panier. */
 export function setCart(card, variant, qty, detail) {

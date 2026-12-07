@@ -4,8 +4,8 @@ import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, priceSource, cardValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart } from '../lib/store.js';
+import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
 export default function CardSheet({ cardRef, idx, onClose }) {
@@ -53,6 +53,7 @@ function CardBody({ card, entry, idx }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
   const [editing, setEditing] = useState(null); // { variant, copy }
+  const [askPrice, setAskPrice] = useState(null); // variante pour laquelle on propose de saisir le prix payé
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
@@ -87,6 +88,10 @@ function CardBody({ card, entry, idx }) {
           <div className="owned-sum">
             <div><small>Possédées</small><strong>{total}</strong></div>
             <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
+            {val?.costKnown ? (
+              <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
+                <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
+            ) : null}
           </div>
           <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket <small>FR · Good+</small></a>
         </div>
@@ -113,8 +118,22 @@ function CardBody({ card, entry, idx }) {
                   <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
                   <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                 </button>
-                <Stepper value={q} onChange={(n) => setQty(card, v, n)} label={`Quantité ${v.label}`} />
+                <Stepper value={q} onChange={(n) => { setQty(card, v, n); setAskPrice(n > q ? v.key : null); }} label={`Quantité ${v.label}`} />
               </div>
+              {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
+              {askPrice === v.key ? (
+                <form className="paid-ask" onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = new FormData(e.currentTarget).get('bp');
+                  if (val !== '' && val != null && +val >= 0) addPaidCopy(card, v, val);
+                  setAskPrice(null);
+                }}>
+                  <label><span>Prix payé ?</span><small>vide = booster · 0 = pas payé</small></label>
+                  <input name="bp" type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" autoFocus />
+                  <button className="btn small primary" type="submit">OK</button>
+                  <button className="btn small ghost" type="button" onClick={() => setAskPrice(null)}>Booster</button>
+                </form>
+              ) : null}
               {open ? (
                 <div className="vmore">
                   {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
@@ -122,7 +141,7 @@ function CardBody({ card, entry, idx }) {
                     <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
                       <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
                       <span className="muted">
-                        {c.bp ? `acheté ${fmtEur(c.bp)}` : ''}{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
+                        <CopyOrigin c={c} value={copyValue(c, unit, settings)} />{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
                       </span>
                       <Icon name="edit" size={16} />
                     </button>
@@ -166,7 +185,7 @@ function CopyForm({ card, variant, copy, onClose }) {
     e.preventDefault();
     const out = {
       id: c.id, cond: graded ? null : c.cond, note: c.note?.trim() || undefined,
-      bp: c.bp ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
+      bp: c.bp !== '' && c.bp != null && +c.bp >= 0 ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
       gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
       gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
     };
@@ -202,8 +221,8 @@ function CopyForm({ card, variant, copy, onClose }) {
         </div>
       )}
       <div className="grid2">
-        <label className="field"><span>Prix d'achat (€)</span>
-          <input type="number" inputMode="decimal" min="0" step="0.01" value={c.bp || ''} onChange={up('bp')} />
+        <label className="field"><span>Prix d'achat (€) <small className="muted">vide = booster · 0 = pas payé</small></span>
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={c.bp ?? ''} onChange={up('bp')} />
         </label>
         <label className="field"><span>Date d'achat</span>
           <input type="date" value={c.bd || ''} onChange={up('bd')} />
@@ -280,4 +299,33 @@ function CardActions({ card, entry, base, variants, pe, settings }) {
       ) : null}
     </div>
   );
+}
+
+/** Origine d'un exemplaire : booster (rien saisi), acheté (prix et plus-value) ou obtenu sans payer (0 €). */
+function CopyOrigin({ c, value }) {
+  const paid = paidOf(c);
+  if (paid == null) return <span className="origin booster">Booster</span>;
+  if (paid === 0) return <span className="origin free">0 € · pas payé</span>;
+  const pv = value != null ? value - paid : null;
+  return (
+    <span className="origin bought">Acheté {fmtEur(paid)}
+      {pv != null ? <b className={pv >= 0 ? 'up' : 'down'}> {pv >= 0 ? '+' : ''}{fmtEur(pv)}</b> : null}
+    </span>
+  );
+}
+
+/** Résumé sous une variante : combien d'exemplaires viennent de boosters, combien ont été achetés. */
+function OriginLine({ copies, qty, unit, settings }) {
+  let booster = qty - copies.length, free = 0, bought = 0, paid = 0, val = 0;
+  for (const c of copies) {
+    const p = paidOf(c);
+    if (p == null) booster++;
+    else if (p === 0) free++;
+    else { bought++; paid += p; val += copyValue(c, unit, settings) || 0; }
+  }
+  const parts = [];
+  if (booster) parts.push(<span key="b" className="origin booster">{booster} booster</span>);
+  if (bought) parts.push(<span key="a" className="origin bought">{bought} acheté{bought > 1 ? 's' : ''} {fmtEur(paid)} <b className={val - paid >= 0 ? 'up' : 'down'}>{val - paid >= 0 ? '+' : ''}{fmtEur(val - paid)}</b></span>);
+  if (free) parts.push(<span key="f" className="origin free">{free} à 0 €</span>);
+  return <p className="origin-line">{parts}</p>;
 }

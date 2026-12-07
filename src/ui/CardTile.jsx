@@ -2,6 +2,15 @@ import { memo } from 'react';
 import { CardImg, VariantPips } from './bits.jsx';
 import { fmtEurShort } from '../lib/format.js';
 import Icon from './icons.jsx';
+import { paidOf } from '../lib/value.js';
+
+/** Étiquette d'origine : « Booster » si aucun prix d'achat saisi, sinon le total payé. */
+function originTag(entry, qty) {
+  let paid = 0, bought = 0;
+  for (const c of entry?.c || []) { if ((entry.q?.[c.vk] || 0) > 0) { const p = paidOf(c); if (p != null) { paid += p; bought++; } } }
+  if (!bought) return { k: 'booster', t: 'Booster' };
+  return { k: 'bought', t: bought < qty ? `${fmtEurShort(paid)} +B` : fmtEurShort(paid) };
+}
 
 /** Tuile de carte façon classeur : grisée si absente, badge de quantité si possédée. */
 function CardTile({ card, entry, price, intl, sub, onOpen, img, picked }) {
@@ -12,6 +21,7 @@ function CardTile({ card, entry, price, intl, sub, onOpen, img, picked }) {
       <div className="tile-art">
         <CardImg src={img} alt="" label={`${card.name}\n${card.localId}`} />
         {owned ? <span className="qty">×{qty}</span> : null}
+        {owned ? (() => { const o = originTag(entry, qty); return <span className={`otag ${o.k}`} title={o.k === 'booster' ? 'Obtenue en booster' : 'Prix payé (+B : d\'autres exemplaires viennent de boosters)'}>{o.t}</span>; })() : null}
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
         {owned ? <VariantPips entry={entry} /> : null}
         {price != null && price >= 0.5 ? (
