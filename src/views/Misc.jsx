@@ -32,7 +32,7 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). La source ne précise pas l'état des annonces : pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche.</p>
+        <p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). pkmcards retient le prix le plus bas des annonces françaises en état Mint ou Near Mint. Pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche.</p>
       </section>
 
       <section className="panel">
