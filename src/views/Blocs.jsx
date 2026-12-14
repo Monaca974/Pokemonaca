@@ -7,7 +7,7 @@ import { Logo, Progress, Spinner, ErrorBox } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 /** Résumé par set, sous-ensembles cumulés dans leur set parent. */
-function useBySet(idx) {
+export function useBySet(idx) {
   const coll = useApp((s) => s.coll);
   const prices = useApp((s) => s.prices);
   return useMemo(() => {
@@ -21,7 +21,7 @@ function useBySet(idx) {
     return out;
   }, [coll, prices, idx]);
 }
-const totalOf = (st, idx) => (st.cardCount?.total || 0) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
+export const totalOf = (st, idx) => (st.cardCount?.total || 0) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
 
 export function Blocs({ treeState }) {
   const { tree, idx, error, loading, reload } = treeState;

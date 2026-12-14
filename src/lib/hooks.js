@@ -37,3 +37,21 @@ export function useRoute() {
 }
 
 export const go = (...parts) => { location.hash = '#/' + parts.map(encodeURIComponent).join('/'); };
+
+/** Préférence d'affichage gardée sur l'appareil (localStorage), partagée entre composants. */
+const prefSubs = new Set();
+export function usePref(key, def) {
+  const read = () => { try { const v = localStorage.getItem(`pm.pref.${key}`); return v == null ? def : JSON.parse(v); } catch { return def; } };
+  const [v, setV] = useState(read);
+  useEffect(() => {
+    const f = (k) => { if (k === key) setV(read()); };
+    prefSubs.add(f);
+    return () => prefSubs.delete(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const set = (nv) => {
+    try { localStorage.setItem(`pm.pref.${key}`, JSON.stringify(nv)); } catch { /* rien */ }
+    prefSubs.forEach((f) => f(key));
+  };
+  return [v, set];
+}

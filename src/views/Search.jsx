@@ -11,15 +11,9 @@ import Icon from '../ui/icons.jsx';
 
 const LIMIT = 150;
 
-export default function Search({ idx, openCard }) {
-  const [q, setQ] = useState('');
-  const [scope, setScope] = useState('all');
-  const dq = useDeferredValue(q);
-  const all = useAsync(() => getAllCards(), []);
-  const cards = useApp((s) => s.coll.cards);
-  const prices = useApp((s) => s.prices);
-  const settings = useApp(settingsOf);
-
+/** Index de recherche de toutes les cartes du catalogue (téléchargé une fois par semaine). */
+export function useCardIndex(idx, enabled = true) {
+  const all = useAsync(() => (enabled ? getAllCards() : Promise.resolve(null)), [enabled]);
   const index = useMemo(() => {
     if (!all.data || !idx) return null;
     const seen = new Set();
@@ -30,6 +24,32 @@ export default function Search({ idx, openCard }) {
         return { c, st, hay: norm(`${c.name} ${st.name}`) };
       });
   }, [all.data, idx]);
+  return { ...all, index };
+}
+
+/** Cartes qui contiennent tous les mots cherchés (nom, set) ; un nombre cible le numéro de la carte. */
+export function searchIndex(index, q, limit = LIMIT) {
+  const toks = norm(q).split(/\s+/).filter(Boolean);
+  if (!index || !toks.length) return [];
+  const out = [];
+  for (const r of index) {
+    if (toks.every((t) => r.hay.includes(t) || (/\d/.test(t) && norm(r.c.localId).replace(/^0+/, '') === t.replace(/^0+/, '')))) {
+      out.push(r);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+export default function Search({ idx, openCard, initial = '' }) {
+  const [q, setQ] = useState(initial);
+  const [scope, setScope] = useState('all');
+  const dq = useDeferredValue(q);
+  const all = useCardIndex(idx);
+  const { index } = all;
+  const cards = useApp((s) => s.coll.cards);
+  const prices = useApp((s) => s.prices);
+  const settings = useApp(settingsOf);
 
   const results = useMemo(() => {
     const toks = norm(dq).split(/\s+/).filter(Boolean);
@@ -43,15 +63,7 @@ export default function Search({ idx, openCard }) {
         .filter((r) => toks.every((t) => r.hay.includes(t) || norm(r.c.localId).replace(/^0+/, '') === t.replace(/^0+/, '')))
         .sort((a, b) => b.value - a.value);
     }
-    if (!index || !toks.length) return [];
-    const out = [];
-    for (const r of index) {
-      if (toks.every((t) => r.hay.includes(t) || (/\d/.test(t) && norm(r.c.localId).replace(/^0+/, '') === t.replace(/^0+/, '')))) {
-        out.push(r);
-        if (out.length >= LIMIT) break;
-      }
-    }
-    return out;
+    return searchIndex(index, dq);
   }, [dq, scope, index, cards, prices, settings, idx]);
 
   return (

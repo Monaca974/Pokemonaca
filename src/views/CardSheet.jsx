@@ -57,7 +57,7 @@ function CardBody({ card, entry, idx }) {
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
-  useEffect(() => { if (!fr || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
+  useEffect(() => { if (!fr || (!fr.none && !fr.h) || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
   const pe = useMemo(() => { const p = compactPrice(card, baseVariants); if (fr) p.fr = fr; return p; }, [card, baseVariants, fr]);
   const variants = useMemo(() => {
     const list = [...baseVariants, ...(entry?.cv || [])];
@@ -101,6 +101,7 @@ function CardBody({ card, entry, idx }) {
       {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
         <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
       ) : null}
+      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
       <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
       <ul className="variants">
         {variants.map((v) => {
@@ -328,4 +329,68 @@ function OriginLine({ copies, qty, unit, settings }) {
   if (bought) parts.push(<span key="a" className="origin bought">{bought} acheté{bought > 1 ? 's' : ''} {fmtEur(paid)} <b className={val - paid >= 0 ? 'up' : 'down'}>{val - paid >= 0 ? '+' : ''}{fmtEur(val - paid)}</b></span>);
   if (free) parts.push(<span key="f" className="origin free">{free} à 0 €</span>);
   return <p className="origin-line">{parts}</p>;
+}
+
+/** Courbe du prix FR sur 30 jours (plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour). */
+function FrChart({ fr }) {
+  const ref = useRef(null);
+  const [w, setW] = useState(320);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const pts = useMemo(() => {
+    const h = fr.h;
+    const [dd, mm] = (fr.hd || '').split('/').map(Number);
+    const now = new Date();
+    let end = dd && mm ? new Date(now.getFullYear(), mm - 1, dd) : new Date(fr.d);
+    if (end > now) end = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+    const vals = h.filter((x) => x != null);
+    return h.map((v, i) => {
+      const date = new Date(end); date.setDate(end.getDate() - (h.length - 1 - i));
+      if (v == null) return { i, v, date };
+      const around = h.slice(Math.max(0, i - 3), i + 4).filter((x) => x != null).sort((a, b) => a - b);
+      const med = around[around.length >> 1] ?? v;
+      return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
+    }).filter((p) => p.v != null || vals.length);
+  }, [fr]);
+  const H = 120, pl = 6, pr = 6, pt = 10, pb = 18;
+  const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.06;
+  const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
+  let d = '', pen = false;
+  for (const p of pts) { if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  const hp = hover != null ? pts[hover] : null;
+  const fmtD = (dt) => dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const move = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left - pl) / (w - pl - pr)) * (pts.length - 1));
+    setHover(Math.max(0, Math.min(pts.length - 1, i)));
+  };
+  return (
+    <section className="fr-chart">
+      <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+      <p className="muted small fr-sub">Plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour · de {fmtEur(Math.min(...vals))} à {fmtEur(Math.max(...vals))}</p>
+      <div className="chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
+        <svg width={w} height={H} role="img" aria-label={`Prix FR : ${vals.length} relevés, de ${fmtEur(Math.min(...vals))} à ${fmtEur(Math.max(...vals))}`}>
+          <path d={d} className="ln worth" />
+          {pts.filter((p) => p.out).map((p) => <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r="3.5" className="dot-out" />)}
+          {hp && hp.v != null ? (
+            <g><line x1={x(hp.i)} x2={x(hp.i)} y1={pt} y2={H - pb} className="cross" /><circle cx={x(hp.i)} cy={y(hp.v)} r="4" className="dot worth" /></g>
+          ) : null}
+          <text x={pl} y={H - 4} className="axis">{fmtD(pts[0].date)}</text>
+          <text x={w - pr} y={H - 4} className="axis" textAnchor="end">{fmtD(pts[pts.length - 1].date)}</text>
+        </svg>
+        {hp ? (
+          <div className="tip" style={{ left: Math.min(Math.max(x(hp.i), 70), w - 70) }}>
+            <b>{fmtD(hp.date)}</b><span>{hp.v != null ? fmtEur(hp.v) : 'aucune annonce'}</span>{hp.out ? <span className="muted">écarté du calcul</span> : null}
+          </div>
+        ) : null}
+      </div>
+      {pts.some((p) => p.out) ? <p className="muted small"><i className="dot-legend" /> relevé anormal, écarté de la tendance et de la moyenne</p> : null}
+    </section>
+  );
 }

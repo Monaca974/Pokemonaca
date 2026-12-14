@@ -24,8 +24,9 @@ export function Logo({ src, alt, className = '', fallback }) {
   const [ok, setOk] = useState(true);
   const [ext, setExt] = useState('webp');
   if (!src || !ok) return fallback !== undefined ? fallback : <div className={`logo-fallback ${className}`}>{alt}</div>;
-  return <img className={`logo ${className}`} src={`${src}.${ext}`} alt={alt} loading="lazy"
-    onError={() => (ext === 'webp' ? setExt('png') : setOk(false))} />;
+  const full = /\.(webp|png|jpe?g|svg)$/i.test(src);
+  return <img className={`logo ${className}`} src={full ? src : `${src}.${ext}`} alt={alt} loading="lazy"
+    onError={() => (!full && ext === 'webp' ? setExt('png') : setOk(false))} />;
 }
 
 export function Progress({ value, max, thin = false }) {
@@ -52,7 +53,7 @@ export function Segmented({ options, value, onChange, small }) {
     <div className={`seg ${small ? 'small' : ''}`} role="tablist">
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value}
-          className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)} aria-label={o.title && !o.label ? o.title : undefined} title={o.title || undefined}>
           {o.icon ? <Icon name={o.icon} size={18} /> : null}
           {o.label ? <span>{o.label}</span> : null}
         </button>

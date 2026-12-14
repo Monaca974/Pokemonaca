@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAsync, go } from '../lib/hooks.js';
 import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
+import { orderKey, cmpOrder, displayNum, versionCat } from '../lib/order.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
@@ -28,6 +29,7 @@ export default function SetView({ id, idx, openCard }) {
   const settings = useApp(settingsOf);
   const [view, setView] = useState(() => localStorage.getItem(LSK) || 'grid');
   const [filter, setFilter] = useState('all');
+  const [version, setVersion] = useState('');
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
@@ -73,7 +75,10 @@ export default function SetView({ id, idx, openCard }) {
       const cv = q ? cardValue(e, prices[c.id] || pe, settings) : null;
       const value = cv ? cv.value : 0;
       const ownedVariants = vars ? vars.filter((v) => e?.q?.[v.key] > 0).length : 0;
-      return { c, d, vars, pe, unit, intl, e, q, value, cv, ownedVariants };
+      const partial = q > 0 && !!vars && vars.some((v) => !(e?.q?.[v.key] > 0));
+      const dn = displayNum(c.g, c.localId);
+      const t = dn === c.localId ? c : { ...c, localId: dn };
+      return { c, t, d, vars, pe, unit, intl, e, q, value, cv, ownedVariants, partial, key: orderKey(id, children, c.g, c.localId) };
     });
     const owned = rows.filter((r) => r.q > 0);
     const loaded = rows.filter((r) => r.vars);
@@ -92,19 +97,27 @@ export default function SetView({ id, idx, openCard }) {
     };
   }, [set, details, cards, prices, settings]);
 
+  // Versions présentes dans le set (pour le filtre par version)
+  const versions = useMemo(() => {
+    const m = new Map();
+    for (const r of info?.rows || []) for (const v of r.vars || []) { const k = versionCat(v); if (!m.has(k.id)) m.set(k.id, k.label); }
+    return [...m.entries()].map(([value, label]) => ({ value, label }));
+  }, [info]);
+
   const shown = useMemo(() => {
     if (!info) return [];
     let r = info.rows;
-    if (filter === 'owned') r = r.filter((x) => x.q > 0);
-    if (filter === 'missing') r = r.filter((x) => !x.q);
-    const out = [];
-    for (const g of groups || []) {
-      const rows = r.filter((x) => x.c.g === g.id)
-        .sort((a, b) => (sort === 'price' ? (b.unit || 0) - (a.unit || 0) : cmpLocal(a.c.localId, b.c.localId)));
-      if (rows.length) out.push({ g, rows });
+    const has = (x, own) => (x.vars || []).some((v) => versionCat(v).id === version && (own == null || (x.e?.q?.[v.key] > 0) === own));
+    if (version) {
+      r = r.filter((x) => (filter === 'owned' ? has(x, true) : filter === 'missing' ? has(x, false) : has(x)));
+    } else {
+      if (filter === 'owned') r = r.filter((x) => x.q > 0);
+      if (filter === 'missing') r = r.filter((x) => !x.q);
     }
-    return out;
-  }, [info, filter, sort, groups]);
+    if (filter === 'partial') r = r.filter((x) => x.partial);
+    const rows = [...r].sort((a, b) => (sort === 'price' ? (b.unit || 0) - (a.unit || 0) : cmpOrder(a.key, b.key)));
+    return rows.length ? [{ g: groups[0], rows }] : [];
+  }, [info, filter, version, sort, groups]);
 
   const meta = idx?.[id];
   const total = info ? info.rows.length : 0;
@@ -157,12 +170,24 @@ export default function SetView({ id, idx, openCard }) {
           <BoosterPanel setId={set.id} info={info} />
 
           <div className="toolbar">
-            <Segmented small value={filter} onChange={setFilter} options={[
-              { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
-            ]} />
+            <div className="filters">
+              <Segmented small value={filter} onChange={setFilter} options={[
+                { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
+                { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
+              ]} />
+              {versions.length > 1 ? (
+                <label className="version-filter">
+                  <span className="sr-only">Version</span>
+                  <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Filtrer par version">
+                    <option value="">Toutes les versions</option>
+                    {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                  </select>
+                </label>
+              ) : null}
+            </div>
             <div className="toolbar-right">
               <button className={`icon-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trier par numéro' : 'Trier par prix'} title="Trier par prix">€</button>
-              <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid' }, { value: 'list', icon: 'list' }]} />
+              <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
               <button className={`icon-btn ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-label="Mode panier : toucher les cartes à acheter" title="Mode panier"><Icon name="cart" /></button>
               <button className="btn primary small" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
@@ -175,16 +200,17 @@ export default function SetView({ id, idx, openCard }) {
             </div>
           ) : null}
           {isEn ? <p className="muted small note-en">Set absent du catalogue français : noms et images en anglais (cartes non sorties en France ou absentes de la base TCGdex FR).</p> : null}
-          {!shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte de ce set pour le moment.' : 'Set complet, bravo !'}</p> : null}
+          {!shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte ne correspond pour le moment.' : filter === 'partial' ? 'Aucune carte avec une version manquante.' : version ? 'Aucune carte ne correspond.' : 'Set complet, bravo !'}</p> : null}
 
           {shown.map(({ g, rows }) => (
             <section key={g.id} className="group">
-              {shown.length > 1 || g.id !== id ? <h2 className="group-title">{g.name}<small>{rows.length} carte{rows.length > 1 ? 's' : ''}</small></h2> : null}
-              {view === 'grid' ? (
+              {view === 'binder' ? (
+                <Binder rows={rows} idx={idx} onOpen={(r) => (picking ? togglePick(r) : openCard(r.c))} />
+              ) : view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
-                    <CardTile key={r.c.id} card={r.c} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)}
-                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : openCard} />
+                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial}
+                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c)} />
                   ))}
                 </div>
               ) : (
@@ -192,7 +218,7 @@ export default function SetView({ id, idx, openCard }) {
                   {rows.map((r) => (
                     <li key={r.c.id} className={r.q ? 'owned' : 'missing'}>
                       <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : openCard(r.c))}>
-                        <span className="num">{r.c.localId}</span>
+                        <span className="num">{r.t.localId}</span>
                         <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
                         <span className="row-main">
                           <strong>{r.c.name}</strong>
@@ -387,5 +413,50 @@ function BoosterPanel({ setId, info }) {
         {spent ? <span className={`small ${info.boosterValue - spent >= 0 ? 'up' : 'down'}`}>{info.boosterValue - spent >= 0 ? '+' : ''}{fmtEur(info.boosterValue - spent)} · × {String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')} la dépense</span> : null}
       </div>
     </section>
+  );
+}
+
+/** Vue classeur : pages de 9 cases (3 × 3) dans l'ordre du master set ; case vide pour une carte manquante. */
+function Binder({ rows, idx, onOpen }) {
+  const pages = [];
+  for (let i = 0; i < rows.length; i += 9) pages.push(rows.slice(i, i + 9));
+  const [cur, setCur] = useState(0);
+  const ref = useRef(null);
+  const onScroll = () => {
+    const el = ref.current; if (!el) return;
+    const w = el.firstChild?.getBoundingClientRect().width || el.clientWidth;
+    setCur(Math.round(el.scrollLeft / (w + 16)));
+  };
+  const goPage = (p) => {
+    const el = ref.current; if (!el) return;
+    const w = el.firstChild?.getBoundingClientRect().width || el.clientWidth;
+    el.scrollTo({ left: p * (w + 16), behavior: 'smooth' });
+  };
+  return (
+    <div className="binder-wrap">
+      <div className="binder" ref={ref} onScroll={onScroll}>
+        {pages.map((pg, i) => (
+          <div key={i} className="binder-page" aria-label={`Page ${i + 1}`}>
+            {Array.from({ length: 9 }, (_, k) => {
+              const r = pg[k];
+              if (!r) return <span key={k} className="pocket empty-pocket" />;
+              return (
+                <button key={r.c.id} className={`pocket ${r.q ? 'filled' : ''} ${r.partial ? 'partial' : ''}`} onClick={() => onOpen(r)}
+                  aria-label={`${r.c.name} n° ${r.t.localId}${r.q ? '' : ', manquante'}`}>
+                  {r.q ? <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />
+                    : <span className="pocket-empty"><b>{r.t.localId}</b><small>{r.c.name}</small></span>}
+                  {r.partial ? <span className="own-dot half" title="Il manque une version" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="binder-nav">
+        <button className="icon-btn" disabled={cur <= 0} onClick={() => goPage(cur - 1)} aria-label="Page précédente"><Icon name="back" size={18} /></button>
+        <span className="muted small">Page {Math.min(cur + 1, pages.length)} / {pages.length}</span>
+        <button className="icon-btn" disabled={cur >= pages.length - 1} onClick={() => goPage(cur + 1)} aria-label="Page suivante"><Icon name="chevron" size={18} /></button>
+      </div>
+    </div>
   );
 }

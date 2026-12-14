@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp, start } from './lib/store.js';
 import { useRoute, useTree, go } from './lib/hooks.js';
 import Home from './views/Home.jsx';
+import Dashboard from './views/Dashboard.jsx';
+import Collection from './views/Collection.jsx';
 import { Blocs, Serie } from './views/Blocs.jsx';
 import SetView from './views/SetView.jsx';
 import Search from './views/Search.jsx';
@@ -13,11 +15,11 @@ import { Lists, PokemonView, CollectionView } from './views/Lists.jsx';
 import Icon from './ui/icons.jsx';
 
 const TABS = [
-  { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'bilan'] },
+  { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'collection', 'recherche'] },
   { id: 'blocs', label: 'Blocs', icon: 'blocks', match: ['blocs', 'bloc', 'set'] },
-  { id: 'recherche', label: 'Recherche', icon: 'search' },
   { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon'] },
   { id: 'scelles', label: 'Scellés', icon: 'box' },
+  { id: 'stats', label: 'Stats', icon: 'chart', match: ['stats', 'bilan'] },
 ];
 
 export default function App() {
@@ -56,6 +58,8 @@ function Main() {
   else if (page === 'liste') view = <CollectionView key={arg} id={arg} idx={idx} openCard={openCard} />;
   else if (page === 'reglages') view = <Settings />;
   else if (page === 'bilan') view = <Bilan idx={idx} openCard={openCard} />;
+  else if (page === 'stats') view = <Dashboard idx={idx} openCard={openCard} />;
+  else if (page === 'collection') view = <Collection idx={idx} openCard={openCard} />;
   else view = <Home idx={idx} openCard={openCard} />;
 
   return (
