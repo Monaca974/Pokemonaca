@@ -11,6 +11,7 @@ export function CardImg({ src, alt, label, className = '', eager = false }) {
     return (
       <div className={`cimg blank ${className}`} role="img" aria-label={alt}>
         <span>{label || alt}</span>
+        <small className="blank-note">image indisponible</small>
       </div>
     );
   }
