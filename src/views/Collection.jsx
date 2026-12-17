@@ -8,7 +8,7 @@ import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat } from '../lib/order.js';
 import { fmtEur, fmtInt, norm, year } from '../lib/format.js';
-import { Logo, Segmented } from '../ui/bits.jsx';
+import { Logo, Segmented, CardImg } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import { totalOf } from './Blocs.jsx';
@@ -30,6 +30,7 @@ export default function Collection({ idx, openCard }) {
   const dq = useDeferredValue(q);
   const [filter, setFilter] = useState('all');
   const [version, setVersion] = useState('');
+  const [openSets, setOpenSets] = usePref('collOpen', []);
   const [vars, setVars] = useState({}); // variantes de chaque carte (pour « versions manquantes »)
 
   const rows = useMemo(() => Object.entries(cards).filter(([, e]) => qtyOf(e) > 0).map(([id, e]) => {
@@ -111,7 +112,7 @@ export default function Collection({ idx, openCard }) {
       <header className="page-head">
         <button className="link-back" onClick={() => go('accueil')}><Icon name="back" size={16} /> Accueil</button>
         <h1>Ma collection</h1>
-        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · {fmtEur(total)}</p>
+        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes {fmtEur(total)}</p>
       </header>
 
       <label className="searchbar">
@@ -142,20 +143,33 @@ export default function Collection({ idx, openCard }) {
       {loadingVars ? <p className="muted small">Vérification des versions de chaque carte…</p> : null}
       {!shown.length && !loadingVars ? <p className="empty">Aucune carte ne correspond.</p> : null}
 
-      {groups ? groups.map((g) => (
-        <section key={g.id} className="coll-group">
-          <button className="coll-head" onClick={() => go('set', g.id)}>
-            <Logo src={g.st?.logo} alt={g.st?.name || g.id} className="coll-logo" fallback={<span className="coll-logo logo-fallback">{g.st?.name || g.id}</span>} />
-            <span className="coll-title"><strong>{g.st?.name || g.id}</strong>
-              <small className="muted">{g.st?.serieName}{g.st?.releaseDate ? ` · ${year(g.st.releaseDate)}` : ''} · {fmtInt(g.rows.length)}{g.st ? ` / ${fmtInt(totalOf(g.st, idx))}` : ''}</small></span>
-            <span className="gold">{fmtEur(g.value)}</span>
-            <Icon name="chevron" size={16} />
-          </button>
-          <div className="tiles">
-            {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
+      {groups ? groups.map((g) => {
+        const open = !!dq || !!version || filter !== 'all' || groups.length === 1 || openSets.includes(g.id);
+        const toggle = () => setOpenSets(openSets.includes(g.id) ? openSets.filter((x) => x !== g.id) : [...openSets, g.id]);
+        return (
+        <section key={g.id} className={`coll-group ${open ? 'open' : ''}`}>
+          <div className="coll-head">
+            <button className="coll-toggle" onClick={toggle} aria-expanded={open}>
+              <Logo src={g.st?.logo} alt={g.st?.name || g.id} className="coll-logo" fallback={<span className="coll-logo logo-fallback">{g.st?.name || g.id}</span>} />
+              <span className="coll-title"><strong>{g.st?.name || g.id}</strong>
+                <small className="muted">{g.st?.serieName}{g.st?.releaseDate ? ` · ${year(g.st.releaseDate)}` : ''} · {fmtInt(g.rows.length)}{g.st ? ` / ${fmtInt(totalOf(g.st, idx))}` : ''}</small></span>
+              <span className="coll-val">{fmtEur(g.value)}</span>
+              <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
+            </button>
+            <button className="icon-btn coll-go" onClick={() => go('set', g.id)} aria-label={`Ouvrir le set ${g.st?.name || g.id}`} title="Ouvrir le set"><Icon name="external" size={16} /></button>
           </div>
+          {open ? (
+            <div className="tiles">
+              {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
+            </div>
+          ) : (
+            <button className="coll-peek" onClick={toggle} aria-hidden="true" tabIndex={-1}>
+              {[...g.rows].sort((a, b) => b.value - a.value).slice(0, 6).map((r) => <CardImg key={r.id} src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />)}
+            </button>
+          )}
         </section>
-      )) : (
+        );
+      }) : (
         <div className="tiles">
           {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
         </div>

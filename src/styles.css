@@ -4,11 +4,11 @@
   --bg: #e6e8eb; --bg2: #f3f4f6; --surface: #f9fafb; --surface2: #eef0f3; --surface3: #e1e4e8;
   --label: #ffffff; --plastic-hi: rgba(255, 255, 255, .85); --shade: 0 1px 0 var(--plastic-hi) inset, 0 1px 2px rgba(20, 24, 31, .08);
   --line: #d4d8de; --line2: #b8bec7;
-  --ink: #14171c; --text: #14171c; --muted: #545b67; --faint: #868d98;
-  --red: #c41e2f; --red-soft: rgba(196, 30, 47, .08);
+  --ink: #14171c; --text: #14171c; --muted: #545b67; --faint: #5f6671;
+  --red: #c41e2f; --red-fill: #c41e2f; --red-soft: rgba(196, 30, 47, .08);
   --gold: #14171c; --gold2: #14171c;
   --cards: #2f5bd8; --sealed: #c2620e; --c-spent: #7a4fd0; --c-worth: #a86a00;
-  --ok: #1e7b46; --warn: #9a5a00; --danger: #b3261e;
+  --ok: #1a6e3f; --warn: #8a5000; --danger: #b3261e;
   --holo: var(--red);
   --chip-bg: rgba(20, 23, 28, .82); --chip-ink: #ffffff;
   --r: 10px; --tab-h: 64px;
@@ -22,8 +22,8 @@
   --bg: #16181c; --bg2: #0f1114; --surface: #1f2227; --surface2: #262a30; --surface3: #2f343b;
   --label: #23272d; --plastic-hi: rgba(255, 255, 255, .05); --shade: 0 1px 0 var(--plastic-hi) inset, 0 1px 2px rgba(0, 0, 0, .4);
   --line: #30353d; --line2: #444a54;
-  --ink: #eceef1; --text: #eceef1; --muted: #a0a7b2; --faint: #6f7682;
-  --red: #e0475a; --red-soft: rgba(224, 71, 90, .14);
+  --ink: #eceef1; --text: #eceef1; --muted: #a0a7b2; --faint: #8a919c;
+  --red: #f26b7b; --red-fill: #c7283a; --red-soft: rgba(242, 107, 123, .14);
   --gold: #eceef1; --gold2: #eceef1;
   --cards: #6f95f0; --sealed: #e07f4c; --c-spent: #a86fe0; --c-worth: #c48d26;
   --ok: #4fc58a; --warn: #f0a24a; --danger: #ff7a85;
@@ -366,7 +366,7 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .group + .group { margin-top: 14px; }
 .group-title { font: 700 18px var(--f-num); display: flex; align-items: baseline; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .group-title small { font: 600 13px var(--f-ui); color: var(--muted); }
-.badge { display: inline-block; font: 800 10px/1 var(--f-ui); letter-spacing: .04em; padding: 3px 6px; border-radius: 5px; background: #2a3550; color: #b8c8ff; margin-right: 6px; vertical-align: 2px; }
+.badge { display: inline-block; font: 800 10px/1 var(--f-ui); letter-spacing: .04em; padding: 3px 6px; border-radius: 5px; background: var(--surface3); color: var(--ink); margin-right: 6px; vertical-align: 2px; }
 .badge.abs { position: absolute; top: 8px; right: 8px; margin: 0; }
 .set-card-logo { position: relative; }
 .set-card { position: relative; }
@@ -546,7 +546,7 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .otag.booster { background: rgba(110, 149, 240, .88); color: #0b1430; }
 .otag.bought { background: rgba(7, 9, 13, .85); color: var(--ok); border: 1px solid rgba(110, 231, 183, .45); text-transform: none; font: 700 10px/1 var(--f-num); }
 .origin { white-space: nowrap; }
-.origin.booster { color: var(--cards); }
+.origin.booster { color: var(--muted); }
 .origin.free { color: var(--muted); }
 .origin b.up, .owned-sum .up, .bilan .up { color: var(--ok); }
 .origin b.down, .owned-sum .down, .bilan .down { color: var(--danger); }
@@ -697,12 +697,12 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 }
 .bloc.started, .set-card.started, .set-stats, .sealed-sum div:first-child { background: var(--surface); }
 .set-card:not(.started) .set-card-logo { opacity: .6; filter: grayscale(1); }
-.kpi-card.strong { background: var(--label); border-color: var(--line2); box-shadow: inset 0 3px 0 var(--red), var(--shade); }
+.kpi-card.strong { background: var(--label); border-color: var(--line2); box-shadow: var(--shade); }
 .kpi-card h3 { text-transform: none; letter-spacing: 0; font: 700 15px var(--f-num); color: var(--ink); }
 
 /* Boutons */
 .btn { background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shade); }
-.btn.primary { background: var(--red); color: #fff; border: 1px solid color-mix(in srgb, var(--red) 70%, #000); box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 6px -2px color-mix(in srgb, var(--red) 60%, transparent); }
+.btn.primary { background: var(--red-fill); color: #fff; border: 1px solid color-mix(in srgb, var(--red-fill) 70%, #000); box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 6px -2px color-mix(in srgb, var(--red-fill) 60%, transparent); }
 .btn.ghost { background: transparent; box-shadow: none; }
 .btn.on-wish { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
 .icon-btn { background: var(--surface); border-color: var(--line2); box-shadow: var(--shade); }
@@ -756,14 +756,14 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .tile.missing .cimg { filter: none; }
 .tile.missing .tile-cap .nm { color: var(--ink); }
 .tile-cap .num { font: 600 12.5px var(--f-num); }
-.own-badge, .qty, .price, .otag.bought { top: 8px; }
+.own-badge, .qty { top: 8px; }
 .own-badge { right: 8px; background: var(--chip-bg); }
 .price { bottom: 9px; right: 9px; background: var(--chip-bg); color: var(--chip-ink); font: 600 11.5px var(--f-num); }
 .price.hot { color: #fff; }
 .otag { left: 8px; }
 .pips { bottom: 10px; left: 10px; }
 .tile.picked .tile-art { outline: 2px solid var(--red); }
-.picked-mark { background: var(--red); color: #fff; }
+.picked-mark { background: var(--red-fill); color: #fff; }
 .row.picked { outline-color: var(--red); }
 .pick-bar { background: color-mix(in srgb, var(--label) 90%, transparent); border-color: var(--red); }
 .rows li.missing .row { opacity: 1; }
@@ -846,3 +846,160 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .variant, .row, .var-row, .gain div, .owned-sum div, .kpis div, .sealed-sum div, .cost-sum, .btn, .icon-btn, .chip, .seg, .stepper,
 .field input, .field select, textarea { border-radius: 8px; }
 .seg button { border-radius: 6px; }
+
+/* ===== Étape 1 · mise en page : les cartes d'abord ===== */
+/* Page d'un set : un résumé compact sous l'étiquette, puis directement la barre de filtres et les cartes */
+.set-page { gap: 12px; }
+.set-sum { display: grid; gap: 10px; padding: 2px 2px 4px; }
+.set-sum-row { display: flex; align-items: center; gap: 18px; }
+.set-sum-row p { display: grid; gap: 1px; margin: 0; }
+.set-sum-row small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.set-sum-row strong { font: 700 17px var(--f-num); }
+.set-sum-row .btn { margin-left: auto; }
+.booster-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; text-align: left; cursor: pointer; }
+.booster-line > span { flex: 1; min-width: 0; }
+.booster-line svg { flex: none; color: var(--muted); }
+.booster-line em { font-style: normal; font-weight: 700; }
+.booster-line .up { color: var(--ok); } .booster-line .down { color: var(--danger); }
+.boost-sheet { display: grid; gap: 14px; }
+.boost-sheet h2 { font: 700 22px var(--f-num); }
+.boost-sheet .booster-panel { border: 0; padding: 0; background: none; }
+/* Barre de filtres collante, aussi sur iPhone */
+.set-page .toolbar { position: sticky; top: 0; z-index: 10; margin: 0 -16px; padding: calc(var(--safe-t) + 8px) 16px 8px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.set-page .toolbar .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.set-page .toolbar .filters::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .set-page .toolbar { margin: 0 -32px; padding: 10px 32px; } }
+/* Saisie rapide : bouton flottant dans la zone du pouce sur iPhone, dans la barre sur ordinateur */
+.fab { position: fixed; z-index: 25; right: 16px; bottom: calc(var(--tab-h) + var(--safe-b) + 14px); box-shadow: 0 6px 18px rgba(20, 23, 28, .22); }
+@media (max-width: 699px) { .quick-inline { display: none; } }
+@media (min-width: 700px) { .fab { display: none; } }
+
+/* Fiche carte : image, puis possédées / valeur et variantes (+/−), puis les actions, la courbe en dernier */
+.card-head { gap: 10px; }
+.card-head .sub { margin-top: 6px; }
+.card-actions .action-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.card-actions .action-row::-webkit-scrollbar { display: none; }
+.card-actions .action-row .btn { flex: none; }
+.card-actions .cm-btn { justify-self: auto; }
+.card-actions .cm-btn small { margin-left: 4px; color: var(--muted); font-weight: 600; }
+
+/* Ma collection : sets repliés, avec un aperçu des cartes les plus chères */
+.coll-group { gap: 8px; margin-top: 2px; }
+.coll-head { padding: 0; gap: 4px; }
+.coll-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.coll-val { font: 700 14px var(--f-num); }
+.coll-toggle .chev { color: var(--muted); transition: transform .2s; flex: none; }
+.coll-toggle .chev.open { transform: rotate(90deg); }
+.coll-go { flex: none; color: var(--muted); }
+.coll-peek { display: flex; gap: 6px; padding: 0 4px 6px; border: 0; background: none; cursor: pointer; overflow: hidden; }
+.coll-peek .cimg { width: 46px; flex: none; border-radius: 4px; }
+.set-page .toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+.set-page .toolbar .filters .seg { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+.set-page .toolbar .filters .seg button { justify-content: center; padding: 0 4px; }
+.set-page .toolbar-right { width: 100%; }
+.set-page .toolbar-right .version-filter { flex: 1; min-width: 0; }
+.set-page .toolbar-right .version-filter select { width: 100%; min-height: 40px; }
+@media (min-width: 700px) {
+  .set-page .toolbar { flex-direction: row; align-items: center; }
+  .set-page .toolbar .filters .seg { width: auto; display: inline-flex; }
+  .set-page .toolbar-right { width: auto; }
+  .set-page .toolbar-right .version-filter { flex: none; }
+}
+.booster-line .bl-ratio { font: 700 15px var(--f-num); }
+.boost-sheet .booster-panel { display: grid; gap: 16px; }
+.bp-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.bp-inputs .bp-price input { width: 100%; min-height: 44px; font-size: 16px; }
+.bp-sum { display: grid; margin: 0; border-top: 1px solid var(--line); }
+.bp-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bp-sum dt { color: var(--muted); font-size: 14px; }
+.bp-sum dd { margin: 0; font: 700 17px var(--f-num); }
+.bp-sum .bp-total dt { color: var(--text); font-weight: 600; }
+.bp-sum .up { color: var(--ok); } .bp-sum .down { color: var(--danger); }
+.bp-sum small { font-size: 13px; font-weight: 600; }
+.boost-sheet section.booster-panel { grid-template-columns: 1fr; align-items: stretch; padding: 0; border: 0; background: none; box-shadow: none; }
+.bp-inputs .bp-count .stepper { width: 100%; justify-content: space-between; }
+.bp-sum dd { white-space: nowrap; }
+
+/* ===== Étape 2 · clarté ===== */
+/* Pastilles de version en forme de carte (et non de bouton radio) */
+.pip { width: 8px; height: 11px; border-radius: 2px; background: #e9ecf1; box-shadow: 0 0 0 1.5px rgba(20, 23, 28, .75); }
+.vname .pip { width: 10px; height: 14px; }
+.sort-btn { min-width: 0; white-space: nowrap; }
+.sort-btn.on { border-color: var(--ink); }
+.hero-split { display: block; }
+.hero-link { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; color: var(--red); font-size: 14px; font-weight: 700; }
+.empty-line { margin: 0; }
+.vname .pip.normal { visibility: hidden; }
+.sheet-title { font: 700 22px var(--f-num); padding-right: 56px; }
+
+/* ===== Étape 3 · moins de « kit » : sections à plat, chiffres en tableau, phrases à la place des graphiques vides ===== */
+/* Sections de Bilan et de Listes : plus de panneaux identiques, un filet et un titre suffisent */
+.bilan > section.panel, .lists > section.panel, .lists > section:not(.panel) {
+  background: none; border: 0; border-top: 1px solid var(--line2); border-radius: 0; box-shadow: none; padding: 16px 0 0;
+}
+.lists .alerts.panel { background: none; border: 0; border-left: 3px solid var(--line2); border-radius: 0; box-shadow: none; padding: 2px 0 2px 12px; }
+.chart.is-empty { min-height: 0; }
+.chart-empty { padding: 4px 0; text-align: left; }
+.fr-chart .chart { min-height: 0; }
+.fr-chart.flat { gap: 4px; }
+
+/* Bilan : un seul tableau Cartes / Scellés / Total */
+.bilan-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bilan-table th, .bilan-table td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; vertical-align: baseline; }
+.bilan-table thead th { padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.bilan-table th[scope=row] { text-align: left; font-weight: 600; }
+.bilan-table th[scope=row] small { display: block; font-size: 12px; font-weight: 500; }
+.bilan-table td { font: 700 16px var(--f-num); padding-left: 10px; white-space: nowrap; }
+.bilan-table td small { display: block; font-size: 12px; font-weight: 600; }
+.bilan-table tfoot th, .bilan-table tfoot td { border-bottom: 2px solid var(--ink); font-size: 18px; }
+.bilan-table tfoot th[scope=row] { font-size: 15px; }
+.bilan-table .empty-row td { color: var(--muted); font-weight: 500; }
+.bilan-table .up { color: var(--ok); } .bilan-table .down { color: var(--danger); }
+
+/* Fiche carte : possédées / valeur sur une ligne, sans tuiles */
+.owned-sum { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; }
+.owned-sum div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.owned-sum .span2 { flex-basis: 100%; display: flex; gap: 8px; align-items: baseline; }
+.owned-sum .span2 strong { font-size: 16px; }
+.bilan .panel, .bilan section.panel { justify-items: stretch; }
+.bloc-bilan { width: 100%; }
+/* Stats : compteurs sur une ligne, bilan en trois colonnes à plat */
+.kpis { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 2px 2px 0; }
+.kpis div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; display: flex; align-items: baseline; gap: 5px; }
+.kpis strong { font-size: 18px; }
+.kpis span { font-size: 13px; }
+.gain { gap: 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.gain div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px 10px 10px 0; }
+.gain div + div { border-left: 1px solid var(--line); padding-left: 10px; }
+/* Listes de cartes (variations, affaires, wishlist) : lignes à filet, pas de cartes empilées */
+.rows .var-row, .srows .srow { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+.rows, .srows { gap: 0; }
+.pip.holo { background: linear-gradient(135deg, #f7e08f, #c89423); }
+.gain, .gain-link .gain { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gain div:last-child { grid-column: auto; }
+.gain strong { font-size: 16px; }
+.gain em { display: block; font-size: 12px; }
+/* Stats : graphiques et répartition à plat, le grand chiffre reste le seul « boîtier » */
+.home > section.panel, .home .chart-panel, .bilan .chart-panel, .home .repart {
+  background: none; border: 0; border-top: 1px solid var(--line2); border-radius: 0; box-shadow: none; padding: 16px 0 0;
+}
+
+/* ===== Étapes 4 à 6 · un seul accent, contrastes, retouches ===== */
+/* Carte sans image : un dos neutre, pas un emplacement vide de classeur */
+.cimg.blank { border: 1px solid var(--line2); background: repeating-linear-gradient(135deg, var(--surface2) 0 6px, var(--surface3) 6px 7px); align-content: center; gap: 4px; }
+.cimg.blank span { background: var(--label); padding: 4px 6px; border-radius: 4px; color: var(--ink); }
+.cimg.blank .blank-note { font-size: 10px; font-weight: 600; color: var(--muted); background: var(--label); padding: 1px 5px; border-radius: 4px; }
+.thumb.blank .blank-note, .fan.blank .blank-note, .coll-peek .blank-note, .qp .blank-note, .pocket .blank-note { display: none; }
+/* Accueil : œil et réglages identiques */
+.home-hero .eye-btn, .home-hero .hero-gear { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 8px; top: 14px; display: grid; place-items: center; }
+.home-hero .hero-gear { right: 14px; }
+.home-hero .eye-btn { right: 62px; }
+/* Liens texte : rouge, comme le reste */
+.origin-line .origin.booster { color: var(--muted); }
+/* Scellés : résumé sur une ligne à filets, comme les Stats */
+.sealed-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.sealed-sum div, .sealed-sum div:first-child { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px 8px 10px 0; }
+.sealed-sum div + div { border-left: 1px solid var(--line); padding-left: 8px; }
+.sealed-sum strong { font-size: 16px; }
+@media (max-width: 520px) { .sealed-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sealed-sum strong { font-size: 15px; } }
+@media (min-width: 900px) { .page.bilan { max-width: 900px; } }

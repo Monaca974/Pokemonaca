@@ -56,7 +56,7 @@ export function Settings() {
       <section className="panel">
         <h2 className="sec">Synchronisation</h2>
         <p className="small">
-          <Icon name="cloud" size={16} /> {sync.state === 'syncing' ? 'Synchronisation…' : sync.state === 'offline' ? 'Hors ligne : tes modifications seront envoyées au retour du réseau.' : sync.state === 'error' ? `Erreur : ${sync.error}` : `Synchronisé ${ago(sync.at)}`}
+          <Icon name="cloud" size={16} /> {sync.state === 'syncing' ? 'Synchronisation…' : sync.state === 'offline' ? 'Hors ligne : tes modifications seront envoyées au retour du réseau.' : sync.state === 'error' ? `Synchro impossible : ${sync.error}. Tes modifications restent sur cet appareil, nouvel essai dans 30 s.` : `Synchronisé ${ago(sync.at)}`}
         </p>
         <p className="muted small">{fmtInt(n)} fiches de cartes enregistrées.</p>
         <div className="row-start">

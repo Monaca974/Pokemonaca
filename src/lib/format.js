@@ -5,6 +5,8 @@ const int = new Intl.NumberFormat('fr-FR');
 export const fmtEur = (n) => (n == null ? '—' : eur.format(n));
 export const fmtEurShort = (n) => (n == null ? '—' : n >= 1000 ? eur0.format(n) : eur.format(n));
 export const fmtInt = (n) => int.format(n || 0);
+/** Avancement en % : arrondi vers le bas, 100 % seulement quand tout est là. */
+export const pctDone = (n, total) => (total ? Math.floor((n / total) * 100) : 0);
 export const fmtPct = (x) => (x == null ? '' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)} %`);
 
 export function ago(ts) {

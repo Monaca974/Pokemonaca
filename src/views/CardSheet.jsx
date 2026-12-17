@@ -148,87 +148,85 @@ function CardBody({ card, entry, idx, nav, dir }) {
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
             ) : null}
           </div>
-          <a className="btn small cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Voir sur Cardmarket <small>FR · Good+</small></a>
+          {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
+            <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
+          ) : null}
+          <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
+          <ul className="variants">
+            {variants.map((v) => {
+              const q = entry?.q?.[v.key] || 0;
+              const manual = entry?.mp?.[v.key];
+              const unit = manual ?? unitPrice(pe, v.key, v.type, settings.priceField);
+              const copies = (entry?.c || []).filter((c) => c.vk === v.key);
+              const open = openVk === v.key;
+              return (
+                <li key={v.key} className={`variant ${q ? 'has' : ''}`}>
+                  <div className="vrow">
+                    <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
+                      <i className={`pip ${v.type}`} />
+                      <span>{v.label}</span>
+                      <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
+                      <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
+                    </button>
+                    <Stepper value={q} onChange={(n) => { setQty(card, v, n); setAskPrice(n > q ? v.key : null); }} label={`Quantité ${v.label}`} />
+                  </div>
+                  {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
+                  {askPrice === v.key ? (
+                    <form className="paid-ask" onSubmit={(e) => {
+                      e.preventDefault();
+                      const val = new FormData(e.currentTarget).get('bp');
+                      if (val !== '' && val != null && +val >= 0) addPaidCopy(card, v, val);
+                      setAskPrice(null);
+                    }}>
+                      <label><span>Prix payé ?</span><small>vide = booster · 0 = pas payé</small></label>
+                      <input name="bp" type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" autoFocus />
+                      <button className="btn small primary" type="submit">OK</button>
+                      <button className="btn small ghost" type="button" onClick={() => setAskPrice(null)}>Booster</button>
+                    </form>
+                  ) : null}
+                  {open ? (
+                    <div className="vmore">
+                      {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
+                      {copies.map((c) => (
+                        <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
+                          <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
+                          <span className="muted">
+                            <CopyOrigin c={c} value={copyValue(c, unit, settings)} />{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
+                          </span>
+                          <Icon name="edit" size={16} />
+                        </button>
+                      ))}
+                      <button className="btn ghost small" onClick={() => setEditing({ variant: v, copy: { cond: 'NM' } })}>
+                        <Icon name="plus" size={16} /> Détailler un exemplaire
+                      </button>
+                      <label className="field inline">
+                        <span>Prix manuel (€)</span>
+                        <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Auto"
+                          defaultValue={manual ?? ''} onBlur={(e) => setManualPrice(card, v, e.target.value)} />
+                      </label>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <form className="custom-variant" onSubmit={(e) => {
+            e.preventDefault();
+            if (!customLabel.trim()) return;
+            const v = customVariant(customLabel.trim());
+            addCustomVariant(card, v); setOpenVk(v.key); setCustomLabel('');
+          }}>
+            <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Autre variante (tampon, erreur…)" />
+            <button className="btn ghost small" type="submit" disabled={!customLabel.trim()}><Icon name="plus" size={16} /> Ajouter</button>
+          </form>
+          {editing ? (
+            <CopyForm card={card} {...editing} onClose={() => setEditing(null)} />
+          ) : null}
         </div>
       </div>
-      <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} />
+      <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
 
-      {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
-        <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
-      ) : null}
       {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
-      <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
-      <ul className="variants">
-        {variants.map((v) => {
-          const q = entry?.q?.[v.key] || 0;
-          const manual = entry?.mp?.[v.key];
-          const unit = manual ?? unitPrice(pe, v.key, v.type, settings.priceField);
-          const copies = (entry?.c || []).filter((c) => c.vk === v.key);
-          const open = openVk === v.key;
-          return (
-            <li key={v.key} className={`variant ${q ? 'has' : ''}`}>
-              <div className="vrow">
-                <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
-                  <i className={`pip ${v.type}`} />
-                  <span>{v.label}</span>
-                  <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
-                  <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
-                </button>
-                <Stepper value={q} onChange={(n) => { setQty(card, v, n); setAskPrice(n > q ? v.key : null); }} label={`Quantité ${v.label}`} />
-              </div>
-              {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
-              {askPrice === v.key ? (
-                <form className="paid-ask" onSubmit={(e) => {
-                  e.preventDefault();
-                  const val = new FormData(e.currentTarget).get('bp');
-                  if (val !== '' && val != null && +val >= 0) addPaidCopy(card, v, val);
-                  setAskPrice(null);
-                }}>
-                  <label><span>Prix payé ?</span><small>vide = booster · 0 = pas payé</small></label>
-                  <input name="bp" type="number" inputMode="decimal" min="0" step="0.01" placeholder="€" autoFocus />
-                  <button className="btn small primary" type="submit">OK</button>
-                  <button className="btn small ghost" type="button" onClick={() => setAskPrice(null)}>Booster</button>
-                </form>
-              ) : null}
-              {open ? (
-                <div className="vmore">
-                  {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
-                  {copies.map((c) => (
-                    <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
-                      <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
-                      <span className="muted">
-                        <CopyOrigin c={c} value={copyValue(c, unit, settings)} />{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
-                      </span>
-                      <Icon name="edit" size={16} />
-                    </button>
-                  ))}
-                  <button className="btn ghost small" onClick={() => setEditing({ variant: v, copy: { cond: 'NM' } })}>
-                    <Icon name="plus" size={16} /> Détailler un exemplaire
-                  </button>
-                  <label className="field inline">
-                    <span>Prix manuel (€)</span>
-                    <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Auto"
-                      defaultValue={manual ?? ''} onBlur={(e) => setManualPrice(card, v, e.target.value)} />
-                  </label>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <form className="custom-variant" onSubmit={(e) => {
-        e.preventDefault();
-        if (!customLabel.trim()) return;
-        const v = customVariant(customLabel.trim());
-        addCustomVariant(card, v); setOpenVk(v.key); setCustomLabel('');
-      }}>
-        <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Autre variante (tampon, erreur…)" />
-        <button className="btn ghost small" type="submit" disabled={!customLabel.trim()}><Icon name="plus" size={16} /> Ajouter</button>
-      </form>
-
-      {editing ? (
-        <CopyForm card={card} {...editing} onClose={() => setEditing(null)} />
-      ) : null}
     </div>
   );
 }
@@ -300,7 +298,7 @@ function CopyForm({ card, variant, copy, onClose }) {
   );
 }
 
-function CardActions({ card, entry, base, variants, pe, settings }) {
+function CardActions({ card, entry, base, variants, pe, settings, cm }) {
   const [showCart, setShowCart] = useState(false);
   const wish = useApp((s) => s.coll.lists[`wish:${card.id}`]);
   const lists = useApp((s) => s.coll.lists);
@@ -313,7 +311,7 @@ function CardActions({ card, entry, base, variants, pe, settings }) {
   const inCart = (variants || []).reduce((s, v) => s + cartQty(v), 0);
   return (
     <div className="card-actions">
-      <div className="row-start">
+      <div className="action-row">
         <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} onClick={() => { setWish(card, base, !wished); if (!wished) priceFromDetail(card); }}>
           <Icon name="heart" size={16} fill={wished} /> {wished ? 'Dans la wishlist' : 'Wishlist'}
         </button>
@@ -322,6 +320,7 @@ function CardActions({ card, entry, base, variants, pe, settings }) {
         {owned ? (
           <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={16} /> {entry?.fs ? 'À vendre' : 'Marquer à vendre'}</button>
         ) : null}
+        <a className="btn small ghost cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Cardmarket <small>FR · Good+</small></a>
       </div>
       {wished ? (
         <label className="field inline">
@@ -411,8 +410,17 @@ function FrChart({ fr }) {
       return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
     }).filter((p) => p.v != null || vals.length);
   }, [fr]);
-  const H = 120, pl = 6, pr = 6, pt = 10, pb = 18;
+  const H = 110, pl = 6, pr = 6, pt = 10, pb = 18;
   const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const vmin = Math.min(...vals), vmax = Math.max(...vals);
+  if (vmax - vmin < Math.max(0.05, vmin * 0.03)) {
+    return (
+      <section className="fr-chart flat">
+        <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+        <p className="muted small">Stable à {fmtEur(vmax)} sur {vals.length} relevé{vals.length > 1 ? 's' : ''} (plus bas prix des annonces françaises Mint / Near Mint).</p>
+      </section>
+    );
+  }
   const lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.06;
   const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
   const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);

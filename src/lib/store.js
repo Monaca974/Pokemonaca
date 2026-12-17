@@ -48,7 +48,7 @@ async function api(path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) { const e = new Error(data.error || 'Mot de passe incorrect'); e.auth = true; throw e; }
-  if (!res.ok) throw new Error(data.error || `Erreur serveur ${res.status}`);
+  if (!res.ok) throw new Error(data.error || (res.status >= 500 ? `le serveur ne répond pas (code ${res.status})` : `requête refusée (code ${res.status})`));
   return data;
 }
 
@@ -429,6 +429,7 @@ export function setBoosters(setId, n) {
 }
 export function setBoosterPrice(setId, p) {
   const v = p === '' || p == null ? null : Math.max(0, +(+p).toFixed(2));
+  if (Number.isNaN(v)) return;
   mutate('lists', `boost:${setId}`, (e) => ({ ...(e || { kind: 'boost', s: setId, n: 0, log: {} }), p: v, del: false }));
 }
 

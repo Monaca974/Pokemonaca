@@ -11,7 +11,13 @@ const slug = (s) =>
 
 const TYPE_LABEL = { normal: 'Normale', holo: 'Holo', reverse: 'Reverse' };
 const FOIL_LABEL = { pokeball: 'Poké Ball', masterball: 'Master Ball', tinsel: 'pailletée', league: 'Ligue' };
-const STAMP_LABEL = { '1re-edition': '1re Édition', '30th-pokeday': 'Pokémon Day 30 ans' };
+const STAMP_LABEL = {
+  '1re-edition': '1re Édition', '1st-edition': '1re Édition', '30th-pokeday': 'Pokémon Day 30 ans',
+  '30th-anniversary': 'avec logo 30 ans', '25th-anniversary': 'avec logo 25 ans', 'prerelease': 'avant-première', 'pre-release': 'avant-première',
+  'staff': 'Staff', 'pokemon-center': 'Pokémon Center', 'w-promo': 'Promo W', 'league': 'Ligue', 'championship': 'championnat',
+  'shadowless': 'sans ombre', 'unlimited': 'illimitée', 'gamestop': 'GameStop', 'origins': 'Origines',
+};
+const SUBTYPE_LABEL = { shadowless: 'sans ombre', unlimited: 'illimitée', 'first-edition': '1re Édition', '1st-edition': '1re Édition', cosmos: 'cosmos', cracked: 'craquelée' };
 const TYPE_ORDER = { normal: 0, holo: 1, reverse: 2 };
 
 function niceFoil(f) {
@@ -44,7 +50,7 @@ export function variantsOf(detail) {
       let label = TYPE_LABEL[type] || v.type;
       const extra = [];
       if (v.foil) extra.push(niceFoil(v.foil));
-      if (v.subtype) extra.push(v.subtype);
+      if (v.subtype) extra.push(SUBTYPE_LABEL[slug(v.subtype)] || v.subtype);
       for (const s of v.stamp || []) extra.push(niceStamp(s));
       if (extra.length) label += ' ' + extra.join(' · ');
       push({ key, label, type, rawIndex, pid: v.pricing?.cardmarket?.idProduct || null, special: parts.length > 1 });
