@@ -429,6 +429,7 @@ export function setBoosters(setId, n) {
 }
 export function setBoosterPrice(setId, p) {
   const v = p === '' || p == null ? null : Math.max(0, +(+p).toFixed(2));
+  if (Number.isNaN(v)) return;
   mutate('lists', `boost:${setId}`, (e) => ({ ...(e || { kind: 'boost', s: setId, n: 0, log: {} }), p: v, del: false }));
 }
 

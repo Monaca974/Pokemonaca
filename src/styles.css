@@ -846,3 +846,76 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .variant, .row, .var-row, .gain div, .owned-sum div, .kpis div, .sealed-sum div, .cost-sum, .btn, .icon-btn, .chip, .seg, .stepper,
 .field input, .field select, textarea { border-radius: 8px; }
 .seg button { border-radius: 6px; }
+
+/* ===== Étape 1 · mise en page : les cartes d'abord ===== */
+/* Page d'un set : un résumé compact sous l'étiquette, puis directement la barre de filtres et les cartes */
+.set-page { gap: 12px; }
+.set-sum { display: grid; gap: 10px; padding: 2px 2px 4px; }
+.set-sum-row { display: flex; align-items: center; gap: 18px; }
+.set-sum-row p { display: grid; gap: 1px; margin: 0; }
+.set-sum-row small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.set-sum-row strong { font: 700 17px var(--f-num); }
+.set-sum-row .btn { margin-left: auto; }
+.booster-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font-size: 14px; text-align: left; cursor: pointer; }
+.booster-line > span { flex: 1; min-width: 0; }
+.booster-line svg { flex: none; color: var(--muted); }
+.booster-line em { font-style: normal; font-weight: 700; }
+.booster-line .up { color: var(--ok); } .booster-line .down { color: var(--danger); }
+.boost-sheet { display: grid; gap: 14px; }
+.boost-sheet h2 { font: 700 22px var(--f-num); }
+.boost-sheet .booster-panel { border: 0; padding: 0; background: none; }
+/* Barre de filtres collante, aussi sur iPhone */
+.set-page .toolbar { position: sticky; top: 0; z-index: 10; margin: 0 -16px; padding: calc(var(--safe-t) + 8px) 16px 8px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.set-page .toolbar .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.set-page .toolbar .filters::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .set-page .toolbar { margin: 0 -32px; padding: 10px 32px; } }
+/* Saisie rapide : bouton flottant dans la zone du pouce sur iPhone, dans la barre sur ordinateur */
+.fab { position: fixed; z-index: 25; right: 16px; bottom: calc(var(--tab-h) + var(--safe-b) + 14px); box-shadow: 0 6px 18px rgba(20, 23, 28, .22); }
+@media (max-width: 699px) { .quick-inline { display: none; } }
+@media (min-width: 700px) { .fab { display: none; } }
+
+/* Fiche carte : image, puis possédées / valeur et variantes (+/−), puis les actions, la courbe en dernier */
+.card-head { gap: 10px; }
+.card-head .sub { margin-top: 6px; }
+.card-actions .action-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.card-actions .action-row::-webkit-scrollbar { display: none; }
+.card-actions .action-row .btn { flex: none; }
+.card-actions .cm-btn { justify-self: auto; }
+.card-actions .cm-btn small { margin-left: 4px; color: var(--muted); font-weight: 600; }
+
+/* Ma collection : sets repliés, avec un aperçu des cartes les plus chères */
+.coll-group { gap: 8px; margin-top: 2px; }
+.coll-head { padding: 0; gap: 4px; }
+.coll-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.coll-val { font: 700 14px var(--f-num); }
+.coll-toggle .chev { color: var(--muted); transition: transform .2s; flex: none; }
+.coll-toggle .chev.open { transform: rotate(90deg); }
+.coll-go { flex: none; color: var(--muted); }
+.coll-peek { display: flex; gap: 6px; padding: 0 4px 6px; border: 0; background: none; cursor: pointer; overflow: hidden; }
+.coll-peek .cimg { width: 46px; flex: none; border-radius: 4px; }
+.set-page .toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+.set-page .toolbar .filters .seg { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+.set-page .toolbar .filters .seg button { justify-content: center; padding: 0 4px; }
+.set-page .toolbar-right { width: 100%; }
+.set-page .toolbar-right .version-filter { flex: 1; min-width: 0; }
+.set-page .toolbar-right .version-filter select { width: 100%; min-height: 40px; }
+@media (min-width: 700px) {
+  .set-page .toolbar { flex-direction: row; align-items: center; }
+  .set-page .toolbar .filters .seg { width: auto; display: inline-flex; }
+  .set-page .toolbar-right { width: auto; }
+  .set-page .toolbar-right .version-filter { flex: none; }
+}
+.booster-line .bl-ratio { font: 700 15px var(--f-num); }
+.boost-sheet .booster-panel { display: grid; gap: 16px; }
+.bp-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.bp-inputs .bp-price input { width: 100%; min-height: 44px; font-size: 16px; }
+.bp-sum { display: grid; margin: 0; border-top: 1px solid var(--line); }
+.bp-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bp-sum dt { color: var(--muted); font-size: 14px; }
+.bp-sum dd { margin: 0; font: 700 17px var(--f-num); }
+.bp-sum .bp-total dt { color: var(--text); font-weight: 600; }
+.bp-sum .up { color: var(--ok); } .bp-sum .down { color: var(--danger); }
+.bp-sum small { font-size: 13px; font-weight: 600; }
+.boost-sheet section.booster-panel { grid-template-columns: 1fr; align-items: stretch; padding: 0; border: 0; background: none; box-shadow: none; }
+.bp-inputs .bp-count .stepper { width: 100%; justify-content: space-between; }
+.bp-sum dd { white-space: nowrap; }
