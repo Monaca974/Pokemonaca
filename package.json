@@ -13,6 +13,8 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/archivo-narrow": "^5.3.1",
     "@netlify/blobs": "^11.1.12",
     "idb-keyval": "^6.3.0",
     "react": "^18.3.1",

@@ -321,7 +321,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
       <div className="tiles">
         {shown.map((r) => (
           <CardTile key={r.c.id} card={r.c} entry={r.e} sub={r.st?.name} img={cardImage(r.c, 'low', idx)}
-            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value : null} onOpen={openCard} />
+            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
         ))}
       </div>
       {list && !rows.length ? <p className="empty">Aucune carte pour le moment.</p> : null}

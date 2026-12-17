@@ -58,6 +58,7 @@ export function variantsOf(detail) {
     if (b.wPromo) push({ key: 'normal-promo-w', label: 'Promo W', type: 'normal', special: true });
     if (!out.length) push({ key: 'normal', label: 'Normale', type: 'normal' });
   }
+  fixWizards(detail, out);
   if (!out.some((v) => v.type === 'reverse') && reverseMissing(detail, out)) {
     push({ key: 'reverse', label: 'Reverse', type: 'reverse', inferred: true });
   }
@@ -65,6 +66,22 @@ export function variantsOf(detail) {
 }
 
 const NO_REVERSE_SETS = /^(base|gym|neo|basep|si1|wp|jumbo)/;
+
+/**
+ * Corrige deux erreurs du catalogue sur les sets Wizards (les clés restent les mêmes, pour garder les quantités) :
+ * - une « Reverse » alors qu'aucune reverse n'existait : c'est la version normale illimitée ;
+ * - une « Normale » à côté d'une « Holo 1re Édition » sans holo illimitée : c'est la holo illimitée.
+ */
+function fixWizards(detail, out) {
+  const sid = detail.set?.id || String(detail.id || '').replace(/-[^-]+$/, '');
+  if (!/^(base[1-5]|gym\d|neo\d)$/.test(sid)) return;
+  const plain = (t) => out.find((v) => v.type === t && !/1re-edition/.test(v.key) && !v.special);
+  const rev = out.find((v) => v.type === 'reverse');
+  if (rev && !plain('normal')) Object.assign(rev, { label: 'Normale', type: 'normal' });
+  const holo1 = out.some((v) => v.type === 'holo' && /1re-edition/.test(v.key));
+  const norm = plain('normal');
+  if (holo1 && !plain('holo') && norm && !out.some((v) => v.type === 'normal' && /1re-edition/.test(v.key))) Object.assign(norm, { label: 'Holo', type: 'holo' });
+}
 const REV_RARITY = /^(commune|peu commune|rare|common|uncommon)$/i;
 
 /**

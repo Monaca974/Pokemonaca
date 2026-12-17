@@ -70,7 +70,7 @@ export default function Home({ idx, openCard }) {
           <h2 className="sec">Derniers ajouts</h2>
           <HScroll>
             {d.recent.map(([id, e]) => (
-              <CardTile key={id} card={tileOf(id, e)} entry={e} sub={idx?.[e.s]?.name} img={cardImage(tileOf(id, e), 'low', idx)} onOpen={openCard} />
+              <CardTile key={id} card={tileOf(id, e)} entry={e} sub={idx?.[e.s]?.name} img={cardImage(tileOf(id, e), 'low', idx)} onOpen={(c) => openCard(c, d.recent.map(([i, x]) => tileOf(i, x)))} />
             ))}
           </HScroll>
         </section>
@@ -103,7 +103,7 @@ function CardSearch({ idx, openCard }) {
           {all.index && !results.length ? <p className="empty">Aucune carte trouvée.</p> : null}
           {results.length ? <p className="muted small count">{results.length >= 60 ? '60+ cartes, précise ta recherche' : `${results.length} carte${results.length > 1 ? 's' : ''}`}</p> : null}
           <div className="tiles">
-            {results.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} onOpen={openCard} />)}
+            {results.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} onOpen={(c) => openCard(c, results.map((x) => x.c))} />)}
           </div>
         </>
       ) : null}

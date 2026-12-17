@@ -103,6 +103,7 @@ export default function Collection({ idx, openCard }) {
   }, [shown, mode, sort]);
 
   const total = shown.reduce((s, r) => s + r.value, 0);
+  const allRefs = useMemo(() => (groups ? groups.flatMap((g) => g.rows) : flat || []).map((r) => r.c), [groups, flat]);
   const loadingVars = filter === 'partial' && rows.some((r) => r.partial == null);
 
   return (
@@ -151,12 +152,12 @@ export default function Collection({ idx, openCard }) {
             <Icon name="chevron" size={16} />
           </button>
           <div className="tiles">
-            {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c)} />)}
+            {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
           </div>
         </section>
       )) : (
         <div className="tiles">
-          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c)} />)}
+          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
         </div>
       )}
     </div>

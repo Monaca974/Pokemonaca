@@ -132,15 +132,16 @@ export default function SetView({ id, idx, openCard }) {
 
   return (
     <div className="page set-page">
-      <header className="set-head">
-        <button className="icon-btn" onClick={() => (meta ? go('bloc', meta.serieId) : go('blocs'))} aria-label="Retour au bloc"><Icon name="back" /></button>
-        <div className="set-title">
-          <Logo src={set?.logo || meta?.logo} alt={set?.name || meta?.name || id} className="set-logo" />
-          <div>
-            <h1>{set?.name || meta?.name || id}</h1>
-            <p className="muted">{isEn ? <span className="badge">EN</span> : null}{set?.serie?.name || meta?.serieName}{set?.releaseDate ? ` · ${year(set.releaseDate)}` : ''}{set?.abbreviation?.official ? ` · ${set.abbreviation.official}` : ''}</p>
-          </div>
+      <header className="slab set-slab">
+        <button className="slab-back" onClick={() => (meta ? go('bloc', meta.serieId) : go('blocs'))} aria-label="Retour au bloc"><Icon name="back" size={20} /></button>
+        <div className="slab-main">
+          <Logo src={set?.logo || meta?.logo} alt="" className="set-slab-logo" fallback={null} />
+          <h1 className="slab-name">{set?.name || meta?.name || id}</h1>
+          <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
+        {info ? (
+          <div className="slab-grade" title="Cartes possédées"><strong>{info.rows.length ? Math.floor((info.owned / info.rows.length) * 100) : 0} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.rows.length)}</small></div>
+        ) : null}
       </header>
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
@@ -205,19 +206,19 @@ export default function SetView({ id, idx, openCard }) {
           {shown.map(({ g, rows }) => (
             <section key={g.id} className="group">
               {view === 'binder' ? (
-                <Binder rows={rows} idx={idx} onOpen={(r) => (picking ? togglePick(r) : openCard(r.c))} />
+                <Binder rows={rows} idx={idx} onOpen={(r) => (picking ? togglePick(r) : openCard(r.c, rows.map((x) => x.c)))} />
               ) : view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
                     <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial}
-                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c)} />
+                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c, rows.map((x) => x.c))} />
                   ))}
                 </div>
               ) : (
                 <ul className="rows">
                   {rows.map((r) => (
                     <li key={r.c.id} className={r.q ? 'owned' : 'missing'}>
-                      <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : openCard(r.c))}>
+                      <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : openCard(r.c, rows.map((x) => x.c)))}>
                         <span className="num">{r.t.localId}</span>
                         <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
                         <span className="row-main">

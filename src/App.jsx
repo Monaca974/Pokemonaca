@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp, start } from './lib/store.js';
 import { useRoute, useTree, go } from './lib/hooks.js';
 import Home from './views/Home.jsx';
+import { ThemeSync } from './views/Misc.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Collection from './views/Collection.jsx';
 import { Blocs, Serie } from './views/Blocs.jsx';
@@ -39,7 +40,8 @@ function Main() {
   const route = useRoute();
   const treeState = useTree();
   const [card, setCard] = useState(null);
-  const openCard = useCallback((c) => setCard(c), []);
+  // Carte ouverte et liste d'où elle vient (pour passer à la précédente / suivante)
+  const openCard = useCallback((c, list) => setCard({ ...c, _list: Array.isArray(list) ? list : null }), []);
   const idx = treeState.idx;
   const [page, arg] = route;
   const active = page === 'reglages' ? 'reglages' : TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
@@ -64,6 +66,7 @@ function Main() {
 
   return (
     <div className="shell">
+      <ThemeSync />
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (
@@ -74,7 +77,7 @@ function Main() {
         ))}
       </nav>
       <main className="main">{view}</main>
-      {card ? <CardSheet cardRef={card} idx={idx} onClose={() => setCard(null)} /> : null}
+      {card ? <CardSheet cardRef={card} list={card._list} idx={idx} onNav={(c) => setCard({ ...c, _list: card._list })} onClose={() => setCard(null)} /> : null}
     </div>
   );
 }

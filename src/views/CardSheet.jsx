@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, CardImg, Stepper, Spinner, ErrorBox } from '../ui/bits.jsx';
+import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
+import { displayNum } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
-import { getCard, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
+import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
-export default function CardSheet({ cardRef, idx, onClose }) {
+export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const entry = useApp((s) => s.coll.cards[cardRef.id]);
   const wished = useApp((s) => !!s.coll.lists[`wish:${cardRef.id}`] && !s.coll.lists[`wish:${cardRef.id}`].del);
   const owned = Object.values(entry?.q || {}).some((n) => n > 0) || wished;
@@ -18,16 +19,60 @@ export default function CardSheet({ cardRef, idx, onClose }) {
     return d;
   }, [cardRef.id]);
 
+  // Carte précédente / suivante dans la liste d'origine (set, collection, recherche…)
+  const pos = list ? list.findIndex((c) => c.id === cardRef.id) : -1;
+  const prev = pos > 0 ? list[pos - 1] : null;
+  const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
+  const [dir, setDir] = useState(0);
+  const go = (c, d) => { if (c) { setDir(d); onNav(c); } };
+  useEffect(() => {
+    const k = (e) => {
+      if (e.target.closest?.('input, textarea, select')) return;
+      if (e.key === 'ArrowLeft') go(prev, -1);
+      if (e.key === 'ArrowRight') go(next, 1);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  const shown = card && card.id === cardRef.id ? card : null;
+  const head = <CardHead cardRef={cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+
   return (
-    <Sheet onClose={onClose} title={cardRef.name} wide>
+    <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {loading && !card ? <Spinner label="Chargement de la carte" /> : null}
-      {card ? <CardBody card={card} entry={entry} idx={idx} /> : null}
+      {loading && !shown ? <Spinner label="Chargement de la carte" /> : null}
+      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir}
+        nav={{ prev: prev && (() => go(prev, -1)), next: next && (() => go(next, 1)) }} /> : null}
     </Sheet>
   );
 }
 
-function Holo({ src, alt, label }) {
+/** En-tête fixe façon étiquette de boîtier gradé : retour, nom et numéro, nom du set, logo ou sigle du set. */
+function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
+  const sid = card?.set?.id || cardRef.s || entry?.s;
+  const meta = idx?.[sid];
+  const { data: set } = useAsync(() => (sid ? getSet(sid).catch(() => null) : Promise.resolve(null)), [sid]);
+  const official = card?.set?.cardCount?.official || set?.cardCount?.official;
+  const num = displayNum(sid, card?.localId || cardRef.localId || entry?.l || '');
+  const logo = card?.set?.logo || meta?.logo || (meta?.parent && idx?.[meta.parent]?.logo);
+  const abbr = set?.abbreviation?.official || (meta?.parent && idx?.[meta.parent]?.abbreviation?.official);
+  const setName = card?.set?.name || meta?.name || '';
+  return (
+    <div className="slab card-slab">
+      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
+      <div className="slab-main">
+        <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
+        <span className="slab-meta"><span>{setName}</span>{count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+      </div>
+      <div className="slab-grade">
+        {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
+        {logo && abbr ? <small>{abbr}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+function Holo({ src, alt, label, nav, dir }) {
   const ref = useRef(null);
   const move = (e) => {
     const el = ref.current; if (!el) return;
@@ -39,17 +84,29 @@ function Holo({ src, alt, label }) {
     el.style.setProperty('--my', `${y * 100}%`);
   };
   const leave = () => { const el = ref.current; if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
+  // Glisser à gauche / à droite sur la carte : carte suivante / précédente
+  const t0 = useRef(null);
+  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY }; };
+  const te = (e) => {
+    const a = t0.current; t0.current = null; if (!a) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) nav?.next?.(); else nav?.prev?.(); }
+  };
   return (
-    <div className="holo-card" ref={ref} onPointerMove={move} onPointerLeave={leave}>
-      <CardImg src={src} alt={alt} label={label} eager className="big" />
-      <div className="holo-shine" />
+    <div className="holo-nav">
+      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={nav.prev} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
+      <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave} onTouchStart={ts} onTouchEnd={te}>
+        <CardImg src={src} alt={alt} label={label} eager className="big" />
+        <div className="holo-shine" />
+      </div>
+      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={nav.next} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
     </div>
   );
 }
 
 const SRC = { fr: ' · FR', 'fr~': ' · FR estimé', cm: ' · toutes langues' };
 
-function CardBody({ card, entry, idx }) {
+function CardBody({ card, entry, idx, nav, dir }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
   const [editing, setEditing] = useState(null); // { variant, copy }
@@ -77,10 +134,8 @@ function CardBody({ card, entry, idx }) {
   return (
     <div className="card-body">
       <div className="card-hero">
-        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} />
+        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} nav={nav} dir={dir} />
         <div className="card-head">
-          <p className="eyebrow">{setName} · n° {card.localId}{official ? ` / ${official}` : ''}</p>
-          <h2>{card.name}</h2>
           <p className="meta">
             {card.rarity ? <span>{card.rarity}</span> : null}
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
