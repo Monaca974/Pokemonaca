@@ -63,7 +63,7 @@ export default function Sealed({ treeState, sub = [] }) {
       <header className="page-head"><h1>Scellés</h1></header>
       {top ? (
         <section className="sealed-sum">
-          <div><small>Valeur des scellés</small><strong className="gold">{fmtEur(sum.value)}</strong></div>
+          <div><small>Valeur</small><strong className="gold">{fmtEur(sum.value)}</strong></div>
           <div><small>Produits</small><strong>{fmtInt(sum.n)}</strong></div>
           <div><small>Payé</small><strong>{sum.cost ? fmtEur(sum.cost) : '—'}</strong></div>
           <div><small>Plus-value</small><strong className={!sum.cost ? '' : sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{sum.cost ? `${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}` : '—'}</strong></div>

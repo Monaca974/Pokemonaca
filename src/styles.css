@@ -1003,3 +1003,26 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .sealed-sum strong { font-size: 16px; }
 @media (max-width: 520px) { .sealed-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sealed-sum strong { font-size: 15px; } }
 @media (min-width: 900px) { .page.bilan { max-width: 900px; } }
+
+/* ===== Critique 2 · N1 à N6 ===== */
+/* Fiche : actions en cases égales, tout visible sans défiler */
+.card-actions .action-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
+.card-actions .action-row .btn { flex-direction: column; gap: 3px; min-height: 56px; padding: 6px 2px; font-size: 12px; line-height: 1.15; text-align: center; white-space: normal; }
+.card-actions .action-row .btn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Bouton flottant : réduit à l'icône dès qu'on défile, et de la place sous la grille */
+.fab { transition: padding .2s, width .2s; min-height: 48px; }
+.fab.mini { width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%; justify-content: center; }
+.fab.mini span { display: none; }
+@media (max-width: 699px) { .set-page { padding-bottom: 96px; } }
+.pip-legend { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 12px; }
+.pip-legend .pip { position: static; display: inline-block; margin-left: 6px; }
+/* Ma collection : une rangée de réglages, en-tête de set serré */
+.collection-page .toolbar { flex-wrap: nowrap; }
+.collection-page .toolbar .filters { flex-wrap: nowrap; gap: 6px; flex: 1; }
+.collection-page .toolbar .version-select { min-height: 38px; max-width: 130px; }
+.coll-go { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.coll-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-help summary { cursor: pointer; }
+.more-help p { margin-top: 6px; }
+.card-actions .action-row { gap: 4px; }
+.card-actions .action-row .btn { font-size: 11px; letter-spacing: -.01em; padding: 6px 0; }

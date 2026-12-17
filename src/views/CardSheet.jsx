@@ -313,14 +313,14 @@ function CardActions({ card, entry, base, variants, pe, settings, cm }) {
     <div className="card-actions">
       <div className="action-row">
         <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} onClick={() => { setWish(card, base, !wished); if (!wished) priceFromDetail(card); }}>
-          <Icon name="heart" size={16} fill={wished} /> {wished ? 'Dans la wishlist' : 'Wishlist'}
+          <Icon name="heart" size={18} fill={wished} /> <span>{wished ? 'Souhaitée' : 'Wishlist'}</span>
         </button>
-        <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={16} /> Collections</button>
-        <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={16} /> {inCart ? `Panier (${inCart})` : 'Panier'}</button>
+        <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={18} /> <span>Collections</span></button>
+        <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={18} /> <span>{inCart ? `Panier (${inCart})` : 'Panier'}</span></button>
         {owned ? (
-          <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={16} /> {entry?.fs ? 'À vendre' : 'Marquer à vendre'}</button>
+          <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={18} /> <span>{entry?.fs ? 'En vente' : 'À vendre'}</span></button>
         ) : null}
-        <a className="btn small ghost cm-btn" href={cm} target="_blank" rel="noreferrer"><Icon name="external" size={16} /> Cardmarket <small>FR · Good+</small></a>
+        <a className="btn small ghost cm-btn" href={cm} target="_blank" rel="noreferrer" aria-label="Voir sur Cardmarket, annonces françaises en état Good ou mieux" title="Annonces FR, état Good ou mieux"><Icon name="external" size={18} /> <span>Cardmarket</span></a>
       </div>
       {wished ? (
         <label className="field inline">

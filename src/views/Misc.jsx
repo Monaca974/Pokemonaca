@@ -8,9 +8,9 @@ import { Segmented } from '../ui/bits.jsx';
 import { usePref } from '../lib/hooks.js';
 
 const FIELD_HELP = {
-  trend: "Cartes FR : médiane des 7 derniers relevés quotidiens du prix le plus bas en français sur Cardmarket. Les jours où le prix plonge ou s'envole par rapport aux jours voisins (souvent un exemplaire abîmé ou une annonce isolée) sont écartés.",
-  avg30: 'Cartes FR : moyenne des relevés quotidiens du prix le plus bas en français sur 30 jours, après avoir écarté les relevés anormalement bas ou hauts. Plus stable, réagit plus lentement.',
-  low: "Cartes FR : dernier relevé du prix le plus bas en français, hors relevé anormalement bas. Estimation prudente.",
+  trend: 'Médiane des 7 derniers jours. Suit le marché sans les annonces isolées.',
+  avg30: 'Moyenne sur 30 jours. Plus stable, réagit plus lentement.',
+  low: 'Dernier plus bas prix relevé. Estimation prudente.',
 };
 
 export function Settings() {
@@ -39,7 +39,7 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). pkmcards retient le prix le plus bas des annonces françaises en état Mint ou Near Mint. Pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche.</p>
+        <details className="more-help"><summary className="muted small">D'où viennent les prix ?</summary><p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). pkmcards retient le prix le plus bas des annonces françaises en état Mint ou Near Mint. Pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche. Les jours où le prix plonge ou s'envole par rapport aux jours voisins (souvent un exemplaire abîmé ou une annonce isolée) sont écartés.</p></details>
       </section>
 
       <section className="panel">
