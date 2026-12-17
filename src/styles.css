@@ -756,7 +756,7 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .tile.missing .cimg { filter: none; }
 .tile.missing .tile-cap .nm { color: var(--ink); }
 .tile-cap .num { font: 600 12.5px var(--f-num); }
-.own-badge, .qty, .price, .otag.bought { top: 8px; }
+.own-badge, .qty { top: 8px; }
 .own-badge { right: 8px; background: var(--chip-bg); }
 .price { bottom: 9px; right: 9px; background: var(--chip-bg); color: var(--chip-ink); font: 600 11.5px var(--f-num); }
 .price.hot { color: #fff; }
