@@ -4,6 +4,8 @@ import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
 import { ago, fmtInt } from '../lib/format.js';
 import Icon from '../ui/icons.jsx';
+import { Segmented } from '../ui/bits.jsx';
+import { usePref } from '../lib/hooks.js';
 
 const FIELD_HELP = {
   trend: "Cartes FR : médiane des 7 derniers relevés quotidiens du prix le plus bas en français sur Cardmarket. Les jours où le prix plonge ou s'envole par rapport aux jours voisins (souvent un exemplaire abîmé ou une annonce isolée) sont écartés.",
@@ -21,6 +23,11 @@ export function Settings() {
   return (
     <div className="page settings">
       <header className="page-head"><h1>Réglages</h1></header>
+
+      <section className="panel">
+        <h2 className="sec">Apparence</h2>
+        <ThemePicker />
+      </section>
 
       <section className="panel">
         <h2 className="sec">Prix de référence</h2>
@@ -100,5 +107,34 @@ export function Login() {
         <button className="btn primary block" disabled={!pw || busy}>{busy ? 'Connexion…' : 'Entrer'}</button>
       </form>
     </div>
+  );
+}
+
+const resolveTheme = (t) => (t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t);
+
+/** Applique le thème choisi (clair, sombre ou selon l'iPhone) à toute l'app. */
+export function ThemeSync() {
+  const [theme] = usePref('theme', 'light');
+  useEffect(() => {
+    const apply = () => {
+      const t = resolveTheme(theme);
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#16181c' : '#e6e8eb');
+    };
+    apply();
+    if (theme !== 'auto') return undefined;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+  return null;
+}
+
+function ThemePicker() {
+  const [theme, setTheme] = usePref('theme', 'light');
+  return (
+    <Segmented value={theme} onChange={setTheme} options={[
+      { value: 'light', label: 'Clair' }, { value: 'dark', label: 'Sombre' }, { value: 'auto', label: 'Comme l\'iPhone' },
+    ]} />
   );
 }

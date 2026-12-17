@@ -53,10 +53,23 @@ export function extraCards() {
   return out;
 }
 
+// Blocs masqués dans l'app (cartes hors extensions classiques)
+const HIDDEN_SERIES = ['misc', 'pop', 'tk'];
+// Logos absents du catalogue : logos français hébergés avec l'app, sinon logo anglais
+const LOGOS = {
+  me06: '/logos/me06.webp',
+  '30th': '/logos/30th.webp',
+  '30th-c': '/logos/30th.webp',
+  base1: 'https://assets.tcgdex.net/en/base/base1/logo',
+};
+
 function applyExtras(raw, ex) {
-  const tree = raw.map((s) => ({
+  const tree = raw.filter((s) => !HIDDEN_SERIES.includes(s.id)).map((s) => ({
     ...s,
-    sets: s.sets.filter((st) => !ex.hide?.includes(st.id)).map((st) => (ex.parents?.[st.id] ? { ...st, parent: ex.parents[st.id] } : st)),
+    sets: s.sets.filter((st) => !ex.hide?.includes(st.id)).map((st) => {
+      const o = ex.parents?.[st.id] ? { ...st, parent: ex.parents[st.id] } : st;
+      return !o.logo && LOGOS[o.id] ? { ...o, logo: LOGOS[o.id] } : o;
+    }),
   }));
   for (const es of Object.values(ex.sets || {})) {
     const serie = tree.find((s) => s.id === es.serie);
@@ -91,11 +104,11 @@ let indexCache = null;
 export function setIndex(tree) {
   if (indexCache?.tree === tree) return indexCache.idx;
   const idx = {};
-  for (const s of tree || []) {
+  (tree || []).forEach((s, si) => {
     s.sets.forEach((st, i) => {
-      idx[st.id] = { ...st, order: i, serieId: s.id, serieName: s.name, serieLogo: s.logo, children: [] };
+      idx[st.id] = { ...st, order: i, serieRank: si, serieId: s.id, serieName: s.name, serieLogo: s.logo, children: [] };
     });
-  }
+  });
   for (const st of Object.values(idx)) if (st.parent && idx[st.parent]) idx[st.parent].children.push(st.id);
   indexCache = { tree, idx };
   return idx;

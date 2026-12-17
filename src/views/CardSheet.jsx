@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, CardImg, Stepper, Spinner, ErrorBox } from '../ui/bits.jsx';
+import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
+import { displayNum } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
-import { getCard, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
+import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 
-export default function CardSheet({ cardRef, idx, onClose }) {
+export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const entry = useApp((s) => s.coll.cards[cardRef.id]);
   const wished = useApp((s) => !!s.coll.lists[`wish:${cardRef.id}`] && !s.coll.lists[`wish:${cardRef.id}`].del);
   const owned = Object.values(entry?.q || {}).some((n) => n > 0) || wished;
@@ -18,16 +19,60 @@ export default function CardSheet({ cardRef, idx, onClose }) {
     return d;
   }, [cardRef.id]);
 
+  // Carte précédente / suivante dans la liste d'origine (set, collection, recherche…)
+  const pos = list ? list.findIndex((c) => c.id === cardRef.id) : -1;
+  const prev = pos > 0 ? list[pos - 1] : null;
+  const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
+  const [dir, setDir] = useState(0);
+  const go = (c, d) => { if (c) { setDir(d); onNav(c); } };
+  useEffect(() => {
+    const k = (e) => {
+      if (e.target.closest?.('input, textarea, select')) return;
+      if (e.key === 'ArrowLeft') go(prev, -1);
+      if (e.key === 'ArrowRight') go(next, 1);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  const shown = card && card.id === cardRef.id ? card : null;
+  const head = <CardHead cardRef={cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+
   return (
-    <Sheet onClose={onClose} title={cardRef.name} wide>
+    <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {loading && !card ? <Spinner label="Chargement de la carte" /> : null}
-      {card ? <CardBody card={card} entry={entry} idx={idx} /> : null}
+      {loading && !shown ? <Spinner label="Chargement de la carte" /> : null}
+      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir}
+        nav={{ prev: prev && (() => go(prev, -1)), next: next && (() => go(next, 1)) }} /> : null}
     </Sheet>
   );
 }
 
-function Holo({ src, alt, label }) {
+/** En-tête fixe façon étiquette de boîtier gradé : retour, nom et numéro, nom du set, logo ou sigle du set. */
+function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
+  const sid = card?.set?.id || cardRef.s || entry?.s;
+  const meta = idx?.[sid];
+  const { data: set } = useAsync(() => (sid ? getSet(sid).catch(() => null) : Promise.resolve(null)), [sid]);
+  const official = card?.set?.cardCount?.official || set?.cardCount?.official;
+  const num = displayNum(sid, card?.localId || cardRef.localId || entry?.l || '');
+  const logo = card?.set?.logo || meta?.logo || (meta?.parent && idx?.[meta.parent]?.logo);
+  const abbr = set?.abbreviation?.official || (meta?.parent && idx?.[meta.parent]?.abbreviation?.official);
+  const setName = card?.set?.name || meta?.name || '';
+  return (
+    <div className="slab card-slab">
+      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
+      <div className="slab-main">
+        <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
+        <span className="slab-meta"><span>{setName}</span>{count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+      </div>
+      <div className="slab-grade">
+        {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
+        {logo && abbr ? <small>{abbr}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+function Holo({ src, alt, label, nav, dir }) {
   const ref = useRef(null);
   const move = (e) => {
     const el = ref.current; if (!el) return;
@@ -39,17 +84,29 @@ function Holo({ src, alt, label }) {
     el.style.setProperty('--my', `${y * 100}%`);
   };
   const leave = () => { const el = ref.current; if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
+  // Glisser à gauche / à droite sur la carte : carte suivante / précédente
+  const t0 = useRef(null);
+  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY }; };
+  const te = (e) => {
+    const a = t0.current; t0.current = null; if (!a) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) nav?.next?.(); else nav?.prev?.(); }
+  };
   return (
-    <div className="holo-card" ref={ref} onPointerMove={move} onPointerLeave={leave}>
-      <CardImg src={src} alt={alt} label={label} eager className="big" />
-      <div className="holo-shine" />
+    <div className="holo-nav">
+      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={nav.prev} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
+      <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave} onTouchStart={ts} onTouchEnd={te}>
+        <CardImg src={src} alt={alt} label={label} eager className="big" />
+        <div className="holo-shine" />
+      </div>
+      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={nav.next} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
     </div>
   );
 }
 
 const SRC = { fr: ' · FR', 'fr~': ' · FR estimé', cm: ' · toutes langues' };
 
-function CardBody({ card, entry, idx }) {
+function CardBody({ card, entry, idx, nav, dir }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
   const [editing, setEditing] = useState(null); // { variant, copy }
@@ -57,7 +114,7 @@ function CardBody({ card, entry, idx }) {
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
-  useEffect(() => { if (!fr || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
+  useEffect(() => { if (!fr || (!fr.none && !fr.h) || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
   const pe = useMemo(() => { const p = compactPrice(card, baseVariants); if (fr) p.fr = fr; return p; }, [card, baseVariants, fr]);
   const variants = useMemo(() => {
     const list = [...baseVariants, ...(entry?.cv || [])];
@@ -77,10 +134,8 @@ function CardBody({ card, entry, idx }) {
   return (
     <div className="card-body">
       <div className="card-hero">
-        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} />
+        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} nav={nav} dir={dir} />
         <div className="card-head">
-          <p className="eyebrow">{setName} · n° {card.localId}{official ? ` / ${official}` : ''}</p>
-          <h2>{card.name}</h2>
           <p className="meta">
             {card.rarity ? <span>{card.rarity}</span> : null}
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
@@ -101,6 +156,7 @@ function CardBody({ card, entry, idx }) {
       {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
         <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
       ) : null}
+      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
       <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
       <ul className="variants">
         {variants.map((v) => {
@@ -328,4 +384,68 @@ function OriginLine({ copies, qty, unit, settings }) {
   if (bought) parts.push(<span key="a" className="origin bought">{bought} acheté{bought > 1 ? 's' : ''} {fmtEur(paid)} <b className={val - paid >= 0 ? 'up' : 'down'}>{val - paid >= 0 ? '+' : ''}{fmtEur(val - paid)}</b></span>);
   if (free) parts.push(<span key="f" className="origin free">{free} à 0 €</span>);
   return <p className="origin-line">{parts}</p>;
+}
+
+/** Courbe du prix FR sur 30 jours (plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour). */
+function FrChart({ fr }) {
+  const ref = useRef(null);
+  const [w, setW] = useState(320);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const pts = useMemo(() => {
+    const h = fr.h;
+    const [dd, mm] = (fr.hd || '').split('/').map(Number);
+    const now = new Date();
+    let end = dd && mm ? new Date(now.getFullYear(), mm - 1, dd) : new Date(fr.d);
+    if (end > now) end = new Date(end.getFullYear() - 1, end.getMonth(), end.getDate());
+    const vals = h.filter((x) => x != null);
+    return h.map((v, i) => {
+      const date = new Date(end); date.setDate(end.getDate() - (h.length - 1 - i));
+      if (v == null) return { i, v, date };
+      const around = h.slice(Math.max(0, i - 3), i + 4).filter((x) => x != null).sort((a, b) => a - b);
+      const med = around[around.length >> 1] ?? v;
+      return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
+    }).filter((p) => p.v != null || vals.length);
+  }, [fr]);
+  const H = 120, pl = 6, pr = 6, pt = 10, pb = 18;
+  const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.06;
+  const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
+  const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
+  let d = '', pen = false;
+  for (const p of pts) { if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  const hp = hover != null ? pts[hover] : null;
+  const fmtD = (dt) => dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const move = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left - pl) / (w - pl - pr)) * (pts.length - 1));
+    setHover(Math.max(0, Math.min(pts.length - 1, i)));
+  };
+  return (
+    <section className="fr-chart">
+      <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+      <p className="muted small fr-sub">Plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour · de {fmtEur(Math.min(...vals))} à {fmtEur(Math.max(...vals))}</p>
+      <div className="chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
+        <svg width={w} height={H} role="img" aria-label={`Prix FR : ${vals.length} relevés, de ${fmtEur(Math.min(...vals))} à ${fmtEur(Math.max(...vals))}`}>
+          <path d={d} className="ln worth" />
+          {pts.filter((p) => p.out).map((p) => <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r="3.5" className="dot-out" />)}
+          {hp && hp.v != null ? (
+            <g><line x1={x(hp.i)} x2={x(hp.i)} y1={pt} y2={H - pb} className="cross" /><circle cx={x(hp.i)} cy={y(hp.v)} r="4" className="dot worth" /></g>
+          ) : null}
+          <text x={pl} y={H - 4} className="axis">{fmtD(pts[0].date)}</text>
+          <text x={w - pr} y={H - 4} className="axis" textAnchor="end">{fmtD(pts[pts.length - 1].date)}</text>
+        </svg>
+        {hp ? (
+          <div className="tip" style={{ left: Math.min(Math.max(x(hp.i), 70), w - 70) }}>
+            <b>{fmtD(hp.date)}</b><span>{hp.v != null ? fmtEur(hp.v) : 'aucune annonce'}</span>{hp.out ? <span className="muted">écarté du calcul</span> : null}
+          </div>
+        ) : null}
+      </div>
+      {pts.some((p) => p.out) ? <p className="muted small"><i className="dot-legend" /> relevé anormal, écarté de la tendance et de la moyenne</p> : null}
+    </section>
+  );
 }

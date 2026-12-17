@@ -9,19 +9,23 @@ function originTag(entry, qty) {
   let paid = 0, bought = 0;
   for (const c of entry?.c || []) { if ((entry.q?.[c.vk] || 0) > 0) { const p = paidOf(c); if (p != null) { paid += p; bought++; } } }
   if (!bought) return { k: 'booster', t: 'Booster' };
-  return { k: 'bought', t: bought < qty ? `${fmtEurShort(paid)} +B` : fmtEurShort(paid) };
+  return { k: 'bought', t: fmtEurShort(paid), mixed: bought < qty };
 }
 
-/** Tuile de carte façon classeur : grisée si absente, badge de quantité si possédée. */
-function CardTile({ card, entry, price, intl, sub, onOpen, img, picked }) {
+/** Tuile de carte : pastille ✓ (avec la quantité) si possédée, à moitié pleine s'il manque une version. */
+function CardTile({ card, entry, price, intl, sub, onOpen, img, picked, partial }) {
   const qty = Object.values(entry?.q || {}).reduce((s, n) => s + (n > 0 ? n : 0), 0);
   const owned = qty > 0;
   return (
-    <button className={`tile ${owned ? 'owned' : 'missing'} ${picked ? 'picked' : ''}`} onClick={() => onOpen(card)} aria-label={`${card.name} n° ${card.localId}${owned ? `, ${qty} possédée(s)` : ', manquante'}`}>
+    <button className={`tile ${owned ? 'owned' : 'missing'} ${picked ? 'picked' : ''}`} onClick={() => onOpen(card)} aria-label={`${card.name} n° ${card.localId}${owned ? `, ${qty} possédée(s)${partial ? ', version manquante' : ''}` : ', manquante'}`}>
       <div className="tile-art">
         <CardImg src={img} alt="" label={`${card.name}\n${card.localId}`} />
-        {owned ? <span className="qty">×{qty}</span> : null}
-        {owned ? (() => { const o = originTag(entry, qty); return <span className={`otag ${o.k}`} title={o.k === 'booster' ? 'Obtenue en booster' : 'Prix payé (+B : d\'autres exemplaires viennent de boosters)'}>{o.t}</span>; })() : null}
+        {owned ? (
+          <span className={`own-badge ${partial ? 'half' : ''}`} title={partial ? 'Possédée, il manque au moins une version' : 'Possédée'}>
+            <i className="own-dot" />{qty > 1 ? <b>×{qty}</b> : null}
+          </span>
+        ) : null}
+
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
         {owned ? <VariantPips entry={entry} /> : null}
         {price != null && price >= 0.5 ? (
@@ -35,6 +39,11 @@ function CardTile({ card, entry, price, intl, sub, onOpen, img, picked }) {
         <span className="nm">{card.name}</span>
       </div>
       {sub ? <div className="tile-sub">{sub}</div> : null}
+      {owned ? (() => {
+        const o = originTag(entry, qty);
+        return <div className={`tile-origin ${o.k}`} title={o.k === 'booster' ? 'Obtenue en booster' : `Prix payé${o.mixed ? ', d\'autres exemplaires viennent de boosters' : ''}`}>
+          {o.k === 'booster' ? 'Booster' : `Payé ${o.t}${o.mixed ? ' + booster' : ''}`}</div>;
+      })() : null}
     </button>
   );
 }

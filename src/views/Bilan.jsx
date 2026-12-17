@@ -87,7 +87,7 @@ export default function Bilan({ idx, openCard }) {
   return (
     <div className="page bilan">
       <header className="page-head">
-        <button className="link-back" onClick={() => go('accueil')}><Icon name="back" size={16} /> Accueil</button>
+        <button className="link-back" onClick={() => go('stats')}><Icon name="back" size={16} /> Stats</button>
         <h1>Bilan</h1>
         <p className="muted small">Ce que t'a coûté ta collection et ce que valent ces achats aujourd'hui.</p>
       </header>

@@ -47,15 +47,18 @@ export function parseFrPage(html) {
   const sets = chart?.data?.datasets || [];
   const cm = sets.find((d) => /cardmarket/i.test(d.label));
   const cn = sets.find((d) => /cardnexus/i.test(d.label));
-  let src = 'cm', raw = nums(cm?.data);
-  if (!raw.length) { src = 'cn'; raw = nums(cn?.data); }
+  let src = 'cm', raw = nums(cm?.data), series = cm?.data || [];
+  if (!raw.length) { src = 'cn'; raw = nums(cn?.data); series = cn?.data || []; }
   if (!raw.length) return null;
   const v = cleanSeries(raw);
   const kept = v.length ? v : raw;
   const last7 = kept.slice(-7);
   return {
     t: r2(median(last7)), a7: r2(mean(last7)), a30: r2(mean(kept)), l: r2(kept[kept.length - 1]),
-    n: raw.length, out: raw.length - kept.length, src, v: 2, d: Date.now(),
+    n: raw.length, out: raw.length - kept.length, src, v: 3, d: Date.now(),
+    // relevés quotidiens bruts (null = pas d'annonce ce jour-là) et date du dernier, pour la courbe de la fiche
+    h: series.map((x) => (x == null || !(parseFloat(x) > 0) ? null : r2(parseFloat(x)))),
+    hd: (chart?.data?.labels || []).slice(-1)[0] || null,
   };
 }
 
@@ -66,7 +69,7 @@ export async function fetchFrPrice(slug) {
 }
 
 /** Âge maximal d'un prix FR : 20 h pour les cartes de plus de 5 €, 3 jours pour les autres. */
-export const frStale = (fr) => !fr || (!fr.none && (fr.v || 1) < 2) || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
+export const frStale = (fr) => !fr || (!fr.none && (fr.v || 1) < 3) || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
 
 /**
  * Met à jour les prix FR des cartes demandées dans `prices` (modifié sur place).

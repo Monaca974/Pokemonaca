@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from './icons.jsx';
 import { englishFallback } from '../lib/tcgdex.js';
 
@@ -24,8 +24,9 @@ export function Logo({ src, alt, className = '', fallback }) {
   const [ok, setOk] = useState(true);
   const [ext, setExt] = useState('webp');
   if (!src || !ok) return fallback !== undefined ? fallback : <div className={`logo-fallback ${className}`}>{alt}</div>;
-  return <img className={`logo ${className}`} src={`${src}.${ext}`} alt={alt} loading="lazy"
-    onError={() => (ext === 'webp' ? setExt('png') : setOk(false))} />;
+  const full = /\.(webp|png|jpe?g|svg)$/i.test(src);
+  return <img className={`logo ${className}`} src={full ? src : `${src}.${ext}`} alt={alt} loading="lazy"
+    onError={() => (!full && ext === 'webp' ? setExt('png') : setOk(false))} />;
 }
 
 export function Progress({ value, max, thin = false }) {
@@ -52,7 +53,7 @@ export function Segmented({ options, value, onChange, small }) {
     <div className={`seg ${small ? 'small' : ''}`} role="tablist">
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value}
-          className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)} aria-label={o.title && !o.label ? o.title : undefined} title={o.title || undefined}>
           {o.icon ? <Icon name={o.icon} size={18} /> : null}
           {o.label ? <span>{o.label}</span> : null}
         </button>
@@ -62,18 +63,48 @@ export function Segmented({ options, value, onChange, small }) {
 }
 
 /** Panneau qui monte du bas sur mobile, fenêtre centrée sur ordi. */
-export function Sheet({ onClose, children, title, wide }) {
+/**
+ * Panneau (fiche). Se ferme avec Échap, en touchant le fond, avec le bouton, ou en le faisant glisser vers le bas
+ * depuis le haut du contenu. `head` : en-tête qui reste visible en haut pendant le défilement.
+ */
+export function Sheet({ onClose, children, title, wide, head }) {
+  const ref = useRef(null);
+  const drag = useRef(null);
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
     document.body.classList.add('locked');
     return () => { window.removeEventListener('keydown', k); document.body.classList.remove('locked'); };
   }, [onClose]);
+  const start = (e) => {
+    const el = ref.current; const t = e.touches[0];
+    drag.current = el && el.scrollTop <= 0 ? { y: t.clientY, x: t.clientX, dy: 0, on: false } : null;
+  };
+  const move = (e) => {
+    const d = drag.current; const el = ref.current; if (!d || !el) return;
+    const t = e.touches[0]; const dy = t.clientY - d.y, dx = t.clientX - d.x;
+    if (!d.on) { if (Math.abs(dx) > Math.abs(dy) || dy < 6) { if (dy < 0 || Math.abs(dx) > 10) drag.current = null; return; } d.on = true; }
+    d.dy = Math.max(0, dy);
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${d.dy}px)`;
+  };
+  const end = () => {
+    const d = drag.current; const el = ref.current; drag.current = null;
+    if (!d?.on || !el) return;
+    el.style.transition = 'transform .22s ease-out';
+    if (d.dy > 110) { el.style.transform = 'translateY(100%)'; setTimeout(onClose, 180); }
+    else el.style.transform = '';
+  };
   return (
     <div className="sheet-wrap" onClick={onClose}>
-      <div className={`sheet ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-grip" />
-        <button className="sheet-close icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
+      <div ref={ref} className={`sheet ${wide ? 'wide' : ''} ${head ? 'has-head' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}
+        onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
+        {head ? <div className="sheet-head">{head}</div> : (
+          <>
+            <div className="sheet-grip" />
+            <button className="sheet-close icon-btn" onClick={onClose} aria-label="Fermer"><Icon name="close" /></button>
+          </>
+        )}
         {children}
       </div>
     </div>

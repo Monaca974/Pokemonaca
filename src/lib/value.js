@@ -205,7 +205,8 @@ export function cardValue(entry, pe, settings = DEFAULT_SETTINGS) {
   const lines = [], bought = [];
   for (const [vk, qty] of Object.entries(entry?.q || {})) {
     if (!(qty > 0)) continue;
-    const type = entry.vt?.[vk] || typeOfKey(vk);
+    // sets Wizards : la « reverse » du catalogue est en fait la version normale (voir variants.js)
+    const type = vk === 'reverse' && /^(base[1-5]|gym\d|neo\d)$/.test(entry.s) ? 'normal' : entry.vt?.[vk] || typeOfKey(vk);
     const manual = num(entry.mp?.[vk]);
     const base = manual ?? unitPrice(pe, vk, type, settings.priceField);
     const copies = (entry.c || []).filter((c) => c.vk === vk).slice(0, qty);
