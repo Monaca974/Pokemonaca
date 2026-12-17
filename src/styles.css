@@ -931,3 +931,55 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .empty-line { margin: 0; }
 .vname .pip.normal { visibility: hidden; }
 .sheet-title { font: 700 22px var(--f-num); padding-right: 56px; }
+
+/* ===== Étape 3 · moins de « kit » : sections à plat, chiffres en tableau, phrases à la place des graphiques vides ===== */
+/* Sections de Bilan et de Listes : plus de panneaux identiques, un filet et un titre suffisent */
+.bilan > section.panel, .lists > section.panel, .lists > section:not(.panel) {
+  background: none; border: 0; border-top: 1px solid var(--line2); border-radius: 0; box-shadow: none; padding: 16px 0 0;
+}
+.lists .alerts.panel { background: none; border: 0; border-left: 3px solid var(--line2); border-radius: 0; box-shadow: none; padding: 2px 0 2px 12px; }
+.chart.is-empty { min-height: 0; }
+.chart-empty { padding: 4px 0; text-align: left; }
+.fr-chart .chart { min-height: 0; }
+.fr-chart.flat { gap: 4px; }
+
+/* Bilan : un seul tableau Cartes / Scellés / Total */
+.bilan-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bilan-table th, .bilan-table td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; vertical-align: baseline; }
+.bilan-table thead th { padding-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.bilan-table th[scope=row] { text-align: left; font-weight: 600; }
+.bilan-table th[scope=row] small { display: block; font-size: 12px; font-weight: 500; }
+.bilan-table td { font: 700 16px var(--f-num); padding-left: 10px; white-space: nowrap; }
+.bilan-table td small { display: block; font-size: 12px; font-weight: 600; }
+.bilan-table tfoot th, .bilan-table tfoot td { border-bottom: 2px solid var(--ink); font-size: 18px; }
+.bilan-table tfoot th[scope=row] { font-size: 15px; }
+.bilan-table .empty-row td { color: var(--muted); font-weight: 500; }
+.bilan-table .up { color: var(--ok); } .bilan-table .down { color: var(--danger); }
+
+/* Fiche carte : possédées / valeur sur une ligne, sans tuiles */
+.owned-sum { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; }
+.owned-sum div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.owned-sum .span2 { flex-basis: 100%; display: flex; gap: 8px; align-items: baseline; }
+.owned-sum .span2 strong { font-size: 16px; }
+.bilan .panel, .bilan section.panel { justify-items: stretch; }
+.bloc-bilan { width: 100%; }
+/* Stats : compteurs sur une ligne, bilan en trois colonnes à plat */
+.kpis { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 2px 2px 0; }
+.kpis div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; display: flex; align-items: baseline; gap: 5px; }
+.kpis strong { font-size: 18px; }
+.kpis span { font-size: 13px; }
+.gain { gap: 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.gain div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 10px 10px 10px 0; }
+.gain div + div { border-left: 1px solid var(--line); padding-left: 10px; }
+/* Listes de cartes (variations, affaires, wishlist) : lignes à filet, pas de cartes empilées */
+.rows .var-row, .srows .srow { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+.rows, .srows { gap: 0; }
+.pip.holo { background: linear-gradient(135deg, #f7e08f, #c89423); }
+.gain, .gain-link .gain { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gain div:last-child { grid-column: auto; }
+.gain strong { font-size: 16px; }
+.gain em { display: block; font-size: 12px; }
+/* Stats : graphiques et répartition à plat, le grand chiffre reste le seul « boîtier » */
+.home > section.panel, .home .chart-panel, .bilan .chart-panel, .home .repart {
+  background: none; border: 0; border-top: 1px solid var(--line2); border-radius: 0; box-shadow: none; padding: 16px 0 0;
+}

@@ -73,14 +73,14 @@ export default function Dashboard({ idx, openCard }) {
       </section>
       <button className="gain-link" onClick={() => go('bilan')}>
         <section className="gain">
-          <div><small>Dépensé (cartes + scellés)</small><strong>{fmtEur(sum.cost)}</strong></div>
-          <div><small>Valeur de ces achats</small><strong>{fmtEur(sum.costedValue)}</strong></div>
+          <div><small>Dépensé</small><strong>{fmtEur(sum.cost)}</strong></div>
+          <div><small>Ces achats valent</small><strong>{fmtEur(sum.costedValue)}</strong></div>
           <div><small>Plus-value</small><strong className={sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}>
             {sum.costedValue - sum.cost >= 0 ? '+' : ''}{fmtEur(sum.costedValue - sum.cost)}
             {sum.cost ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
         </section>
         <span className="gain-foot small">
-          <span><span className="origin booster">Booster</span> {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} · {fmtEur(sum.boosterValue)}</span>
+          <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters · {fmtEur(sum.boosterValue)}</span>
           {d.boost.n ? <span className="muted">{fmtInt(d.boost.n)} booster{d.boost.n > 1 ? 's' : ''} ouvert{d.boost.n > 1 ? 's' : ''}{d.boost.spent ? ` · ${fmtEur(d.boost.spent)}` : ''}</span> : null}
           <span className="gold">Voir le bilan <Icon name="chevron" size={14} /></span>
         </span>

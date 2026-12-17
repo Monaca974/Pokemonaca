@@ -410,8 +410,17 @@ function FrChart({ fr }) {
       return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
     }).filter((p) => p.v != null || vals.length);
   }, [fr]);
-  const H = 120, pl = 6, pr = 6, pt = 10, pb = 18;
+  const H = 110, pl = 6, pr = 6, pt = 10, pb = 18;
   const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const vmin = Math.min(...vals), vmax = Math.max(...vals);
+  if (vmax - vmin < Math.max(0.05, vmin * 0.03)) {
+    return (
+      <section className="fr-chart flat">
+        <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+        <p className="muted small">Stable à {fmtEur(vmax)} sur {vals.length} relevé{vals.length > 1 ? 's' : ''} (plus bas prix des annonces françaises Mint / Near Mint).</p>
+      </section>
+    );
+  }
   const lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.06;
   const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
   const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);

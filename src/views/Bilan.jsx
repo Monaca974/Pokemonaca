@@ -92,13 +92,15 @@ export default function Bilan({ idx, openCard }) {
         <p className="muted small">Ce que t'a coûté ta collection et ce que valent ces achats aujourd'hui.</p>
       </header>
 
-      <section className="bilan-grid">
-        <Kpi title="Cartes" spent={sum.cardsCost} value={sum.cardsCosted} gain={cardsGain} sub={`${fmtInt(sum.cardsBought)} exemplaire${sum.cardsBought > 1 ? 's' : ''} acheté${sum.cardsBought > 1 ? 's' : ''}`} />
-        <Kpi title="Scellés" spent={sum.sealedCost} value={sum.sealedCosted} gain={sealedGain} sub={sum.sealedCost || sum.sealedCosted ? 'lots avec prix d\'achat renseigné' : 'aucun prix d\'achat saisi sur tes scellés'} />
-        <Kpi title="Total" spent={sum.cost} value={sum.costedValue} gain={totalGain} strong />
-      </section>
-      <p className="bilan-note small"><span className="origin booster">Booster</span> {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} sans prix d'achat, valeur <strong className="gold">{fmtEur(sum.boosterValue)}</strong> : comptées comme obtenues en booster, hors plus-value. Valeur totale de la collection : {fmtEur(sum.total)}.</p>
-
+      <table className="bilan-table">
+        <thead><tr><th scope="col"><span className="sr-only">Achats</span></th><th scope="col">Dépensé</th><th scope="col">Vaut</th><th scope="col">Plus-value</th></tr></thead>
+        <tbody>
+          <KpiRow title="Cartes" sub={`${fmtInt(sum.cardsBought)} exemplaire${sum.cardsBought > 1 ? 's' : ''} acheté${sum.cardsBought > 1 ? 's' : ''}`} spent={sum.cardsCost} value={sum.cardsCosted} gain={cardsGain} />
+          <KpiRow title="Scellés" sub={sum.sealedCost || sum.sealedCosted ? null : 'aucun prix d\'achat saisi'} spent={sum.sealedCost} value={sum.sealedCosted} gain={sealedGain} />
+        </tbody>
+        <tfoot><KpiRow title="Total" spent={sum.cost} value={sum.costedValue} gain={totalGain} /></tfoot>
+      </table>
+      <p className="bilan-note small muted">Les {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters (sans prix d'achat) valent <strong>{fmtEur(sum.boosterValue)}</strong> : elles ne comptent pas dans la plus-value. Valeur totale de la collection : <strong>{fmtEur(sum.total)}</strong>.</p>
       <section className="panel">
         <h2 className="sec">Boosters ouverts <small className="muted">dépense à part</small></h2>
         {!B.boosters.length ? (
@@ -162,17 +164,15 @@ export default function Bilan({ idx, openCard }) {
   );
 }
 
-function Kpi({ title, spent, value, gain, sub, strong }) {
+function KpiRow({ title, spent, value, gain, sub }) {
+  const empty = !spent && !value;
   return (
-    <div className={`kpi-card ${strong ? 'strong' : ''}`}>
-      <h3>{title}</h3>
-      <dl>
-        <div><dt>Dépensé</dt><dd>{fmtEur(spent)}</dd></div>
-        <div><dt>Valeur de ces achats</dt><dd>{fmtEur(value)}</dd></div>
-        <div><dt>Plus-value</dt><dd className={gain >= 0 ? 'up' : 'down'}>{signed(gain)} <small>{pct(gain, spent)}</small></dd></div>
-      </dl>
-      {sub ? <small className="muted">{sub}</small> : null}
-    </div>
+    <tr className={empty ? 'empty-row' : ''}>
+      <th scope="row">{title}{sub ? <small className="muted">{sub}</small> : null}</th>
+      <td>{empty ? '—' : fmtEur(spent)}</td>
+      <td>{empty ? '—' : fmtEur(value)}</td>
+      <td className={empty || !gain ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
+    </tr>
   );
 }
 
@@ -231,8 +231,10 @@ function ProfitChart({ live }) {
     h.push({ d: today, cost: live.cost, costed: live.costedValue });
     return h;
   }, [data, live]);
-  const H = 180, pl = 8, pr = 8, pt = 12, pb = 22;
+  const H = 150, pl = 8, pr = 8, pt = 12, pb = 22;
   const all = pts.flatMap((p) => [p.cost, p.costed]);
+  const still = (k) => { const v = pts.map((p) => p[k]); return Math.max(...v) - Math.min(...v) < Math.max(0.5, Math.max(...v) * 0.02); };
+  const flat = still('cost') && still('costed');
   const lo = Math.max(0, Math.min(...all) * 0.9), hi = Math.max(...all, 1) * 1.08;
   const x = (i) => pl + (pts.length > 1 ? (i / (pts.length - 1)) * (w - pl - pr) : (w - pl - pr) / 2);
   const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
@@ -246,10 +248,10 @@ function ProfitChart({ live }) {
   return (
     <section className="panel chart-panel">
       <h2 className="sec">Rentabilité dans le temps</h2>
-      <div className="legend small"><span><i className="sw spent" /> Dépensé</span><span><i className="sw worth" /> Valeur de ces achats</span></div>
-      <div className="chart" ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        {pts.length < 2 ? (
-          <p className="muted small chart-empty">Aujourd'hui : {fmtEur(live.cost)} dépensés pour des achats qui valent {fmtEur(live.costedValue)}. Un point est enregistré chaque nuit, la courbe se dessinera au fil des jours.</p>
+      {pts.length >= 2 && !flat ? <div className="legend small"><span><i className="sw spent" /> Dépensé</span><span><i className="sw worth" /> Valeur de ces achats</span></div> : null}
+      <div className={`chart ${pts.length < 2 || flat ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        {pts.length < 2 || flat ? (
+          <p className="muted small chart-empty">{pts.length < 2 ? "Aujourd'hui" : `Depuis le ${new Date(pts[0].d).toLocaleDateString('fr-FR')}, rien n'a bougé`} : {fmtEur(live.cost)} dépensés pour des achats qui valent {fmtEur(live.costedValue)}. La courbe apparaîtra quand les valeurs bougeront.</p>
         ) : (
           <svg width={w} height={H} role="img" aria-label={`Dépensé ${fmtEur(live.cost)}, valeur de ces achats ${fmtEur(live.costedValue)}`}>
             <path d={line('cost')} className="ln spent" />
@@ -294,7 +296,17 @@ function MonthlySpend({ months }) {
     }
     return period ? out.slice(-period) : out;
   }, [months, period]);
-  const H = 170, pb = 22, pt = 10;
+  const H = 150, pb = 22, pt = 10;
+  const active = months.filter((m) => m.cards + m.sealed > 0);
+  if (active.length < 2) {
+    const m = active[0];
+    return (
+      <section className="panel chart-panel">
+        <h2 className="sec">Dépenses par mois</h2>
+        <p className="muted small">{m ? `Un seul mois avec des achats pour l'instant : ${monthLabel(m.m)}, ${fmtEur(m.cards)} de cartes${m.sealed ? ` et ${fmtEur(m.sealed)} de scellés` : ''}. Le graphique apparaîtra à partir de deux mois.` : 'Aucun achat avec prix renseigné pour l\'instant.'}</p>
+      </section>
+    );
+  }
   const max = Math.max(1, ...list.map((m) => m.cards + m.sealed));
   const bw = list.length ? (w / list.length) : w;
   const hm = hover != null ? list[hover] : null;
