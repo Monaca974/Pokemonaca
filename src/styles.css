@@ -919,3 +919,15 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .boost-sheet section.booster-panel { grid-template-columns: 1fr; align-items: stretch; padding: 0; border: 0; background: none; box-shadow: none; }
 .bp-inputs .bp-count .stepper { width: 100%; justify-content: space-between; }
 .bp-sum dd { white-space: nowrap; }
+
+/* ===== Étape 2 · clarté ===== */
+/* Pastilles de version en forme de carte (et non de bouton radio) */
+.pip { width: 8px; height: 11px; border-radius: 2px; background: #e9ecf1; box-shadow: 0 0 0 1.5px rgba(20, 23, 28, .75); }
+.vname .pip { width: 10px; height: 14px; }
+.sort-btn { min-width: 0; white-space: nowrap; }
+.sort-btn.on { border-color: var(--ink); }
+.hero-split { display: block; }
+.hero-link { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; color: var(--red); font-size: 14px; font-weight: 700; }
+.empty-line { margin: 0; }
+.vname .pip.normal { visibility: hidden; }
+.sheet-title { font: 700 22px var(--f-num); padding-right: 56px; }

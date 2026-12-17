@@ -10,7 +10,7 @@ import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 import { cardValue, qtyOf, unitPrice, CONDITIONS, PRICE_FIELDS } from '../lib/value.js';
 
 const CONDITION_LABEL = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.label]));
-import { fmtEur, fmtInt, norm, cmpLocal } from '../lib/format.js';
+import { fmtEur, fmtInt, norm, cmpLocal, pctDone } from '../lib/format.js';
 import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
@@ -74,7 +74,7 @@ export function Lists({ idx, openCard }) {
 
   return (
     <div className="page lists">
-      <header className="page-head"><h1>Listes</h1><p className="muted">Collections personnalisées, vue par Pokémon, wishlist et doublons.</p></header>
+      <header className="page-head"><h1>Listes</h1></header>
 
       <section className="panel">
         <h2 className="sec">Vue par Pokémon</h2>
@@ -85,7 +85,7 @@ export function Lists({ idx, openCard }) {
         <div className="row-between"><h2 className="sec">Mes collections</h2>
           <button className="btn ghost small" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Nouvelle collection</button></div>
         {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
-        {!cols.length && !creating ? <p className="muted small">Crée par exemple une collection « Ronflex » : elle suivra toutes les cartes Ronflex existantes. Une collection manuelle se remplit depuis la fiche des cartes.</p> : null}
+        {!cols.length && !creating ? <p className="muted small empty-line">Aucune collection. Exemple : « Ronflex » suit toutes les cartes Ronflex.</p> : null}
         <div className="sets">
           {cols.map((c) => <CollectionCard key={c.id} col={c} />)}
         </div>
@@ -101,7 +101,7 @@ export function Lists({ idx, openCard }) {
           <div className="hscroll">{dupes.slice(0, 40).map((d) => (
             <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
           ))}</div>
-        ) : <p className="muted small">Aucun doublon : chaque variante n'est possédée qu'une fois.</p>}
+        ) : <p className="muted small empty-line">Aucun doublon.</p>}
       </section>
 
       <section>
@@ -117,7 +117,7 @@ export function Lists({ idx, openCard }) {
               <button className="row-plus icon-btn" onClick={() => setForSale(tileOf(d.id, d.e), false)} aria-label="Retirer de la liste à vendre"><Icon name="close" /></button>
             </li>
           ))}</ul>
-        ) : <p className="muted small">Marque une carte « À vendre » depuis sa fiche pour la retrouver ici.</p>}
+        ) : <p className="muted small empty-line">Rien à vendre. Bouton « Marquer à vendre » dans la fiche d'une carte.</p>}
       </section>
     </div>
   );
@@ -202,7 +202,7 @@ function Cart({ items, prices, prefs, setPrefs, idx, openCard }) {
         ) : <button className="btn ghost small" onClick={() => setConfirm(true)}><Icon name="trash" size={16} /> Vider</button>) : null}
       </div>
       {!items.length ? (
-        <p className="muted small">Ajoute des cartes depuis leur fiche (bouton « Panier »), depuis un set avec le mode panier <Icon name="cart" size={14} />, ou d'un coup avec « Coût pour compléter ». Le total s'affiche ici au prix FR, selon l'état choisi.</p>
+        <p className="muted small empty-line">Panier vide. Bouton « Panier » d'une fiche, ou « Compléter » sur la page d'un set.</p>
       ) : (
         <div className="panel cart">
           <CostControls prefs={prefs} onChange={setPrefs} />
@@ -248,7 +248,7 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
         return <p className="wish-total small">Tout acheter : <strong className="gold">{fmtEur(all.total)}</strong>
           <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''} (réglages du panier)</span></p>;
       })() : null}
-      {!rows.length ? <p className="muted small">Ajoute une carte avec le bouton « Wishlist » de sa fiche. Indique un prix cible pour être prévenu quand elle passe en dessous.</p> : (
+      {!rows.length ? <p className="muted small empty-line">Wishlist vide. Bouton « Wishlist » dans la fiche d'une carte.</p> : (
         <ul className="rows">
           {rows.map(({ w, p, hit }) => (
             <li key={w.id} className={hit ? 'hit' : ''}>
@@ -265,7 +265,7 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
           ))}
         </ul>
       )}
-      <div className="alerts panel">
+      {rows.length ? <div className="alerts panel">
         <p className="small"><Icon name="bell" size={16} /> <strong>Alertes de prix</strong> : chaque matin, si une carte passe sous ton prix cible, tu reçois une notification.</p>
         {push === 'on' ? (
           <div className="row-start"><span className="ok"><Icon name="check" size={16} /> Activées sur cet appareil</span>
@@ -280,7 +280,7 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
           </button>
         )}
         {msg ? <p className="muted small">{msg}</p> : null}
-      </div>
+      </div> : null}
     </section>
   );
 }
@@ -310,7 +310,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
       {list ? (
         <section className="set-stats">
           <div className="stat-main">
-            <div className="ring-wrap"><strong>{fmtInt(owned.length)}<small> / {fmtInt(rows.length)}</small></strong><span className="muted">cartes · {rows.length ? Math.round((owned.length / rows.length) * 100) : 0} %</span></div>
+            <div className="ring-wrap"><strong>{fmtInt(owned.length)}<small> / {fmtInt(rows.length)}</small></strong><span className="muted">cartes · {pctDone(owned.length, rows.length)} %</span></div>
             <Progress value={owned.length} max={rows.length} />
           </div>
           <div className="stat-side"><small>Valeur</small><strong className="gold">{fmtEur(value)}</strong></div>

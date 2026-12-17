@@ -9,7 +9,7 @@ import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, 
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
-import { fmtEur, fmtInt, cmpLocal, year } from '../lib/format.js';
+import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
 import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
@@ -141,7 +141,7 @@ export default function SetView({ id, idx, openCard }) {
           <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
         {info ? (
-          <div className="slab-grade" title="Cartes possédées"><strong>{info.rows.length ? Math.floor((info.owned / info.rows.length) * 100) : 0} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.rows.length)}</small></div>
+          <div className="slab-grade" title="Cartes possédées"><strong>{pctDone(info.owned, info.rows.length)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.rows.length)}</small></div>
         ) : null}
       </header>
 
@@ -177,9 +177,8 @@ export default function SetView({ id, idx, openCard }) {
                   </select>
                 </label>
               ) : null}
-              <button className={`icon-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trier par numéro' : 'Trier par prix'} title="Trier par prix">€</button>
+              <button className={`btn ghost small sort-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trié par prix, toucher pour trier par numéro' : 'Trié par numéro, toucher pour trier par prix'}>Tri : {sort === 'price' ? 'prix' : 'n°'}</button>
               <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
-              <button className={`icon-btn ${picking ? 'on' : ''}`} onClick={() => setPicking(!picking)} aria-label="Mode panier : toucher les cartes à acheter" title="Mode panier"><Icon name="cart" /></button>
               <button className="btn primary small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
           </div>
@@ -239,7 +238,7 @@ export default function SetView({ id, idx, openCard }) {
 
       {info && !quick ? <button className="btn primary fab" onClick={() => setQuick(true)}><Icon name="bolt" size={18} /> Saisie rapide</button> : null}
       {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires comptent comme obtenues en booster, sans prix d'achat.</p></div></Sheet> : null}
-      {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} /> : null}
+      {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} onPick={() => { setCostOpen(false); setPicking(true); }} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}
     </div>
   );
@@ -321,7 +320,7 @@ function QuickAdd({ groups, details, idx, onClose }) {
 }
 
 /** Combien coûterait de compléter le set (une carte par numéro) ou le master set (toutes les variantes). */
-function CompleteSheet({ info, loadedCount, onClose }) {
+function CompleteSheet({ info, loadedCount, onClose, onPick }) {
   const [mode, setMode] = useState('set');
   const [prefs, setPrefs] = useCostPrefs();
   const prices = useApp((s) => s.prices);
@@ -351,6 +350,7 @@ function CompleteSheet({ info, loadedCount, onClose }) {
   return (
     <Sheet onClose={onClose} title="Coût pour compléter">
       <div className="cost-sheet">
+        <h2 className="sheet-title">Coût pour compléter</h2>
         <Segmented value={mode} onChange={setMode} options={[{ value: 'set', label: 'Set (1 par numéro)' }, { value: 'master', label: 'Master set' }]} />
         <CostControls prefs={prefs} onChange={setPrefs} />
         {!info.masterReady ? <p className="muted small">Chargement des cartes… {loadedCount} / {info.rows.length}</p> : null}
@@ -371,6 +371,7 @@ function CompleteSheet({ info, loadedCount, onClose }) {
             <button className="btn primary" disabled={!items.length} onClick={() => { addManyToCart(items); setAdded(items.length); }}>
               <Icon name="cart" size={18} /> Tout ajouter au panier ({fmtInt(items.length)})
             </button>
+            <button className="btn ghost" onClick={onPick}><Icon name="cart" size={18} /> Choisir carte par carte</button>
             {added ? <p className="ok small"><Icon name="check" size={16} /> {fmtInt(added)} ajoutée{added > 1 ? 's' : ''} au panier (onglet Listes).</p> : null}
             <p className="muted small">Prix des cartes françaises ({PRICE_FIELDS[prefs.field].label.toLowerCase()}) ajusté selon l'état. TL : pas de prix FR, prix Cardmarket toutes langues.</p>
           </>

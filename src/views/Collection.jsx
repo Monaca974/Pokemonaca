@@ -112,7 +112,7 @@ export default function Collection({ idx, openCard }) {
       <header className="page-head">
         <button className="link-back" onClick={() => go('accueil')}><Icon name="back" size={16} /> Accueil</button>
         <h1>Ma collection</h1>
-        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · {fmtEur(total)}</p>
+        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes {fmtEur(total)}</p>
       </header>
 
       <label className="searchbar">

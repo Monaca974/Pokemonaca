@@ -40,11 +40,11 @@ export default function Home({ idx, openCard }) {
         <button className="hero-main" onClick={() => go('stats')} aria-label="Voir les statistiques">
           <span className="eyebrow">Valeur estimée de la collection</span>
           <span className={`hero-value ${hidden ? 'masked' : ''}`}>{hidden ? '•••••• €' : fmtEur(sum.total)}</span>
-          <span className="muted small">
-            {fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''} · {fmtInt(sum.unique)} différente{sum.unique > 1 ? 's' : ''}
-            {sum.sealedCount ? ` · ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''}
-            <span className="gold"> · Stats <Icon name="chevron" size={13} /></span>
+          <span className="muted small hero-split">
+            {hidden ? <>{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` et ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''}</>
+              : <>dont cartes {fmtEur(sum.cardsValue)}{sum.sealedCount ? ` · scellés ${fmtEur(sum.sealedValue)}` : ''}</>}
           </span>
+          <span className="hero-link">Voir les stats <Icon name="chevron" size={13} /></span>
         </button>
         <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher la valeur' : 'Masquer la valeur'} aria-pressed={hidden}>
           <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />

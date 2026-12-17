@@ -115,10 +115,18 @@ export function Spinner({ label }) {
   return <div className="spinner"><span />{label ? <em>{label}</em> : null}</div>;
 }
 
+/** Message d'erreur lisible : ce qui s'est passé et quoi faire. */
+export function errorText(error) {
+  const m = String(error?.message || error || '');
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return 'Pas de connexion : impossible de charger ces données. Réessaie quand le réseau revient.';
+  if (/^le serveur|^requête/.test(m)) return `Chargement impossible : ${m}. Réessaie dans un instant.`;
+  return m || 'Chargement impossible. Réessaie dans un instant.';
+}
+
 export function ErrorBox({ error, onRetry }) {
   return (
-    <div className="errorbox">
-      <p>{String(error?.message || error)}</p>
+    <div className="errorbox" role="alert">
+      <p>{errorText(error)}</p>
       {onRetry ? <button className="btn" onClick={onRetry}><Icon name="refresh" size={18} /> Réessayer</button> : null}
     </div>
   );
@@ -127,5 +135,6 @@ export function ErrorBox({ error, onRetry }) {
 export function VariantPips({ entry }) {
   const types = Object.entries(entry?.q || {}).filter(([, n]) => n > 0).map(([k]) => entry.vt?.[k] || 'normal');
   const uniq = [...new Set(types)];
+  if (uniq.length === 1 && uniq[0] === 'normal') return null; // une version normale seule : rien à signaler
   return <span className="pips">{uniq.map((t) => <i key={t} className={`pip ${t}`} />)}</span>;
 }
