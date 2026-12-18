@@ -189,9 +189,6 @@ export default function SetView({ id, idx, openCard }) {
             </div>
           </div>
 
-          {versions.some((v) => v.value === 'holo' || v.value === 'reverse') ? (
-            <p className="pip-legend muted small" aria-hidden="true">Versions possédées :{versions.some((v) => v.value === 'holo') ? <><i className="pip holo" /> holo</> : null}{versions.some((v) => v.value === 'reverse') ? <><i className="pip reverse" /> reverse</> : null}</p>
-          ) : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -208,7 +205,7 @@ export default function SetView({ id, idx, openCard }) {
               ) : view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
-                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial}
+                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null}
                       picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c, rows.map((x) => x.c))} />
                   ))}
                 </div>
@@ -468,7 +465,7 @@ function Binder({ rows, idx, onOpen }) {
                   aria-label={`${r.c.name} n° ${r.t.localId}${r.q ? '' : ', manquante'}`}>
                   {r.q ? <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />
                     : <span className="pocket-empty"><b>{r.t.localId}</b><small>{r.c.name}</small></span>}
-                  {r.partial ? <span className="own-dot half" title="Il manque une version" /> : null}
+                  {r.partial ? <span className="own-count" title="Versions possédées sur le total">{r.ownedVariants}/{r.vars.length}</span> : null}
                 </button>
               );
             })}

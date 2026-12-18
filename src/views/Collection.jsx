@@ -42,8 +42,9 @@ export default function Collection({ idx, openCard }) {
       .map(([k]) => versionCat({ key: k, type: e.vt?.[k] || 'normal', label: e.vl?.[k] || k }).id);
     const v = vars[id];
     const partial = v ? v.some((x) => !(e.q?.[x.key] > 0)) : null;
+    const versions = v ? [v.filter((x) => e.q?.[x.key] > 0).length, v.length] : null;
     return {
-      id, e, c, t: dn === e.l ? c : { ...c, localId: dn }, parent, owned, partial,
+      id, e, c, t: dn === e.l ? c : { ...c, localId: dn }, parent, owned, partial, versions,
       key: orderKey(parent, children, e.s, e.l), value: cardValue(e, prices[id], settings).value,
       hay: norm(`${e.n} ${idx?.[e.s]?.name || ''}`),
     };
@@ -163,7 +164,7 @@ export default function Collection({ idx, openCard }) {
           </div>
           {open ? (
             <div className="tiles">
-              {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
+              {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
             </div>
           ) : (
             <button className="coll-peek" onClick={toggle} aria-hidden="true" tabIndex={-1}>
@@ -174,7 +175,7 @@ export default function Collection({ idx, openCard }) {
         );
       }) : (
         <div className="tiles">
-          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} onOpen={() => openCard(r.c, allRefs)} />)}
+          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
         </div>
       )}
     </div>

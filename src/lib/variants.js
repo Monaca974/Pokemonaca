@@ -65,6 +65,7 @@ export function variantsOf(detail) {
     if (!out.length) push({ key: 'normal', label: 'Normale', type: 'normal' });
   }
   fixWizards(detail, out);
+  fix30th(detail, out, push);
   if (!out.some((v) => v.type === 'reverse') && reverseMissing(detail, out)) {
     push({ key: 'reverse', label: 'Reverse', type: 'reverse', inferred: true });
   }
@@ -88,6 +89,31 @@ function fixWizards(detail, out) {
   const norm = plain('normal');
   if (holo1 && !plain('holo') && norm && !out.some((v) => v.type === 'normal' && /1re-edition/.test(v.key))) Object.assign(norm, { label: 'Holo', type: 'holo' });
 }
+/**
+ * 30e Anniversaire (30th) : toutes les cartes du set sont brillantes, TCGdex en marque à tort une partie « Normale »
+ * (la clé reste la même pour garder les quantités). Les seules autres versions viennent de produits :
+ * - reverse avec logo 30 ans des Decks Combat Mentali-ex et Noctali-ex (sortis en français le 30/10/2026) ;
+ * - Évoli 116 en holo Cosmos du Duopack et de la Collection K.O.
+ * Le Mewtwo 063 tamponné « What's Your Favorite? » n'est sorti qu'en Amérique du Nord et en Océanie : pas ajouté.
+ */
+const DECK_M = 'Deck Combat Mentali-ex', DECK_N = 'Deck Combat Noctali-ex', DECKS = 'Decks Combat Mentali-ex et Noctali-ex';
+const EXTRA_30TH = {
+  '057': [['reverse', DECK_N]], '114': [['reverse', DECK_M]], '117': [['reverse', DECK_M]], '118': [['reverse', DECK_N]],
+  '126': [['reverse', DECKS]], '127': [['reverse', DECKS]], '128': [['reverse', DECKS]],
+  '116': [['cosmos', 'Duopack et Collection K.O.']],
+};
+function fix30th(detail, out, push) {
+  const sid = detail.set?.id || String(detail.id || '').replace(/-[^-]+$/, '');
+  if (sid !== '30th' && sid !== '30th-c') return; // set principal et Collection Classique
+  // le logo 30 ans est sur toutes les cartes du set : ce n'est pas une version à part
+  for (const v of out) if (!v.custom) Object.assign(v, { special: false }, v.type === 'normal' ? { type: 'holo', label: v.label.replace(/^Normale/, 'Holo') } : {});
+  if (sid !== '30th') return;
+  for (const [kind, from] of EXTRA_30TH[detail.localId] || []) {
+    if (kind === 'reverse' && !out.some((v) => v.type === 'reverse')) push({ key: 'reverse-30th-anniversary', label: `Reverse avec logo 30 ans · ${from}`, type: 'reverse', source: from });
+    if (kind === 'cosmos' && !out.some((v) => /cosmos/.test(v.key))) push({ key: 'holo-cosmos-30th-anniversary', label: `Holo Cosmos avec logo 30 ans · ${from}`, short: 'Holo Cosmos', type: 'holo', special: true, source: from });
+  }
+}
+
 const REV_RARITY = /^(commune|peu commune|rare|common|uncommon)$/i;
 
 /**
