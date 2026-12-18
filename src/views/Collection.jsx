@@ -123,16 +123,19 @@ export default function Collection({ idx, openCard }) {
 
       <div className="toolbar">
         <div className="filters">
-          <Segmented small value={filter} onChange={setFilter} options={[{ value: 'all', label: 'Toutes' }, { value: 'partial', label: 'Incomplètes', title: 'Il manque au moins une version' }]} />
+          <select className="version-select" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Cartes affichées">
+            <option value="all">Toutes</option>
+            <option value="partial">Incomplètes</option>
+          </select>
           {versions.length > 1 ? (
             <select className="version-select" value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version possédée">
-              <option value="">Toutes les versions</option>
+              <option value="">Version</option>
               {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </select>
           ) : null}
         </div>
         <div className="toolbar-right">
-          <Segmented small value={mode} onChange={setMode} options={[{ value: 'sets', label: 'Par extension' }, { value: 'grid', label: 'Grille' }]} />
+          <Segmented small value={mode} onChange={setMode} options={[{ value: 'sets', icon: 'list2', title: 'Par extension' }, { value: 'grid', icon: 'grid', title: 'Grille triable' }]} />
           {mode === 'grid' ? (
             <select className="version-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Trier par">
               {SORTS.map((s) => <option key={s.value} value={s.value}>Tri : {s.label}</option>)}
@@ -152,11 +155,11 @@ export default function Collection({ idx, openCard }) {
             <button className="coll-toggle" onClick={toggle} aria-expanded={open}>
               <Logo src={g.st?.logo} alt={g.st?.name || g.id} className="coll-logo" fallback={<span className="coll-logo logo-fallback">{g.st?.name || g.id}</span>} />
               <span className="coll-title"><strong>{g.st?.name || g.id}</strong>
-                <small className="muted">{g.st?.serieName}{g.st?.releaseDate ? ` · ${year(g.st.releaseDate)}` : ''} · {fmtInt(g.rows.length)}{g.st ? ` / ${fmtInt(totalOf(g.st, idx))}` : ''}</small></span>
+                <small className="muted">{fmtInt(g.rows.length)}{g.st ? `/${fmtInt(totalOf(g.st, idx))}` : ''} cartes · {g.st?.serieName}</small></span>
               <span className="coll-val">{fmtEur(g.value)}</span>
               <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
             </button>
-            <button className="icon-btn coll-go" onClick={() => go('set', g.id)} aria-label={`Ouvrir le set ${g.st?.name || g.id}`} title="Ouvrir le set"><Icon name="external" size={16} /></button>
+             <button className="coll-go" onClick={() => go('set', g.id)} aria-label={`Ouvrir le set ${g.st?.name || g.id}`} title="Ouvrir le set"><Icon name="external" size={16} /></button>
           </div>
           {open ? (
             <div className="tiles">

@@ -86,7 +86,7 @@ export default function Dashboard({ idx, openCard }) {
         </span>
       </button>
       {sum.intlCards ? (
-        <p className="intl-note muted small"><b>TL</b><span>{fmtEur(sum.intlValue)} ({fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''}) au prix Cardmarket toutes langues : aucun prix FR n'existe pour ces cartes (blocs Wizards, collection classique des 30 ans, promos…). Leur prix est marqué TL.</span></p>
+        <p className="intl-note muted small"><b>TL</b><span>{fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''} sans prix FR ({fmtEur(sum.intlValue)}) : comptées au prix Cardmarket toutes langues.</span></p>
       ) : null}
       {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
 

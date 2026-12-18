@@ -1003,3 +1003,49 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .sealed-sum strong { font-size: 16px; }
 @media (max-width: 520px) { .sealed-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sealed-sum strong { font-size: 15px; } }
 @media (min-width: 900px) { .page.bilan { max-width: 900px; } }
+
+/* ===== Critique 2 · N1 à N6 ===== */
+/* Fiche : actions en cases égales, tout visible sans défiler */
+.card-actions .action-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
+.card-actions .action-row .btn { flex-direction: column; gap: 3px; min-height: 56px; padding: 6px 2px; font-size: 12px; line-height: 1.15; text-align: center; white-space: normal; }
+.card-actions .action-row .btn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Bouton flottant : réduit à l'icône dès qu'on défile, et de la place sous la grille */
+.fab { transition: padding .2s, width .2s; min-height: 48px; }
+.fab.mini { width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%; justify-content: center; }
+.fab.mini span { display: none; }
+@media (max-width: 699px) { .set-page { padding-bottom: 96px; } }
+.pip-legend { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 12px; }
+.pip-legend .pip { position: static; display: inline-block; margin-left: 6px; }
+/* Ma collection : une rangée de réglages, en-tête de set serré */
+.collection-page .toolbar { flex-wrap: nowrap; }
+.collection-page .toolbar .filters { flex-wrap: nowrap; gap: 6px; flex: 1; }
+.collection-page .toolbar .version-select { min-height: 38px; max-width: 130px; }
+.coll-go { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.coll-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-help summary { cursor: pointer; }
+.more-help p { margin-top: 6px; }
+.card-actions .action-row { gap: 4px; }
+.card-actions .action-row .btn { font-size: 11px; letter-spacing: -.01em; padding: 6px 0; }
+
+/* ===== Critique 3 · M1 à M4 ===== */
+/* Blocs : lignes à filet, comme Ma collection */
+.blocs { gap: 0; }
+.blocs .bloc { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 14px 2px; }
+.blocs .bloc:first-child { border-top: 1px solid var(--line2); }
+.blocs .bloc:hover { background: var(--red-soft); }
+/* Accueil : tuile « Ma collection » à plat, une seule recherche */
+.collection-tile { background: none; border: 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); border-radius: 0; box-shadow: none; padding-left: 2px; padding-right: 2px; }
+.home-search .sub { margin: 14px 0 6px; }
+.kbd-hint { display: none; font: 600 12px var(--f-num); color: var(--muted); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 6px; margin-right: 4px; }
+@media (hover: hover) and (pointer: fine) { .kbd-hint { display: inline-block; } }
+/* Fiche : « Autre variante » replié en lien */
+.link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 0; border: 0; background: none; color: var(--red); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+.add-variant { justify-self: start; }
+/* Bilan : tableau des boosters */
+.boost-table { margin-top: 8px; }
+.boost-table thead th { text-align: right; }
+.boost-table thead th:first-child { text-align: left; }
+.boost-table td { font-size: 15px; }
+.row-link { color: var(--ink); padding: 0; font-size: 14px; }
+.set-results { gap: 0; } .set-results button { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding-left: 2px; padding-right: 2px; }
+.tabbar .brand img, .login img { border-radius: 9px; box-shadow: 0 0 0 1px var(--line2); } .login img { border-radius: 20px; }

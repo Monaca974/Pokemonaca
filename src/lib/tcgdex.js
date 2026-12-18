@@ -151,8 +151,18 @@ function backupImage(id, q) {
   return `https://images.pokemontcg.io/${v}${q === 'high' ? '_hires' : ''}.png`;
 }
 
+/** Images que TCGdex annonce mais ne sert pas (404), ou n'a pas : scans servis par l'app ou image de secours. */
+const IMG_FIX = {
+  '30th-R': '/cards/30th-R.webp', // Mew R/RGB, scan FR
+  '30th-G': '/cards/30th-G.webp', // Mew G/RGB, scan FR
+  '30th-B': '/cards/30th-B.webp', // Mew B/RGB, scan FR
+  '30th-c-022': 'https://images.scrydex.com/pokemon/me55c-106p/small', // Palkia NIV.X, Collection Classique
+};
+
 /** URL d'image (qualité low|high) avec replis : scan FR, scan EN, image de secours. */
 export function cardImage(card, q = 'low', idx) {
+  const fix = card?.id && IMG_FIX[card.id];
+  if (fix) return fix.startsWith('/') ? fix : q === 'high' ? fix.replace(/\/small$/, '/large') : fix;
   if (card?.image) return `${card.image}/${q}.webp`;
   const id = card?.id;
   if (id && EX.fr?.[id]) return `https://assets.tcgdex.net/fr/${EX.fr[id]}/${q}.webp`;

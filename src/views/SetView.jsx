@@ -36,6 +36,12 @@ export default function SetView({ id, idx, openCard }) {
   const [costOpen, setCostOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
+  const [mini, setMini] = useState(false);
+  useEffect(() => {
+    const f = () => setMini(window.scrollY > 120);
+    window.addEventListener('scroll', f, { passive: true }); f();
+    return () => window.removeEventListener('scroll', f);
+  }, []);
   const lists = useApp((s) => s.coll.lists);
   const inCart = useMemo(() => {
     const m = {};
@@ -183,6 +189,9 @@ export default function SetView({ id, idx, openCard }) {
             </div>
           </div>
 
+          {versions.some((v) => v.value === 'holo' || v.value === 'reverse') ? (
+            <p className="pip-legend muted small" aria-hidden="true">Versions possédées :{versions.some((v) => v.value === 'holo') ? <><i className="pip holo" /> holo</> : null}{versions.some((v) => v.value === 'reverse') ? <><i className="pip reverse" /> reverse</> : null}</p>
+          ) : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -236,7 +245,7 @@ export default function SetView({ id, idx, openCard }) {
         </>
       ) : null}
 
-      {info && !quick ? <button className="btn primary fab" onClick={() => setQuick(true)}><Icon name="bolt" size={18} /> Saisie rapide</button> : null}
+      {info && !quick ? <button className={`btn primary fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
       {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires comptent comme obtenues en booster, sans prix d'achat.</p></div></Sheet> : null}
       {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} onPick={() => { setCostOpen(false); setPicking(true); }} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}
@@ -311,7 +320,7 @@ function QuickAdd({ groups, details, idx, onClose }) {
         <div className="row-end">
           <button className="btn ghost" onClick={onClose}>Fermer</button>
           <button className="btn primary" disabled={!found.length || busy} onClick={apply}>
-            {busy ? 'Ajout…' : `Ajouter ${found.length || ''} carte${found.length > 1 ? 's' : ''}`}
+            {busy ? 'Ajout…' : found.length ? `Ajouter ${found.length} carte${found.length > 1 ? 's' : ''}` : 'Ajouter'}
           </button>
         </div>
       </div>
