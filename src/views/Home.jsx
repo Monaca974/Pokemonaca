@@ -62,8 +62,7 @@ export default function Home({ idx, openCard }) {
         <Icon name="chevron" size={20} />
       </button>
 
-      <CardSearch idx={idx} openCard={openCard} />
-      <SetSearch idx={idx} />
+      <HomeSearch idx={idx} openCard={openCard} />
 
       {d.recent.length ? (
         <section>
@@ -81,71 +80,59 @@ export default function Home({ idx, openCard }) {
   );
 }
 
-/** Recherche de carte, résultats sous la barre. */
-function CardSearch({ idx, openCard }) {
+/** Une seule recherche : extensions (par nom, sigle ou bloc) puis cartes. Touche « / » sur ordinateur. */
+function HomeSearch({ idx, openCard }) {
   const [q, setQ] = useState('');
   const dq = useDeferredValue(q);
   const [active, setActive] = useState(false);
   const all = useCardIndex(idx, active || !!q);
   const cards = useApp((s) => s.coll.cards);
-  const results = useMemo(() => searchIndex(all.index, dq, 60), [all.index, dq]);
-  return (
-    <section className="home-search">
-      <label className="searchbar">
-        <Icon name="search" />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setActive(true)}
-          placeholder="Chercher une carte : Ronflex, Pikachu 25…" enterKeyHint="search" aria-label="Chercher une carte" />
-        {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
-      </label>
-      {dq ? (
-        <>
-          {!all.index ? <Spinner label="Chargement du catalogue" /> : null}
-          {all.index && !results.length ? <p className="empty">Aucune carte trouvée.</p> : null}
-          {results.length ? <p className="muted small count">{results.length >= 60 ? '60+ cartes, précise ta recherche' : `${results.length} carte${results.length > 1 ? 's' : ''}`}</p> : null}
-          <div className="tiles">
-            {results.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} onOpen={(c) => openCard(c, results.map((x) => x.c))} />)}
-          </div>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-/** Recherche d'extension par nom, sigle ou bloc. */
-function SetSearch({ idx }) {
-  const [q, setQ] = useState('');
   const bySet = useBySet(idx);
-  const results = useMemo(() => {
-    const toks = norm(q).split(/\s+/).filter(Boolean);
+  const results = useMemo(() => searchIndex(all.index, dq, 60), [all.index, dq]);
+  const sets = useMemo(() => {
+    const toks = norm(dq).split(/\s+/).filter(Boolean);
     if (!toks.length || !idx) return [];
     return Object.values(idx)
       .filter((st) => !st.parent)
       .filter((st) => { const hay = norm(`${st.name} ${st.serieName} ${st.id} ${st.abbreviation?.official || ''}`); return toks.every((t) => hay.includes(t)); })
-      .slice(0, 20);
-  }, [q, idx]);
+      .slice(0, 5);
+  }, [dq, idx]);
   return (
     <section className="home-search">
       <label className="searchbar">
-        <Icon name="blocks" />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une extension : 151, Règne Delta…" enterKeyHint="search" aria-label="Chercher une extension" />
-        {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
+        <Icon name="search" />
+        <input id="home-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setActive(true)}
+          placeholder="Chercher une carte ou une extension" enterKeyHint="search" aria-label="Chercher une carte ou une extension" />
+        {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : <kbd className="kbd-hint" aria-hidden="true">/</kbd>}
       </label>
-      {q && idx && !results.length ? <p className="empty">Aucune extension trouvée.</p> : null}
-      {results.length ? (
-        <ul className="set-results">
-          {results.map((st) => {
-            const total = totalOf(st, idx), owned = bySet[st.id]?.unique || 0;
-            return (
-              <li key={st.id}>
-                <button onClick={() => go('set', st.id)}>
-                  <Logo src={st.logo} alt={st.name} className="sr-logo" fallback={<span className="sr-logo logo-fallback">{st.name}</span>} />
-                  <span className="sr-text"><strong>{st.name}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
-                    <Progress value={owned} max={total} thin /></span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {dq ? (
+        <>
+          {sets.length ? (
+            <>
+              <h3 className="sub">Extensions</h3>
+              <ul className="set-results">
+                {sets.map((st) => {
+                  const total = totalOf(st, idx), owned = bySet[st.id]?.unique || 0;
+                  return (
+                    <li key={st.id}>
+                      <button onClick={() => go('set', st.id)}>
+                        <Logo src={st.logo} alt={st.name} className="sr-logo" fallback={<span className="sr-logo logo-fallback">{st.name}</span>} />
+                        <span className="sr-text"><strong>{st.name}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
+                          <Progress value={owned} max={total} thin /></span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : null}
+          {!all.index ? <Spinner label="Chargement du catalogue" /> : null}
+          {all.index && !results.length && !sets.length ? <p className="empty">Aucune carte ni extension trouvée.</p> : null}
+          {results.length ? <h3 className="sub">{results.length >= 60 ? 'Cartes : 60+, précise ta recherche' : `Cartes : ${results.length}`}</h3> : null}
+          <div className="tiles">
+            {results.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} onOpen={(c) => openCard(c, results.map((x) => x.c))} />)}
+          </div>
+        </>
       ) : null}
     </section>
   );

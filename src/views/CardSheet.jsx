@@ -109,6 +109,7 @@ const SRC = { fr: ' · FR', 'fr~': ' · FR estimé', cm: ' · toutes langues' };
 function CardBody({ card, entry, idx, nav, dir }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
+  const [customOpen, setCustomOpen] = useState(false);
   const [editing, setEditing] = useState(null); // { variant, copy }
   const [askPrice, setAskPrice] = useState(null); // variante pour laquelle on propose de saisir le prix payé
   const [customLabel, setCustomLabel] = useState('');
@@ -210,15 +211,19 @@ function CardBody({ card, entry, idx, nav, dir }) {
               );
             })}
           </ul>
+          {!customOpen ? (
+            <button className="link-btn add-variant" onClick={() => setCustomOpen(true)}><Icon name="plus" size={14} /> Autre variante (tampon, erreur…)</button>
+          ) : (
           <form className="custom-variant" onSubmit={(e) => {
             e.preventDefault();
             if (!customLabel.trim()) return;
             const v = customVariant(customLabel.trim());
-            addCustomVariant(card, v); setOpenVk(v.key); setCustomLabel('');
+            addCustomVariant(card, v); setOpenVk(v.key); setCustomLabel(''); setCustomOpen(false);
           }}>
-            <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Autre variante (tampon, erreur…)" />
+            <input autoFocus value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Nom de la variante (tampon, erreur…)" aria-label="Nom de la variante" />
             <button className="btn ghost small" type="submit" disabled={!customLabel.trim()}><Icon name="plus" size={16} /> Ajouter</button>
           </form>
+          )}
           {editing ? (
             <CopyForm card={card} {...editing} onClose={() => setEditing(null)} />
           ) : null}

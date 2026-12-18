@@ -43,6 +43,20 @@ function Main() {
   // Carte ouverte et liste d'où elle vient (pour passer à la précédente / suivante)
   const openCard = useCallback((c, list) => setCard({ ...c, _list: Array.isArray(list) ? list : null }), []);
   const idx = treeState.idx;
+  // Ordinateur : « / » ouvre la recherche de l'accueil
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      e.preventDefault();
+      setCard(null);
+      const focus = () => document.getElementById('home-search')?.focus();
+      if (document.getElementById('home-search')) focus(); else { go('accueil'); setTimeout(focus, 120); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [page, arg] = route;
   const active = page === 'reglages' ? 'reglages' : TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
 

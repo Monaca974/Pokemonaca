@@ -320,7 +320,7 @@ function QuickAdd({ groups, details, idx, onClose }) {
         <div className="row-end">
           <button className="btn ghost" onClick={onClose}>Fermer</button>
           <button className="btn primary" disabled={!found.length || busy} onClick={apply}>
-            {busy ? 'Ajout…' : `Ajouter ${found.length || ''} carte${found.length > 1 ? 's' : ''}`}
+            {busy ? 'Ajout…' : found.length ? `Ajouter ${found.length} carte${found.length > 1 ? 's' : ''}` : 'Ajouter'}
           </button>
         </div>
       </div>

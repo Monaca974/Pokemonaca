@@ -111,18 +111,19 @@ export default function Bilan({ idx, openCard }) {
               <div><small>Boosters</small><strong>{fmtInt(B.boosterN)}</strong></div>
               <div><small>Dépensé</small><strong>{fmtEur(B.boosterSpent)}</strong>{B.boosterNoPrice ? <span className="muted small">{B.boosterNoPrice} set{B.boosterNoPrice > 1 ? 's' : ''} sans prix</span> : null}</div>
             </div>
-            <ul className="bilan-rows">
-              {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
-                <li key={s.id}>
-                  <button className="bl-row" onClick={() => go('set', s.id)}>
-                    <span className="bl-name">{s.name}<small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></span>
-                    <span className="bl-num"><small>dépensé</small>{s.boosterSpent != null ? fmtEur(s.boosterSpent) : '—'}</span>
-                    <span className="bl-num"><small>cartes booster</small><b className="gold">{fmtEur(s.boosterValue)}</b></span>
-                    <span className="bl-num"><small>écart</small>{s.boosterSpent ? <b className={s.boosterValue - s.boosterSpent >= 0 ? 'up' : 'down'}>{signed(s.boosterValue - s.boosterSpent)}</b> : '—'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <table className="bilan-table boost-table">
+              <thead><tr><th scope="col">Set</th><th scope="col">Dépensé</th><th scope="col">Cartes tirées</th><th scope="col">Écart</th></tr></thead>
+              <tbody>
+                {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
+                    <td>{s.boosterSpent != null ? fmtEur(s.boosterSpent) : '—'}</td>
+                    <td>{fmtEur(s.boosterValue)}</td>
+                    <td className={s.boosterSpent ? (s.boosterValue - s.boosterSpent >= 0 ? 'up' : 'down') : ''}>{s.boosterSpent ? signed(s.boosterValue - s.boosterSpent) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         )}
       </section>
