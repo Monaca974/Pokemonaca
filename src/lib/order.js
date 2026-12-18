@@ -40,6 +40,6 @@ const FIRST_ED = /(^|-)1re-edition(-|$)/;
 export function versionCat(v) {
   if (FIRST_ED.test(v.key)) return { id: '1ed', label: '1re édition' };
   if (/sans-ombre/.test(v.key)) return { id: 'shadowless', label: 'Sans ombre' };
-  if (v.special || v.custom) return { id: `x:${v.key}`, label: v.label };
+  if (v.special || v.custom) return { id: `x:${v.key}`, label: v.short || v.label };
   return { id: v.type, label: { normal: 'Normale', holo: 'Holo', reverse: 'Reverse' }[v.type] || v.label };
 }
