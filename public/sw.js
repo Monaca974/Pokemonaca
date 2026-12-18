@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v3';
+const V = 'pm-v4';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
