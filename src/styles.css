@@ -1049,3 +1049,17 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .row-link { color: var(--ink); padding: 0; font-size: 14px; }
 .set-results { gap: 0; } .set-results button { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding-left: 2px; padding-right: 2px; }
 .tabbar .brand img, .login img { border-radius: 9px; box-shadow: 0 0 0 1px var(--line2); } .login img { border-radius: 20px; }
+
+/* ===== Images de produits et logos : toujours entières (iPhone compris) ===== */
+/* Safari ne résout pas height:100% dans une case à ratio fixe : l'image est posée en absolu sur toute la case */
+.ptile-art img, .sealed-photo-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; box-sizing: border-box; padding: 10px; }
+.sealed-photo-art { position: relative; }
+/* Mes scellés : vignette carrée pour la photo du produit */
+.slogo.prod { width: 56px; height: 56px; position: relative; background: var(--label); border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+.slogo.prod .sphoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; border-radius: 8px; }
+/* Logos d'extension : taille plafonnée en pixels, pas en %, pour ne jamais déborder ni être rognés */
+.bloc-logo .logo { max-width: 100%; max-height: 50px; }
+.set-card-logo .logo { max-width: 100%; max-height: 56px; }
+.slogo .logo { max-width: 100%; max-height: 34px; }
+.set-title .set-logo { max-height: 56px; max-width: 160px; object-fit: contain; }
+.ptile-ph .logo { max-width: 80%; }

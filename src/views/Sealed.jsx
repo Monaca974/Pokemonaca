@@ -79,7 +79,7 @@ export default function Sealed({ treeState, sub = [] }) {
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {(loading && !tree) || (tab === 'catalog' && cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
 
-      {tab === 'mine' ? <Mine owned={owned} idx={idx} sp={sp} onOpen={setOpen} /> : null}
+      {tab === 'mine' ? <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} /> : null}
       {tab === 'catalog' && tree && !cat.loading ? <Catalog tree={tree} catalog={cat.data} sealed={sealed} sp={sp} onOpen={setOpen} level={level} arg={arg} /> : null}
 
       {open ? <SealedSheet meta={open} idx={idx} sp={sp} onClose={() => setOpen(null)} /> : null}
@@ -88,7 +88,17 @@ export default function Sealed({ treeState, sub = [] }) {
   );
 }
 
-function Mine({ owned, idx, sp, onOpen }) {
+/** Photo du catalogue pour chaque produit (par identifiant Cardmarket). */
+function useCatalogImages(catalog) {
+  return useMemo(() => {
+    const m = {};
+    for (const list of [...Object.values(catalog?.sets || {}), ...Object.values(catalog?.generic || {})]) for (const x of list) if (x.img && x.p != null) m[x.p] = x.img;
+    return m;
+  }, [catalog]);
+}
+
+function Mine({ owned, idx, sp, catalog, onOpen }) {
+  const catImg = useCatalogImages(catalog);
   if (!owned.length) {
     return (
       <section className="empty-home">
@@ -109,11 +119,11 @@ function Mine({ owned, idx, sp, onOpen }) {
           {items.map((e) => {
             const r = sealedValue(e, sp.prices[e.p]);
             const st = idx?.[e.s];
-            const photo = sealedPhotoUrl(e) || e.img;
+            const photo = sealedPhotoUrl(e) || e.img || catImg[e.p];
             return (
               <li key={e.id}>
-                <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n })}>
-                  <span className="slogo">{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
+                <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n, img: catImg[e.p] || null })}>
+                  <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
                   <span className="smain"><strong>{e.n}</strong><small className="muted">{TYPES[e.type]?.label || 'Produit'}{r.src ? ` · ${r.src}` : ''}</small></span>
                   <span className="sqty">×{e.qty}</span>
                   <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
