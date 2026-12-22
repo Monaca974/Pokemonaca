@@ -78,7 +78,47 @@ export default function Home({ idx, openCard }) {
       ) : (
         <p className="empty">Ta collection est vide : cherche une carte ou une extension pour commencer.</p>
       )}
+
+      <SetsInProgress idx={idx} />
     </div>
+  );
+}
+
+/** Les sets touchés le plus récemment, avec leur avancement : reprendre là où on s'est arrêté. */
+function SetsInProgress({ idx }) {
+  const cards = useApp((s) => s.coll.cards);
+  const bySet = useBySet(idx);
+  const sets = useMemo(() => {
+    if (!idx) return [];
+    const last = {};
+    for (const e of Object.values(cards)) {
+      if (!qtyOf(e)) continue;
+      const k = idx[e.s]?.parent || e.s;
+      last[k] = Math.max(last[k] || 0, e.a || e.t || 0);
+    }
+    return Object.keys(last).filter((sid) => idx[sid] && bySet[sid]).sort((a, b) => last[b] - last[a]).slice(0, 4)
+      .map((sid) => ({ st: idx[sid], b: bySet[sid], total: totalOf(idx[sid], idx) }));
+  }, [cards, bySet, idx]);
+  if (!sets.length) return null;
+  return (
+    <section>
+      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('blocs')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
+      <div className="sets home-sets">
+        {sets.map(({ st, b, total }) => {
+          const done = isComplete(b.unique, total);
+          return (
+            <button key={st.id} className={`set-card started ${done ? 'complete' : ''}`} onClick={() => go('set', st.id)}>
+              <div className="set-card-logo"><Logo src={st.logo} alt={st.name} /></div>
+              <div className="set-card-info">
+                <strong>{st.name}{done ? <CompleteTag small /> : null}</strong>
+                <Progress value={b.unique} max={total} thin />
+                <span className="small"><span>{fmtInt(b.unique)} / {fmtInt(total)}</span><b className="gold">{fmtEur(b.value)}</b></span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

@@ -14,6 +14,7 @@ import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper }
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import Binder from './Binder.jsx';
+import InfoTip from '../ui/InfoTip.jsx';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 
 const LSK = 'pm.view';
@@ -166,21 +167,15 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <Progress value={info.owned} max={total} />
             <div className="set-sum-row">
-              <p><small>Valeur</small><strong>{fmtEur(info.value)}</strong></p>
-              <p><small>Master set</small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong></p>
+              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong>{fmtEur(info.value)}</strong></p>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong>
+                {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
             </div>
-            {info.bonus ? <p className="bonus-line"><span className="bonus-tag">Bonus</span> Mew R, G et B : {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}, hors pourcentage et hors master set</p> : null}
             <BoosterLine setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
           </section>
 
-          <div className="toolbar">
-            <div className="filters" hidden={view === 'binder'}>
-              <Segmented small value={filter} onChange={setFilter} options={[
-                { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
-                { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
-              ]} />
-            </div>
+          <div className="toolbar-zone">
             <div className="toolbar-right">
               {versions.length > 1 && view !== 'binder' ? (
                 <label className="version-filter">
@@ -195,6 +190,16 @@ export default function SetView({ id, idx, openCard }) {
               <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
               <button className="btn primary small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
+            {view !== 'binder' ? (
+              <div className="toolbar">
+            <div className="filters">
+              <Segmented small value={filter} onChange={setFilter} options={[
+                { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
+                { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
+              ]} />
+            </div>
+              </div>
+            ) : null}
           </div>
 
           {picking ? (
@@ -412,7 +417,7 @@ function BoosterLine({ setId, info, onOpen }) {
       {n ? (
         <span>
           <b>{fmtInt(n)} booster{n > 1 ? 's' : ''}</b>
-          {spent != null ? <> · {fmtEur(spent)} → {fmtEur(info.boosterValue)} de cartes</> : <> · prix à saisir</>}
+          {spent != null ? <> · {fmtEur(spent)} → {fmtEur(info.boosterValue)}</> : <> · prix à saisir</>}
         </span>
       ) : <span className="muted">Boosters ouverts : aucun noté</span>}
       {gain != null ? <em className={`bl-ratio ${gain >= 0 ? 'up' : 'down'}`} title="Valeur des cartes tirées divisée par la dépense">×{String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')}</em> : null}

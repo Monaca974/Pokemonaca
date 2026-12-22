@@ -32,10 +32,13 @@ export function ValueChart({ live }) {
     return h;
   }, [data, live, period]);
 
-  const H = 190, padL = 8, padR = 8, padT = 14, padB = 24;
+  const H = 190, padL = 8, padR = 8, padT = 22, padB = 24;
   const vals = pts.map((p) => p.total);
   const min = Math.min(...vals, Infinity), max = Math.max(...vals, -Infinity);
-  const lo = pts.length ? Math.max(0, min - (max - min) * 0.15 - 0.01) : 0, hi = pts.length ? max + (max - min) * 0.1 + 0.01 : 1;
+  // Échelle d'au moins 20 % de la valeur : une variation de 1 % reste une petite pente, pas une chute
+  const span = Math.max(max - min, max * 0.2, 1);
+  const mid = (max + min) / 2;
+  const lo = pts.length ? Math.max(0, mid - span * 0.6) : 0, hi = pts.length ? lo + span * 1.2 : 1;
   const x = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * (w - padL - padR) : (w - padL - padR) / 2);
   const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join('');
@@ -74,6 +77,9 @@ export function ValueChart({ live }) {
               <linearGradient id="vg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--gold)" stopOpacity=".28" /><stop offset="1" stopColor="var(--gold)" stopOpacity="0" /></linearGradient>
             </defs>
             <line x1={padL} x2={w - padR} y1={H - padB} y2={H - padB} className="axis" />
+            <line x1={padL} x2={w - padR} y1={padT} y2={padT} className="grid-line" />
+            <text x={padL} y={padT - 6} className="tick">{fmtEurShort(hi)}</text>
+            <text x={padL} y={H - padB - 6} className="tick">{fmtEurShort(lo)}</text>
             <path d={area} fill="url(#vg)" />
             <path d={path} fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             <text x={padL} y={H - 6} className="tick">{dayStr(first.d)}</text>
@@ -114,7 +120,7 @@ export function Variations({ coll, prices, settings, idx, openCard }) {
       if (!best || best.unit < 1 || e.mp?.[best.vk]) continue;
       const ch = priceChange(prices[id], best.vk, best.type);
       if (ch == null || Math.abs(ch) < 0.03) continue;
-      out.push({ id, e, unit: best.unit, ch });
+      out.push({ id, e, unit: best.unit, ch, vk: best.vk });
     }
     return out;
   }, [coll, prices, settings]);
@@ -125,7 +131,7 @@ export function Variations({ coll, prices, settings, idx, openCard }) {
     <li>
       <button className="var-row" onClick={() => openCard({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img })}>
         <CardImg src={cardImage({ id: r.id, image: r.e.img, s: r.e.s, l: r.e.l }, 'low', idx)} alt="" label={r.e.l} className="thumb" />
-        <span className="row-main"><strong>{r.e.n}</strong><small className="muted">{idx?.[r.e.s]?.name || ''}</small></span>
+        <span className="row-main"><strong>{r.e.n} <span className="muted num-inline">{r.e.l}</span></strong><small className="muted">{[idx?.[r.e.s]?.name, r.e.vl?.[r.vk]].filter(Boolean).join(' · ')}</small></span>
         <span className="row-price"><strong>{fmtEur(r.unit)}</strong>
           <small className={r.ch > 0 ? 'up' : 'down'}><Icon name={r.ch > 0 ? 'up' : 'down'} size={12} /> {fmtPct(r.ch)}</small></span>
       </button>
