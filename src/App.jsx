@@ -12,6 +12,7 @@ import Search from './views/Search.jsx';
 import CardSheet from './views/CardSheet.jsx';
 import Graded from './views/Graded.jsx';
 import Foreign from './views/Foreign.jsx';
+import { CompletionWatcher } from './ui/Complete.jsx';
 import { Settings, Login } from './views/Misc.jsx';
 import Sealed from './views/Sealed.jsx';
 import { Lists, PokemonView, CollectionView } from './views/Lists.jsx';
@@ -85,6 +86,7 @@ function Main() {
   return (
     <div className="shell">
       <ThemeSync />
+      <CompletionWatcher idx={idx} />
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (

@@ -14,6 +14,7 @@ import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper }
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import Binder from './Binder.jsx';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 
 const LSK = 'pm.view';
 
@@ -153,7 +154,7 @@ export default function SetView({ id, idx, openCard }) {
           <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
         {info ? (
-          <div className="slab-grade" title="Cartes possédées"><strong>{pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small></div>
+          <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées"><strong>{pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
         ) : null}
       </header>
 

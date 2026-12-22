@@ -1,4 +1,5 @@
 import { bonusCount } from '../lib/order.js';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useMemo } from 'react';
 import { go } from '../lib/hooks.js';
 import { useApp } from '../lib/store.js';
@@ -82,10 +83,10 @@ export function Serie({ id, treeState }) {
           const b = bySet[st.id];
           const total = totalOf(st, idx);
           return (
-            <button key={st.id} className={`set-card ${b ? 'started' : ''}`} onClick={() => go('set', st.id)}>
+            <button key={st.id} className={`set-card ${b ? 'started' : ''} ${isComplete(b?.unique, total) ? 'complete' : ''}`} onClick={() => go('set', st.id)}>
               <div className="set-card-logo"><Logo src={st.logo} alt={st.name} />{st.lang === 'en' ? <span className="badge abs">EN</span> : null}</div>
               <div className="set-card-info">
-                <strong>{st.name}</strong>
+                <strong>{st.name}{isComplete(b?.unique, total) ? <CompleteTag small /> : null}</strong>
                 <Progress value={b?.unique || 0} max={total} thin />
                 <span className="small">
                   <span className={b ? '' : 'muted'}>{fmtInt(b?.unique || 0)} / {fmtInt(total)}</span>

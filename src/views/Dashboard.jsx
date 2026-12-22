@@ -1,4 +1,5 @@
 import { bonusCount } from '../lib/order.js';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../lib/hooks.js';
 import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
@@ -124,10 +125,10 @@ export default function Dashboard({ idx, openCard }) {
                 const st = idx?.[s.sid];
                 const total = (st?.cardCount?.total || 0) - bonusCount(s.sid) + (st?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
                 return (
-                  <button key={s.sid} className="set-card started" onClick={() => go('set', s.sid)}>
+                  <button key={s.sid} className={`set-card started ${isComplete(s.unique, total) ? 'complete' : ''}`} onClick={() => go('set', s.sid)}>
                     <div className="set-card-logo"><Logo src={st?.logo} alt={st?.name || s.sid} /></div>
                     <div className="set-card-info">
-                      <strong>{st?.name || s.sid}</strong>
+                      <strong>{st?.name || s.sid}{isComplete(s.unique, total) ? <CompleteTag small /> : null}</strong>
                       <Progress value={s.unique} max={total} thin />
                       <span className="small"><span>{fmtInt(s.unique)} / {fmtInt(total)}</span><b className="gold">{fmtEur(s.value)}</b></span>
                     </div>

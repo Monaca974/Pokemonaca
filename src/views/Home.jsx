@@ -13,6 +13,7 @@ import { useCardIndex, searchIndex } from './Search.jsx';
 import { queryTokens } from '../lib/search.js';
 import { displayNum } from '../lib/order.js';
 import { useBySet, totalOf } from './Blocs.jsx';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 
 const tileOf = (id, e) => ({ id, name: e.n, localId: displayNum(e.s, e.l), image: e.img, s: e.s });
 
@@ -121,7 +122,7 @@ function HomeSearch({ idx, openCard }) {
                     <li key={st.id}>
                       <button onClick={() => go('set', st.id)}>
                         <Logo src={st.logo} alt={st.name} className="sr-logo" fallback={<span className="sr-logo logo-fallback">{st.name}</span>} />
-                        <span className="sr-text"><strong>{st.name}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
+                        <span className="sr-text"><strong>{st.name}{isComplete(owned, total) ? <CompleteTag small /> : null}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
                           <Progress value={owned} max={total} thin /></span>
                       </button>
                     </li>
