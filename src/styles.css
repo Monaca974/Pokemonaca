@@ -1079,3 +1079,26 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .nick-chip { font-size: 13px; padding: 3px 9px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); }
 .nick-chip.mine { border-color: var(--red); color: var(--ink); }
 .nick-line .link-btn { padding: 2px 0; font-size: 13px; }
+
+/* Cartes bonus (hors pourcentage) */
+.bonus-tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.02em; padding:1px 6px; border-radius:999px; border:1px solid var(--red); color:var(--red); line-height:1.4; flex:none; }
+.bonus-line { margin:10px 0 0; font-size:13px; color:var(--muted); }
+.bonus-line .bonus-tag { margin-right:6px; vertical-align:1px; }
+.bonus-tag.on-art { position:absolute; top:6px; left:6px; background:var(--surface); z-index:2; }
+
+/* Carrousel de la fiche : cartes voisines visibles sur les côtés */
+.holo-nav { width: 100%; }
+.holo-stage { --w: min(64vw, 300px); position: relative; flex: 1; min-width: 0; margin: 0 -16px; padding: 6px 0 22px; overflow-x: clip; }
+.holo-track { position: relative; display: flex; justify-content: center; touch-action: pan-y; will-change: transform; }
+.holo-track .holo-card { width: var(--w); touch-action: pan-y; }
+.peek { position: absolute; top: 50%; width: calc(var(--w) * .86); padding: 0; border: 0; background: none; border-radius: 11px; overflow: hidden;
+  transform: translateY(-50%); opacity: .5; filter: saturate(.75); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .6); transition: opacity .2s; }
+.peek .cimg { border-radius: 11px; }
+.peek.l { right: calc(50% + var(--w) / 2 + 14px); }
+.peek.r { left: calc(50% + var(--w) / 2 + 14px); }
+.peek:active { opacity: .75; }
+@media (min-width: 760px) { .peek { display: none; } .holo-stage { margin: 0; padding: 0; overflow: visible; } .holo-track .holo-card { width: 100%; max-width: 300px; } }
+/* Reflet holo qui suit l'inclinaison */
+.holo-card.tilting { transition: transform .08s linear; }
+.holo-card .holo-shine { background-position: center, var(--bx, 50%) 50%; }
+@media (prefers-reduced-motion: reduce) { .holo-card { transform: none !important; } .holo-track { transition: none !important; } }

@@ -6,6 +6,7 @@ import { ago, fmtInt } from '../lib/format.js';
 import Icon from '../ui/icons.jsx';
 import { Segmented } from '../ui/bits.jsx';
 import { usePref } from '../lib/hooks.js';
+import { motionWanted, setMotionWanted, askMotion } from './CardSheet.jsx';
 
 const FIELD_HELP = {
   trend: 'Médiane des 7 derniers jours. Suit le marché sans les annonces isolées.',
@@ -27,6 +28,7 @@ export function Settings() {
       <section className="panel">
         <h2 className="sec">Apparence</h2>
         <ThemePicker />
+        <MotionToggle />
       </section>
 
       <section className="panel">
@@ -76,6 +78,27 @@ export function Settings() {
         <p className="muted small">PokeMonaca v0.2. Données des cartes : TCGdex. Prix : Cardmarket.</p>
       </section>
     </div>
+  );
+}
+
+/** Reflet holo qui suit l'inclinaison du téléphone (réglage propre à l'appareil). */
+function MotionToggle() {
+  const [on, setOn] = useState(motionWanted);
+  const [denied, setDenied] = useState(false);
+  const has = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches;
+  const flip = async (v) => {
+    setDenied(false);
+    if (v && !(await askMotion())) { setDenied(true); return; }
+    setMotionWanted(v); setOn(v);
+  };
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={on} onChange={(e) => flip(e.target.checked)} />
+      <span><strong>Effet holo au mouvement</strong>
+        <small>{denied ? "Accès aux capteurs refusé. Autorise « Mouvement et orientation » dans les réglages Safari, puis réessaie."
+          : has ? "Le reflet de la carte suit l'inclinaison du téléphone. L'iPhone demande une autorisation au premier toucher de la carte."
+          : 'Disponible sur téléphone. Sur ordinateur, le reflet suit la souris.'}</small></span>
+    </label>
   );
 }
 

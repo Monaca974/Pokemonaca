@@ -1,3 +1,4 @@
+import { bonusCount } from '../lib/order.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../lib/hooks.js';
 import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
@@ -121,7 +122,7 @@ export default function Dashboard({ idx, openCard }) {
             <div className="sets">
               {d.sets.map((s) => {
                 const st = idx?.[s.sid];
-                const total = (st?.cardCount?.total || 0) + (st?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
+                const total = (st?.cardCount?.total || 0) - bonusCount(s.sid) + (st?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
                 return (
                   <button key={s.sid} className="set-card started" onClick={() => go('set', s.sid)}>
                     <div className="set-card-logo"><Logo src={st?.logo} alt={st?.name || s.sid} /></div>

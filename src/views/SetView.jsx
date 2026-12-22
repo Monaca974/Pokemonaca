@@ -3,7 +3,7 @@ import { useAsync, go } from '../lib/hooks.js';
 import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
-import { orderKey, cmpOrder, displayNum, versionCat } from '../lib/order.js';
+import { orderKey, cmpOrder, displayNum, versionCat, isBonus } from '../lib/order.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
@@ -88,10 +88,15 @@ export default function SetView({ id, idx, openCard }) {
       return { c, t, d, vars, pe, unit, intl, e, q, value, cv, ownedVariants, partial, key: orderKey(id, children, c.g, c.localId) };
     });
     const owned = rows.filter((r) => r.q > 0);
-    const loaded = rows.filter((r) => r.vars);
+    const core = rows.filter((r) => !isBonus(r.c.id));
+    const loaded = core.filter((r) => r.vars);
+    const bonus = rows.filter((r) => isBonus(r.c.id));
     return {
       rows,
-      owned: owned.length,
+      total: core.length,
+      bonus: bonus.length,
+      bonusOwned: bonus.filter((r) => r.q > 0).length,
+      owned: owned.filter((r) => !isBonus(r.c.id)).length,
       copies: owned.reduce((s, r) => s + r.q, 0),
       value: owned.reduce((s, r) => s + r.value, 0),
       boosterValue: owned.reduce((s, r) => s + r.cv.boosterValue, 0),
@@ -100,7 +105,7 @@ export default function SetView({ id, idx, openCard }) {
       costedValue: owned.reduce((s, r) => s + r.cv.costedValue, 0),
       masterTotal: loaded.reduce((s, r) => s + r.vars.length, 0),
       masterOwned: loaded.reduce((s, r) => s + r.ownedVariants, 0),
-      masterReady: loaded.length === rows.length,
+      masterReady: loaded.length === core.length,
     };
   }, [set, details, cards, prices, settings]);
 
@@ -127,7 +132,7 @@ export default function SetView({ id, idx, openCard }) {
   }, [info, filter, version, sort, groups]);
 
   const meta = idx?.[id];
-  const total = info ? info.rows.length : 0;
+  const total = info ? info.total : 0;
   const isEn = set?.lang === 'en' || meta?.lang === 'en';
 
   const togglePick = (r) => {
@@ -147,7 +152,7 @@ export default function SetView({ id, idx, openCard }) {
           <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
         {info ? (
-          <div className="slab-grade" title="Cartes possédées"><strong>{pctDone(info.owned, info.rows.length)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.rows.length)}</small></div>
+          <div className="slab-grade" title="Cartes possédées"><strong>{pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small></div>
         ) : null}
       </header>
 
@@ -163,6 +168,7 @@ export default function SetView({ id, idx, openCard }) {
               <p><small>Master set</small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong></p>
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
             </div>
+            {info.bonus ? <p className="bonus-line"><span className="bonus-tag">Bonus</span> Mew R, G et B : {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}, hors pourcentage et hors master set</p> : null}
             <BoosterLine setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
           </section>
 
@@ -205,7 +211,7 @@ export default function SetView({ id, idx, openCard }) {
               ) : view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
-                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null}
+                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null} bonus={isBonus(r.c.id)}
                       picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c, rows.map((x) => x.c))} />
                   ))}
                 </div>

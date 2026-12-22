@@ -26,6 +26,13 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
   const [dir, setDir] = useState(0);
   const go = (c, d) => { if (c) { setDir(d); onNav(c); } };
+  // Précharge les images des cartes voisines pour un passage sans attente
+  useEffect(() => { for (const c of [prev, next]) if (c) { const im = new Image(); im.src = cardImage(c, 'high', idx); } }, [prev?.id, next?.id]);
+  const nav = {
+    prev: prev && ((sw) => go(prev, sw === true ? 0 : -1)), next: next && ((sw) => go(next, sw === true ? 0 : 1)),
+    prevImg: prev && cardImage(prev, 'low', idx), nextImg: next && cardImage(next, 'low', idx),
+    prevName: prev?.name, nextName: next?.name,
+  };
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.('input, textarea, select')) return;
@@ -41,9 +48,13 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {loading && !shown ? <Spinner label="Chargement de la carte" /> : null}
-      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir}
-        nav={{ prev: prev && (() => go(prev, -1)), next: next && (() => go(next, 1)) }} /> : null}
+      {loading && !shown && !error ? (
+        <div className="card-body"><div className="card-hero">
+          <Holo src={cardImage(cardRef, 'high', idx)} alt={cardRef.name} label={cardRef.name} nav={nav} dir={0} />
+          <Spinner label="Chargement de la carte" />
+        </div></div>
+      ) : null}
+      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir} nav={nav} /> : null}
     </Sheet>
   );
 }
@@ -73,9 +84,61 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
   );
 }
 
+// Effet holo au mouvement du téléphone : activé dans les réglages, autorisation iOS demandée au premier toucher
+const MOTION_KEY = 'pm-holo-motion';
+export const motionWanted = () => { try { return localStorage.getItem(MOTION_KEY) === '1'; } catch { return false; } };
+export const setMotionWanted = (on) => { try { localStorage.setItem(MOTION_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ } };
+let motionState = 'idle'; // idle | granted | denied
+export async function askMotion() {
+  const D = typeof window !== 'undefined' && window.DeviceOrientationEvent;
+  if (!D) { motionState = 'denied'; return false; }
+  if (typeof D.requestPermission !== 'function') { motionState = 'granted'; return true; }
+  try { motionState = (await D.requestPermission()) === 'granted' ? 'granted' : 'denied'; } catch { motionState = 'denied'; }
+  return motionState === 'granted';
+}
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a) => Math.max(-a, Math.min(a, v));
+
+function useTilt(ref) {
+  const [on, setOn] = useState(() => motionWanted() && motionState === 'granted' && !reduced());
+  useEffect(() => {
+    if (!on) return;
+    let b0 = null, g0 = null, raf = 0, last = null;
+    const paint = () => {
+      raf = 0; const el = ref.current; if (!el || !last) return;
+      const { beta, gamma } = last;
+      b0 += (beta - b0) * 0.015; g0 += (gamma - g0) * 0.015; // recentre doucement sur la position de la main
+      const rx = clamp(-(beta - b0) * 0.6, 14), ry = clamp((gamma - g0) * 0.7, 18);
+      el.style.setProperty('--rx', `${rx}deg`);
+      el.style.setProperty('--ry', `${ry}deg`);
+      el.style.setProperty('--mx', `${50 + ry * 2.6}%`);
+      el.style.setProperty('--my', `${50 - rx * 3.2}%`);
+      el.style.setProperty('--bx', `${50 + ry * 2.2}%`);
+    };
+    const h = (e) => {
+      if (e.beta == null || e.gamma == null) return;
+      if (b0 == null) { b0 = e.beta; g0 = e.gamma; }
+      last = e; if (!raf) raf = requestAnimationFrame(paint);
+    };
+    window.addEventListener('deviceorientation', h);
+    ref.current?.classList.add('tilting');
+    return () => { window.removeEventListener('deviceorientation', h); if (raf) cancelAnimationFrame(raf); ref.current?.classList.remove('tilting'); };
+  }, [on]);
+  // Premier toucher : geste requis par iOS pour autoriser les capteurs
+  const arm = () => {
+    if (on || !motionWanted() || reduced() || motionState === 'denied') return;
+    askMotion().then((ok) => ok && setOn(true));
+  };
+  return { on, arm };
+}
+
+/** Carte au centre, cartes voisines visibles sur les côtés ; glisser pour passer de l'une à l'autre. */
 function Holo({ src, alt, label, nav, dir }) {
   const ref = useRef(null);
+  const track = useRef(null);
+  const tilt = useTilt(ref);
   const move = (e) => {
+    if (tilt.on || e.pointerType === 'touch') return;
     const el = ref.current; if (!el) return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -83,24 +146,55 @@ function Holo({ src, alt, label, nav, dir }) {
     el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`);
     el.style.setProperty('--mx', `${x * 100}%`);
     el.style.setProperty('--my', `${y * 100}%`);
+    el.style.setProperty('--bx', `${x * 100}%`);
   };
-  const leave = () => { const el = ref.current; if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
-  // Glisser à gauche / à droite sur la carte : carte suivante / précédente
+  const leave = () => { const el = ref.current; if (el && !tilt.on) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
+  // Glisser : la rangée suit le doigt, puis passe à la carte voisine si le geste est assez long
   const t0 = useRef(null);
-  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY }; };
+  const setX = (x, anim) => { const t = track.current; if (!t) return; t.style.transition = anim ? 'transform .2s ease-out' : 'none'; t.style.transform = x ? `translateX(${x}px)` : ''; };
+  const ts = (e) => { tilt.arm(); const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
+  const tm = (e) => {
+    const a = t0.current; if (!a) return;
+    const t = e.touches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
+    if (a.h == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) a.h = Math.abs(dx) > Math.abs(dy);
+    if (!a.h) return;
+    const edge = (dx < 0 && !nav?.next) || (dx > 0 && !nav?.prev);
+    setX(edge ? dx * 0.25 : dx);
+  };
   const te = (e) => {
-    const a = t0.current; t0.current = null; if (!a) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) nav?.next?.(); else nav?.prev?.(); }
+    const a = t0.current; t0.current = null; if (!a || !a.h) return;
+    const dx = e.changedTouches[0].clientX - a.x;
+    const w = ref.current?.offsetWidth || 260;
+    const go = dx < 0 ? nav?.next : nav?.prev;
+    if (Math.abs(dx) > 50 && go) {
+      setX(dx < 0 ? -(w + 14) : w + 14, true);
+      setTimeout(() => go(true), 190);
+    } else setX(0, true);
+  };
+  const peek = (side) => {
+    const img = side < 0 ? nav?.prevImg : nav?.nextImg;
+    const act = side < 0 ? nav?.prev : nav?.next;
+    if (!act) return null;
+    return (
+      <button className={`peek ${side < 0 ? 'l' : 'r'}`} onClick={() => act()} aria-label={side < 0 ? 'Carte précédente' : 'Carte suivante'} tabIndex={-1}>
+        <CardImg src={img} alt="" label={side < 0 ? nav.prevName : nav.nextName} />
+      </button>
+    );
   };
   return (
     <div className="holo-nav">
-      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={nav.prev} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
-      <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave} onTouchStart={ts} onTouchEnd={te}>
-        <CardImg src={src} alt={alt} label={label} eager className="big" />
-        <div className="holo-shine" />
+      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={() => nav.prev?.()} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
+      <div className="holo-stage">
+        <div className="holo-track" ref={track} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setX(0, true); }}>
+          {peek(-1)}
+          <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave}>
+            <CardImg src={src} alt={alt} label={label} eager className="big" />
+            <div className="holo-shine" />
+          </div>
+          {peek(1)}
+        </div>
       </div>
-      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={nav.next} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
+      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={() => nav.next?.()} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
     </div>
   );
 }
