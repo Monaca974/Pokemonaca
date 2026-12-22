@@ -1391,3 +1391,49 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .coll-open-set { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 4px; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; font-size: 14px; }
 .hint-cell { display: grid; gap: 4px; align-content: start; }
 .sealed-sum.two { grid-template-columns: repeat(2, 1fr); }
+
+/* Holo simulé : couches qui suivent l'inclinaison (--bx, --my) et se limitent à la zone qui brille sur la vraie carte */
+.holo-card { --ax: 8%; --ay: 10.5%; --aw: 84%; --ah: 41%; }
+.holo-card.era-classic { --ax: 9%; --ay: 11%; --aw: 82%; --ah: 35%; }
+.holo-card.era-mid { --ax: 8%; --ay: 11%; --aw: 84%; --ah: 40%; }
+.holo-card .fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5;
+  background-image:
+    repeating-linear-gradient(110deg, rgba(255, 0, 140, .55) 0%, rgba(255, 200, 0, .5) 7%, rgba(0, 255, 160, .5) 14%, rgba(0, 170, 255, .55) 21%, rgba(170, 0, 255, .55) 28%, rgba(255, 0, 140, .55) 35%),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .25) 0 2px, transparent 2px 6px);
+  background-size: 400% 400%, 100% 100%; background-position: var(--bx, 50%) var(--my, 50%), center;
+  transition: background-position .08s linear; }
+/* holo classique : seulement la fenêtre de l'illustration */
+.fx-holo .fx { clip-path: inset(var(--ay) calc(100% - var(--ax) - var(--aw)) calc(100% - var(--ay) - var(--ah)) var(--ax) round 1.5%); opacity: .6; }
+/* reverse : toute la carte sauf l'illustration */
+.fx-reverse .fx { opacity: .4;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 100%, var(--aw) var(--ah); mask-size: 100% 100%, var(--aw) var(--ah);
+  -webkit-mask-position: 0 0, var(--ax) var(--ay); mask-position: 0 0, var(--ax) var(--ay);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-composite: xor; mask-composite: exclude; }
+/* full art, illustration rare, ultra rare : toute la carte, avec une texture fine */
+.fx-full .fx { opacity: .45;
+  background-image:
+    repeating-linear-gradient(110deg, rgba(255, 0, 140, .5) 0%, rgba(255, 200, 0, .45) 7%, rgba(0, 255, 160, .45) 14%, rgba(0, 170, 255, .5) 21%, rgba(170, 0, 255, .5) 28%, rgba(255, 0, 140, .5) 35%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .18) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 3px); background-size: 400% 400%, 100% 100%, 100% 100%; }
+/* dorées : paillettes et reflet doré */
+.fx-gold .fx, .fx-glitter .fx { mix-blend-mode: overlay; opacity: .75;
+  background-image:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 80%, #fff 0 .8px, transparent 1.3px),
+    linear-gradient(115deg, transparent 20%, rgba(255, 226, 140, .9) var(--bx, 50%), transparent 80%);
+  background-size: 9px 9px, 13px 13px, 7px 7px, 100% 100%; background-position: var(--bx, 50%) var(--my, 50%), calc(var(--bx, 50%) * -1) var(--my, 50%), center, center; }
+.fx-glitter .fx { background-image:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 80%, #fff 0 .8px, transparent 1.3px),
+    linear-gradient(115deg, transparent 20%, rgba(220, 235, 255, .9) var(--bx, 50%), transparent 80%); }
+/* collection classique 30 ans : la bordure dorée tout autour */
+.fx-border .fx { mix-blend-mode: color-dodge; opacity: 1;
+  background-image: linear-gradient(115deg, rgba(255, 220, 120, .25) 0%, rgba(255, 245, 200, .9) calc(var(--bx, 50%) - 10%), rgba(255, 200, 60, 1) var(--bx, 50%), rgba(255, 245, 200, .7) calc(var(--bx, 50%) + 10%), rgba(255, 220, 120, .25) 100%);
+  background-size: 100% 100%;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 100%, 88% 91.5%; mask-size: 100% 100%, 88% 91.5%; -webkit-mask-position: 0 0, center; mask-position: 0 0, center;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-composite: xor; mask-composite: exclude; }
+/* communes : seulement le léger reflet blanc */
+.holo-card.fx-lustre .holo-shine { opacity: .22; }
+@media (prefers-reduced-motion: reduce) { .holo-card .fx { transition: none; } }
