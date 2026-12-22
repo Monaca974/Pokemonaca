@@ -1126,3 +1126,22 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .promo-badge { position: absolute; top: 8px; right: 8px; font-style: normal; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line2); }
 .promo-badge.on { background: var(--red); border-color: var(--red); color: #fff; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; }
 .input { width: 100%; min-height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); font-size: 16px; margin-top: 10px; }
+
+/* Cartes gradées */
+.span3 { grid-column: 1 / -1; }
+.field .link-out { margin-left: 8px; font-size: 12px; }
+.mini-slab { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px 6px 0 0; background: var(--surface); border: 1px solid var(--line2); border-top: 3px solid var(--red); font-family: var(--f-num); }
+.mini-slab b { font-size: 11px; font-weight: 700; color: var(--muted); }
+.mini-slab strong { font-size: 17px; line-height: 1; }
+.graded-entry { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line2); text-align: left; color: var(--ink); cursor: pointer; }
+.graded-entry > span:nth-child(2) { display: grid; gap: 2px; }
+.graded-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.graded-list li { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line2); }
+.graded-card { display: grid; padding: 6px; border-radius: 10px; background: linear-gradient(180deg, #eef0f3, #d9dde3); border: 1px solid var(--line2); cursor: pointer; }
+.graded-card .mini-slab { border-radius: 4px; margin-bottom: 6px; justify-content: space-between; }
+.graded-card .cimg { border-radius: 6px; }
+.graded-info { display: grid; gap: 4px; min-width: 0; }
+.graded-val { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.graded-val strong { font: 700 20px var(--f-num); }
+.graded-sum .set-sum-row { justify-content: flex-start; gap: 28px; }
+[data-theme="dark"] .graded-card { background: linear-gradient(180deg, #2b2f36, #1d2026); }

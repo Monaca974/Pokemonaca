@@ -332,6 +332,15 @@ function CardBody({ card, entry, idx, nav, dir }) {
   );
 }
 
+/** Lien de vérification du certificat sur le site de la société de gradation, quand il existe. */
+export function certUrl(gc, n) {
+  const id = String(n || '').trim();
+  if (!/^[\w-]{5,}$/.test(id)) return null;
+  if (gc === 'PSA') return `https://www.psacard.com/cert/${id}`;
+  if (gc === 'CGC') return `https://www.cgccards.com/certlookup/${id}/`;
+  return null;
+}
+
 function CopyForm({ card, variant, copy, onClose }) {
   const [c, setC] = useState({ cond: 'NM', ...copy });
   const [graded, setGraded] = useState(!!copy.gc);
@@ -343,6 +352,8 @@ function CopyForm({ card, variant, copy, onClose }) {
       bp: c.bp !== '' && c.bp != null && +c.bp >= 0 ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
       gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
       gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
+      gcn: graded && c.gcn ? String(c.gcn).trim() : undefined,
+      gd: graded && c.gp ? (+c.gp === +copy.gp && copy.gd ? copy.gd : new Date().toLocaleDateString('fr-CA')) : undefined,
     };
     saveCopy(card, variant, out);
     onClose();
@@ -373,6 +384,10 @@ function CopyForm({ card, variant, copy, onClose }) {
           <label className="field"><span>Valeur (€)</span>
             <input type="number" inputMode="decimal" min="0" step="0.01" value={c.gp || ''} onChange={up('gp')} placeholder="Prix gradée" />
           </label>
+          <label className="field span3"><span>N° de certificat {certUrl(c.gc || 'PSA', c.gcn) ? <a className="link-out" href={certUrl(c.gc || 'PSA', c.gcn)} target="_blank" rel="noreferrer">Vérifier <Icon name="external" size={12} /></a> : null}</span>
+            <input value={c.gcn || ''} onChange={up('gcn')} placeholder="Ex. 84512367" inputMode="numeric" autoComplete="off" />
+          </label>
+          <p className="muted small span3">Sans valeur saisie, la carte est comptée au prix de la carte brute.</p>
         </div>
       )}
       <div className="grid2">
