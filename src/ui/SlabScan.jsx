@@ -16,6 +16,8 @@ export default function SlabScan({ file, onDone, onCancel }) {
   const view = useRef(null);
   const box = useRef(null);
   const drag = useRef(null);
+  const loupe = useRef(null);
+  const [lp, setLp] = useState(null); // position de la loupe (en % du cadre)
 
   useEffect(() => {
     let off = false;
@@ -40,9 +42,28 @@ export default function SlabScan({ file, onDone, onCancel }) {
     const r = box.current.getBoundingClientRect();
     return [Math.max(0, Math.min(src.width, ((e.clientX - r.left) / r.width) * src.width)), Math.max(0, Math.min(src.height, ((e.clientY - r.top) / r.height) * src.height))];
   };
-  const down = (i) => (e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = i; };
-  const move = (e) => { if (drag.current == null) return; const p = toImg(e); setQuad((q) => q.map((pt, j) => (j === drag.current ? p : pt))); };
-  const up = () => { drag.current = null; };
+  // Loupe : zoom ×3 autour du coin qu'on déplace, affichée au-dessus du doigt pour viser juste
+  const drawLoupe = ([x, y]) => {
+    const c = loupe.current; if (!c) return;
+    const S = 120, z = 3, r = S / z / 2;
+    c.width = S; c.height = S;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+    g.drawImage(src, x - r, y - r, r * 2, r * 2, 0, 0, S, S);
+    g.strokeStyle = '#c41e2f'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke();
+  };
+  const down = (i) => (e) => {
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = i;
+    const p = quad[i]; setLp([(p[0] / src.width) * 100, (p[1] / src.height) * 100]); requestAnimationFrame(() => drawLoupe(p));
+  };
+  const move = (e) => {
+    if (drag.current == null) return;
+    const p = toImg(e);
+    setQuad((q) => q.map((pt, j) => (j === drag.current ? p : pt)));
+    setLp([(p[0] / src.width) * 100, (p[1] / src.height) * 100]); drawLoupe(p);
+  };
+  const up = () => { drag.current = null; setLp(null); };
 
   const run = async () => {
     setStep('work');
@@ -81,6 +102,7 @@ export default function SlabScan({ file, onDone, onCancel }) {
         <svg className="scan-frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <polygon points={pts} />
         </svg>
+        {lp ? <canvas ref={loupe} className="scan-loupe" style={{ left: `${lp[0]}%`, top: `${lp[1]}%` }} aria-hidden="true" /> : null}
         {quad.map(([x, y], i) => (
           <button key={i} type="button" className="scan-handle" style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }}
             onPointerDown={down(i)} aria-label={`Coin ${NAMES[i]}`} />

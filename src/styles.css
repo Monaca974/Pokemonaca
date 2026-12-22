@@ -1357,3 +1357,4 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 .slab-case.is-photo { aspect-ratio: 3.15 / 5.25; padding: 0; background: #e9ecf0; border: 1px solid rgba(120, 128, 140, .45); border-radius: 4.5% / 2.8%; overflow: hidden; }
 .slab-case.is-photo img { width: 100%; height: 100%; object-fit: cover; }
 .slab-case.is-photo .slab-gloss { opacity: .55; }
+.scan-loupe { position: absolute; width: 120px; height: 120px; margin: -170px 0 0 -60px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); pointer-events: none; z-index: 3; }

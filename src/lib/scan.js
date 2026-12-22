@@ -1,6 +1,8 @@
 // « Scan » d'une photo de boîtier gradé, entièrement dans le navigateur :
 // repérage des 4 coins, redressement en perspective, lumière neutre et netteté, aux proportions des boîtiers dessinés.
 
+import { houghQuad } from './quad.js';
+
 export const SLAB_RATIO = 3.15 / 5.25; // largeur / hauteur, comme le boîtier dessiné
 export const OUT_H = 1400;
 export const OUT_W = Math.round(OUT_H * SLAB_RATIO);
@@ -23,7 +25,7 @@ export async function loadImage(file, max = 1800) {
  * Méthode : couleur du fond estimée sur les bords, seuil automatique, plus grande zone qui s'en distingue,
  * puis ses points extrêmes dans les quatre directions diagonales. Renvoie null si rien de net n'est trouvé.
  */
-export function detectQuad(canvas) {
+function componentQuad(canvas) {
   const S = 320;
   const k = Math.min(1, S / Math.max(canvas.width, canvas.height));
   const w = Math.max(8, Math.round(canvas.width * k)), h = Math.max(8, Math.round(canvas.height * k));
@@ -97,6 +99,35 @@ export function detectQuad(canvas) {
   }
   const up = ([x, y]) => [(x + 0.5) / k, (y + 0.5) / k];
   return [up(tl), up(tr), up(brp), up(bl)];
+}
+
+// Un cadre est plausible s'il a des proportions de boîtier et ne colle pas aux bords de la photo
+function plausible(q, W, H) {
+  if (!q) return false;
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const s1 = (d(q[0], q[1]) + d(q[2], q[3])) / 2, s2 = (d(q[1], q[2]) + d(q[3], q[0])) / 2;
+  const r = Math.min(s1, s2) / Math.max(s1, s2);
+  const m = Math.min(W, H) * 0.01;
+  const hug = q.filter(([x, y]) => x < m || y < m || x > W - m || y > H - m).length;
+  return r > 0.48 && r < 0.72 && hug < 2;
+}
+
+/**
+ * Coins du boîtier. Deux méthodes : la zone qui se détache du fond (photo sur fond uni),
+ * puis les bords droits de l'image (fond chargé). Renvoie null si aucune ne donne un cadre plausible.
+ */
+export function detectQuad(canvas) {
+  const W = canvas.width, H = canvas.height;
+  const a = componentQuad(canvas);
+  if (plausible(a, W, H)) return a;
+  const S = 320, k = Math.min(1, S / Math.max(W, H));
+  const w = Math.round(W * k), h = Math.round(H * k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, 0, 0, w, h);
+  const q = houghQuad(g.getImageData(0, 0, w, h).data, w, h);
+  const b = q && q.map(([x, y]) => [Math.max(0, Math.min(W, x / k)), Math.max(0, Math.min(H, y / k))]);
+  if (b) return b;
+  return a;
 }
 
 /** Cadre par défaut quand la détection échoue : un rectangle aux proportions du boîtier, centré. */
