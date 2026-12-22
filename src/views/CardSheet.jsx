@@ -5,7 +5,7 @@ import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
@@ -277,7 +277,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
                   {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
                   {askDrop?.v.key === v.key ? (
                     <div className="drop-ask" role="alertdialog" aria-label="Confirmer le retrait">
-                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${c.gn || ''}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
+                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${gradeInfo(c).shown}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
                       <div className="row-end">
                         <button className="btn small ghost" onClick={() => setAskDrop(null)}>Garder</button>
                         <button className="btn small danger" onClick={() => { setQty(card, askDrop.v, askDrop.n); setAskDrop(null); }}>Retirer</button>
@@ -302,7 +302,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
                       {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
                       {copies.map((c) => (
                         <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
-                          <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
+                          <span>{c.gc ? `${c.gc} ${gradeInfo(c).shown}${gradeInfo(c).w ? ` ${gradeInfo(c).w}` : ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
                           <span className="muted">
                             <CopyOrigin c={c} value={copyValue(c, unit, settings)} />{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
                           </span>
@@ -362,12 +362,26 @@ function CopyForm({ card, variant, copy, onClose }) {
   const [c, setC] = useState({ cond: 'NM', ...copy });
   const [graded, setGraded] = useState(!!copy.gc);
   const up = (k) => (e) => setC({ ...c, [k]: e.target.value });
+  const gc = c.gc || 'PSA';
+  const scale = GRADE_SCALES[gc];
+  const defG = (sc) => sc.find((g) => g.k === '10') || sc[0]; // par défaut : le 10 simple (Gem Mint)
+  const gk = scale ? (c.gn || c.gk ? gradeInfo({ ...c, gc }).k : defG(scale).k) : '';
+  // Changer de société garde la note si elle existe dans la nouvelle échelle, sinon prend la plus proche
+  const setCompany = (e) => {
+    const next = e.target.value, sc = GRADE_SCALES[next];
+    if (!sc) { setC({ ...c, gc: next, gk: undefined }); return; }
+    const cur = c.gn || c.gk ? gradeInfo({ ...c, gc }).n : 10;
+    const pick = sc.find((g) => g.k === gk) || [...sc].filter((g) => !g.l || g.l === 'silver').sort((a, b) => Math.abs(a.n - cur) - Math.abs(b.n - cur))[0] || defG(sc);
+    setC({ ...c, gc: next, gk: pick.k, gn: pick.k === '10+' ? '10+' : String(pick.n) });
+  };
+  const setGrade = (e) => { const g = scale.find((x) => x.k === e.target.value); setC({ ...c, gk: g.k, gn: g.k === '10+' ? '10+' : String(g.n) }); };
   const save = (e) => {
     e.preventDefault();
     const out = {
       id: c.id, cond: graded ? null : c.cond, note: c.note?.trim() || undefined,
       bp: c.bp !== '' && c.bp != null && +c.bp >= 0 ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
-      gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
+      gc: graded ? gc : undefined, gn: graded ? (scale ? (gk === '10+' ? '10+' : String(scale.find((g) => g.k === gk).n)) : c.gn || undefined) : undefined,
+      gk: graded && scale ? gk : undefined,
       gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
       gcn: graded && c.gcn ? String(c.gcn).trim() : undefined,
       gd: graded && c.gp ? (+c.gp === +copy.gp && copy.gd ? copy.gd : new Date().toLocaleDateString('fr-CA')) : undefined,
@@ -393,10 +407,14 @@ function CopyForm({ card, variant, copy, onClose }) {
       ) : (
         <div className="grid3">
           <label className="field"><span>Société</span>
-            <select value={c.gc || 'PSA'} onChange={up('gc')}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
+            <select value={gc} onChange={setCompany}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
           </label>
           <label className="field"><span>Note</span>
-            <input value={c.gn || ''} onChange={up('gn')} placeholder="10" inputMode="decimal" />
+            {scale ? (
+              <select value={gk} onChange={setGrade}>
+                {scale.map((g) => <option key={g.k} value={g.k}>{g.k === '10+' ? '10+' : String(g.n).replace('.', ',')}{g.w ? ` · ${g.w}` : ''}{g.l === 'black' ? ' (Black Label)' : g.l === 'gold' && g.n >= 10 ? ' (Gold Label)' : ''}</option>)}
+              </select>
+            ) : <input value={c.gn || ''} onChange={up('gn')} placeholder="10" inputMode="decimal" />}
           </label>
           <label className="field"><span>Valeur (€)</span>
             <input type="number" inputMode="decimal" min="0" step="0.01" value={c.gp || ''} onChange={up('gp')} placeholder="Prix gradée" />

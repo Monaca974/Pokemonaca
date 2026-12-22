@@ -1358,3 +1358,15 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 .slab-case.is-photo img { width: 100%; height: 100%; object-fit: cover; }
 .slab-case.is-photo .slab-gloss { opacity: .55; }
 .scan-loupe { position: absolute; width: 120px; height: 120px; margin: -170px 0 0 -60px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); pointer-events: none; z-index: 3; }
+
+/* Étiquettes spéciales : dorée, noire, argentée */
+.slab-label.lbl-gold { background: linear-gradient(135deg, #f6e3a1 0%, #d9b553 38%, #f3dc8e 55%, #b8902e 100%); border-color: #a07a22; border-top-color: #8a6516; color: #2a1e05; }
+.slab-label.lbl-gold .sl-set, .slab-label.lbl-gold .sl-var, .slab-label.lbl-gold .sl-word { color: #4a3610; }
+.slab-label.lbl-gold .sl-foot { border-top-color: rgba(60, 40, 5, .35); }
+.slab-label.lbl-gold .sl-foot b { color: #5a3e08; }
+.slab-label.lbl-black { background: linear-gradient(135deg, #1c1c1e 0%, #050506 60%, #232325 100%); border-color: #000; border-top-color: #c9a646; color: #e9cd7a; }
+.slab-label.lbl-black .sl-set, .slab-label.lbl-black .sl-var, .slab-label.lbl-black .sl-word { color: #c8ad62; }
+.slab-label.lbl-black .sl-foot { border-top-color: rgba(233, 205, 122, .35); }
+.slab-label.lbl-black .sl-foot b { color: #e9cd7a; }
+.slab-label.lbl-silver { background: linear-gradient(135deg, #f1f3f5 0%, #c9ced4 45%, #eef0f2 60%, #aab0b8 100%); border-color: #8d939b; border-top-color: #6f757d; }
+.slab-label.lbl-silver .sl-foot b { color: #3a4049; }

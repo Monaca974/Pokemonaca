@@ -1,7 +1,7 @@
 // Cartes gradées : chaque exemplaire dans son boîtier (dessiné par l'app, ou ta propre photo du boîtier).
 import { useMemo, useRef, useState } from 'react';
 import { useApp, settingsOf, uploadSlabPhoto, removeSlabPhoto, slabPhotoUrl } from '../lib/store.js';
-import { copyValue, unitPrice, paidOf } from '../lib/value.js';
+import { copyValue, unitPrice, paidOf, gradeInfo } from '../lib/value.js';
 import { typeOfKey } from '../lib/variants.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
@@ -12,22 +12,6 @@ import { go } from '../lib/hooks.js';
 import SlabScan from '../ui/SlabScan.jsx';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-
-// Mentions usuelles des notes de gradation
-export function gradeWord(n) {
-  const g = parseFloat(String(n ?? '').replace(',', '.'));
-  if (!(g > 0)) return '';
-  if (g >= 9.5) return 'Gem Mint';
-  if (g >= 9) return 'Mint';
-  if (g >= 8) return 'NM-Mint';
-  if (g >= 7) return 'Near Mint';
-  if (g >= 6) return 'EX-MT';
-  if (g >= 5) return 'Excellent';
-  if (g >= 4) return 'VG-EX';
-  if (g >= 3) return 'Very Good';
-  if (g >= 2) return 'Good';
-  return 'Poor';
-}
 
 /** Tous les exemplaires gradés de la collection. */
 export function useGraded() {
@@ -66,21 +50,22 @@ const tileOf = (r) => ({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img, 
 export function Slab({ r, idx, big }) {
   const photo = slabPhotoUrl(r.id, r.c);
   const st = idx?.[r.e.s];
+  const g = gradeInfo(r.c);
   const yr = st?.releaseDate ? String(st.releaseDate).slice(0, 4) : '';
   if (photo) {
-    return <figure className={`slab-case is-photo ${big ? 'big' : ''}`}><img src={photo} alt={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`} /><i className="slab-gloss" aria-hidden="true" /></figure>;
+    return <figure className={`slab-case is-photo ${big ? 'big' : ''}`}><img src={photo} alt={`${r.e.n}, ${r.c.gc} ${g.shown}`} /><i className="slab-gloss" aria-hidden="true" /></figure>;
   }
   return (
-    <figure className={`slab-case ${big ? 'big' : ''}`} aria-label={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`}>
-      <div className="slab-label">
+    <figure className={`slab-case ${big ? 'big' : ''}`} aria-label={`${r.e.n}, ${r.c.gc} ${g.shown} ${g.w}`}>
+      <div className={`slab-label ${g.l ? `lbl-${g.l}` : ''}`}>
         <div className="sl-main">
           <span className="sl-set">{[yr, st?.name || r.e.s].filter(Boolean).join(' ')}</span>
           <strong className="sl-name">{r.e.n}</strong>
           <span className="sl-var">{[r.e.vl?.[r.c.vk], `#${r.e.l}`].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="sl-grade">
-          <span className="sl-word">{gradeWord(r.c.gn)}</span>
-          <strong>{r.c.gn || '–'}</strong>
+          <span className="sl-word">{g.w}</span>
+          <strong>{g.shown}</strong>
         </div>
         <div className="sl-foot"><b>{r.c.gc}</b>{r.c.gcn ? <span>{r.c.gcn}</span> : null}</div>
       </div>
@@ -97,7 +82,7 @@ export default function Graded({ idx, openCard }) {
   const [sort, setSort] = useState('value');
   const [open, setOpen] = useState(null); // exemplaire affiché en grand
   const rows = useMemo(() => [...all].sort((a, b) => (sort === 'grade'
-    ? (parseFloat(b.c.gn) || 0) - (parseFloat(a.c.gn) || 0) || b.value - a.value
+    ? gradeInfo(b.c).n - gradeInfo(a.c).n || b.value - a.value
     : sort === 'grader' ? a.c.gc.localeCompare(b.c.gc) || b.value - a.value
       : b.value - a.value)), [all, sort]);
   const total = all.reduce((s, r) => s + r.value, 0);
@@ -134,7 +119,7 @@ export default function Graded({ idx, openCard }) {
           <ul className="slab-grid">
             {rows.map((r) => (
               <li key={`${r.id}-${r.c.id}`}>
-                <button className="slab-btn" onClick={() => setOpen(`${r.id}:${r.c.id}`)} aria-label={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}, ${fmtEur(r.value)}`}>
+                <button className="slab-btn" onClick={() => setOpen(`${r.id}:${r.c.id}`)} aria-label={`${r.e.n}, ${r.c.gc} ${gradeInfo(r.c).shown}, ${fmtEur(r.value)}`}>
                   <Slab r={r} idx={idx} />
                   <span className="slab-val"><strong>{r.value ? fmtEur(r.value) : '—'}</strong><small className="muted">{r.manual ? 'valeur saisie' : 'prix carte brute'}</small></span>
                 </button>
@@ -167,7 +152,7 @@ function SlabViewer({ r, idx, onClose, onCard }) {
         <div className="slab-stage"><Slab r={r} idx={idx} big /></div>
         <dl className="slab-facts">
           <div><dt>Société</dt><dd>{r.c.gc}</dd></div>
-          <div><dt>Note</dt><dd>{r.c.gn || '–'} <small className="muted">{gradeWord(r.c.gn)}</small></dd></div>
+          <div><dt>Note</dt><dd>{gradeInfo(r.c).shown} <small className="muted">{gradeInfo(r.c).w}{gradeInfo(r.c).l === 'black' ? ' · Black Label' : gradeInfo(r.c).l === 'gold' ? ' · Gold Label' : ''}</small></dd></div>
           <div><dt>Certificat</dt><dd>{r.c.gcn || '–'}{url ? <> · <a className="link-out" href={url} target="_blank" rel="noreferrer">vérifier <Icon name="external" size={12} /></a></> : null}</dd></div>
           <div><dt>Valeur</dt><dd>{r.value ? fmtEur(r.value) : '—'} <small className="muted">{r.manual ? `saisie${r.c.gd ? ` le ${fmtDate(r.c.gd)}` : ''}` : 'prix de la carte brute'}</small></dd></div>
           {r.paid != null ? <div><dt>Payée</dt><dd>{fmtEur(r.paid)}</dd></div> : null}
