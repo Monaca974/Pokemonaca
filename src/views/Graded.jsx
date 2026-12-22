@@ -9,6 +9,7 @@ import { CardImg, Segmented, Sheet } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { certUrl } from './CardSheet.jsx';
 import { go } from '../lib/hooks.js';
+import SlabScan from '../ui/SlabScan.jsx';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
@@ -67,7 +68,7 @@ export function Slab({ r, idx, big }) {
   const st = idx?.[r.e.s];
   const yr = st?.releaseDate ? String(st.releaseDate).slice(0, 4) : '';
   if (photo) {
-    return <figure className={`slab-case is-photo ${big ? 'big' : ''}`}><img src={photo} alt={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`} /></figure>;
+    return <figure className={`slab-case is-photo ${big ? 'big' : ''}`}><img src={photo} alt={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`} /><i className="slab-gloss" aria-hidden="true" /></figure>;
   }
   return (
     <figure className={`slab-case ${big ? 'big' : ''}`} aria-label={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`}>
@@ -151,14 +152,15 @@ export default function Graded({ idx, openCard }) {
 function SlabViewer({ r, idx, onClose, onCard }) {
   const file = useRef(null);
   const [busy, setBusy] = useState('');
+  const [scanFile, setScanFile] = useState(null);
   const url = certUrl(r.c.gc, r.c.gcn);
   const photo = slabPhotoUrl(r.id, r.c);
-  const pick = async (e) => {
-    const f = e.target.files?.[0]; e.target.value = '';
-    if (!f) return;
-    setBusy('Envoi de la photo…');
-    try { await uploadSlabPhoto(r.id, r.c.id, f); setBusy(''); } catch (err) { setBusy(err.message || 'Envoi impossible'); }
+  const pick = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setScanFile(f); };
+  const save = async (blob) => {
+    setScanFile(null); setBusy('Envoi du scan…');
+    try { await uploadSlabPhoto(r.id, r.c.id, blob, true); setBusy(''); } catch (err) { setBusy(err.message || 'Envoi impossible'); }
   };
+  if (scanFile) return <Sheet onClose={() => setScanFile(null)} title="Scanner le boîtier"><SlabScan file={scanFile} onDone={save} onCancel={() => setScanFile(null)} /></Sheet>;
   return (
     <Sheet onClose={onClose} title={r.e.n}>
       <div className="slab-viewer">
@@ -176,7 +178,7 @@ function SlabViewer({ r, idx, onClose, onCard }) {
           {photo ? <button className="btn ghost" onClick={() => removeSlabPhoto(r.id, r.c.id)}><Icon name="trash" size={16} /> Retirer la photo</button> : null}
           <button className="btn primary" onClick={onCard}>Voir la fiche de la carte</button>
         </div>
-        {busy ? <p className="muted small">{busy}</p> : <p className="muted small">Une photo de face, boîtier bien droit, rend le mieux. Sans photo, l'app dessine le boîtier avec les infos saisies.</p>}
+        {busy ? <p className="muted small">{busy}</p> : <p className="muted small">Ta photo est redressée et mise en lumière comme un scan. Meilleur résultat : lumière du jour, sans flash, boîtier posé sur un fond uni et sombre.</p>}
       </div>
     </Sheet>
   );

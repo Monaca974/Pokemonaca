@@ -590,8 +590,8 @@ async function shrink(file, max) {
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
 }
 /** Envoie la photo (ou le scan) d'un boîtier gradé, rattachée à l'exemplaire. */
-export async function uploadSlabPhoto(cardId, copyId, file) {
-  const blob = await shrink(file, 1400);
+export async function uploadSlabPhoto(cardId, copyId, file, ready = false) {
+  const blob = ready ? file : await shrink(file, 1400);
   const res = await fetch(`/api/photo?id=${encodeURIComponent(slabKey(cardId, copyId))}`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-pm-key': S.key || '' }, body: blob });
   if (!res.ok) throw new Error('Envoi de la photo impossible');
   mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) c.ph = Date.now(); return e; });
