@@ -139,10 +139,35 @@ function baseEntry(card) {
   return { ...metaOf(card), q: {}, vt: {}, vl: {}, c: [], mp: {} };
 }
 
+// ---------- Annuler ----------
+// Garde l'état d'avant des cartes modifiées : les gestes rapprochés (ou sur la même carte) forment un seul « Annuler ».
+const qtyTotal = (e) => Object.values(e?.q || {}).reduce((s, n) => s + (n > 0 ? n : 0), 0);
+function recordUndo(id, name) {
+  const prev = S.coll.cards[id] ? structuredClone(S.coll.cards[id]) : null;
+  const now = Date.now(), u = S.undo;
+  let rec;
+  if (u && now - u.last < 5000 && (now - u.last < 1500 || (u.ids.length === 1 && u.ids[0] === id))) {
+    rec = { ...u, last: now, prev: { ...u.prev }, names: { ...u.names } };
+    if (!(id in rec.prev)) { rec.prev[id] = prev; rec.ids = [...u.ids, id]; rec.names[id] = name; }
+  } else rec = { last: now, prev: { [id]: prev }, ids: [id], names: { [id]: name } };
+  S = { ...S, undo: rec };
+}
+/** Écart de quantité depuis le début du geste en cours (pour le bandeau). */
+export function undoDelta(u) {
+  return u ? u.ids.reduce((s, id) => s + qtyTotal(S.coll.cards[id]) - qtyTotal(u.prev[id]), 0) : 0;
+}
+export function clearUndo() { if (S.undo) { S = { ...S, undo: null }; emit(); } }
+export function undoLast() {
+  const u = S.undo; if (!u) return;
+  S = { ...S, undo: null };
+  mutateMany('cards', u.ids.map((id) => [id, (cur) => (u.prev[id] ? structuredClone(u.prev[id]) : { ...cur, q: {}, c: [], a: undefined })]));
+}
+
 /** Fixe la quantité d'une variante. card = détail TCGdex ; variant = { key, label, type }. */
 export function setQty(card, variant, qty) {
   qty = Math.max(0, Math.min(999, qty | 0));
   const id = card.id;
+  if ((S.coll.cards[id]?.q?.[variant.key] || 0) !== qty) recordUndo(id, card.name);
   mutate('cards', id, (e) => {
     e = e || baseEntry(card);
     Object.assign(e, metaOf(card));
@@ -179,6 +204,7 @@ export function saveCopy(card, variant, copy) {
 }
 
 export function deleteCopy(cardId, copyId, alsoQty) {
+  if (alsoQty) recordUndo(cardId, S.coll.cards[cardId]?.n || '');
   mutate('cards', cardId, (e) => {
     const c = e.c.find((x) => x.id === copyId);
     e.c = e.c.filter((x) => x.id !== copyId);
@@ -431,6 +457,17 @@ export function setBoosterPrice(setId, p) {
   const v = p === '' || p == null ? null : Math.max(0, +(+p).toFixed(2));
   if (Number.isNaN(v)) return;
   mutate('lists', `boost:${setId}`, (e) => ({ ...(e || { kind: 'boost', s: setId, n: 0, log: {} }), p: v, del: false }));
+}
+
+/** Surnoms personnels d'une carte (texte libre, séparés par des virgules), pris en compte par la recherche. */
+/** Fin du classeur d'un set : énergies (e), promos de la période (p), promos ajoutées à la main (add). */
+export function setBinderPrefs(setId, patch) {
+  mutate('lists', `binder:${setId}`, (e) => ({ e: true, p: true, add: [], ...(e || {}), ...patch, kind: 'binder', id: setId, del: false }));
+}
+
+export function setNicknames(card, text) {
+  const a = String(text || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
+  mutate('lists', `nick:${card.id}`, (e) => ({ ...(e || {}), kind: 'nick', id: card.id, n: card.name, a, del: !a }));
 }
 
 /** Ajoute un exemplaire acheté (prix payé, 0 € compris) à une variante déjà comptée. */

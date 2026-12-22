@@ -6,18 +6,29 @@ import { englishFallback } from '../lib/tcgdex.js';
 export function CardImg({ src, alt, label, className = '', eager = false }) {
   const [cur, setCur] = useState(src);
   const [failed, setFailed] = useState(!src);
-  useEffect(() => { setCur(src); setFailed(!src); }, [src]);
+  const tries = useRef(0);
+  useEffect(() => { setCur(src); setFailed(!src); tries.current = 0; }, [src]);
+  const retry = () => { if (!src) return; tries.current += 1; setCur(`${src}${src.includes('?') ? '&' : '?'}r=${tries.current}`); setFailed(false); };
+  // Échec : un nouvel essai après quelques secondes, puis dès que le réseau revient
+  useEffect(() => {
+    if (!failed || !src) return undefined;
+    const t = tries.current < 1 ? setTimeout(retry, 4000) : null;
+    window.addEventListener('online', retry);
+    return () => { if (t) clearTimeout(t); window.removeEventListener('online', retry); };
+  }, [failed, src]);
   if (failed) {
     return (
       <div className={`cimg blank ${className}`} role="img" aria-label={alt}>
         <span>{label || alt}</span>
         <small className="blank-note">image indisponible</small>
+        {src ? <span className="blank-retry" role="button" tabIndex={0} aria-label="Réessayer de charger l'image"
+          onClick={(e) => { e.stopPropagation(); retry(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); retry(); } }}>Réessayer</span> : null}
       </div>
     );
   }
   return (
     <img className={`cimg ${className}`} src={cur} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
-      onError={() => { const en = englishFallback(cur); if (en && en !== cur) setCur(en); else setFailed(true); }} />
+      onError={() => { const en = englishFallback(cur); if (en && en !== cur && !/[?&]r=/.test(cur)) setCur(en); else setFailed(true); }} />
   );
 }
 

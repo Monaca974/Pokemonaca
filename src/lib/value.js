@@ -1,3 +1,4 @@
+import { isBonus } from './order.js';
 // Prix et valeur de la collection. Module partagé app + fonctions Netlify.
 import { typeOfKey } from './variants.js';
 import { FIRST_ED_RATIO, FIRST_ED_DEFAULT } from './editions.js';
@@ -265,7 +266,8 @@ export function summarize(state, prices = {}, sealedPrices = {}) {
     if (r.intlValue) { intlValue += r.intlValue; intlCards++; }
     cardsBought += r.costKnown; boosterCards += r.booster; boosterValue += r.boosterValue;
     const s = (bySet[e.s] ||= { unique: 0, cards: 0, value: 0, cost: 0, costedValue: 0, bought: 0, booster: 0, boosterValue: 0 });
-    s.unique++; s.cards += q; s.value += r.value;
+    if (!isBonus(id)) s.unique++;
+    s.cards += q; s.value += r.value;
     s.cost += r.cost; s.costedValue += r.costedValue; s.bought += r.costKnown; s.booster += r.booster; s.boosterValue += r.boosterValue;
   }
   let sealedCount = 0, sealedVal = 0, sealedCost = 0, sealedCosted = 0;

@@ -10,8 +10,10 @@ import CardTile from '../ui/CardTile.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import Icon from '../ui/icons.jsx';
 import { useCardIndex, searchIndex } from './Search.jsx';
+import { queryTokens } from '../lib/search.js';
 import { displayNum } from '../lib/order.js';
 import { useBySet, totalOf } from './Blocs.jsx';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 
 const tileOf = (id, e) => ({ id, name: e.n, localId: displayNum(e.s, e.l), image: e.img, s: e.s });
 
@@ -76,7 +78,47 @@ export default function Home({ idx, openCard }) {
       ) : (
         <p className="empty">Ta collection est vide : cherche une carte ou une extension pour commencer.</p>
       )}
+
+      <SetsInProgress idx={idx} />
     </div>
+  );
+}
+
+/** Les sets touchés le plus récemment, avec leur avancement : reprendre là où on s'est arrêté. */
+function SetsInProgress({ idx }) {
+  const cards = useApp((s) => s.coll.cards);
+  const bySet = useBySet(idx);
+  const sets = useMemo(() => {
+    if (!idx) return [];
+    const last = {};
+    for (const e of Object.values(cards)) {
+      if (!qtyOf(e)) continue;
+      const k = idx[e.s]?.parent || e.s;
+      last[k] = Math.max(last[k] || 0, e.a || e.t || 0);
+    }
+    return Object.keys(last).filter((sid) => idx[sid] && bySet[sid]).sort((a, b) => last[b] - last[a]).slice(0, 4)
+      .map((sid) => ({ st: idx[sid], b: bySet[sid], total: totalOf(idx[sid], idx) }));
+  }, [cards, bySet, idx]);
+  if (!sets.length) return null;
+  return (
+    <section>
+      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('blocs')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
+      <div className="sets home-sets">
+        {sets.map(({ st, b, total }) => {
+          const done = isComplete(b.unique, total);
+          return (
+            <button key={st.id} className={`set-card started ${done ? 'complete' : ''}`} onClick={() => go('set', st.id)}>
+              <div className="set-card-logo"><Logo src={st.logo} alt={st.name} /></div>
+              <div className="set-card-info">
+                <strong>{st.name}{done ? <CompleteTag small /> : null}</strong>
+                <Progress value={b.unique} max={total} thin />
+                <span className="small"><span>{fmtInt(b.unique)} / {fmtInt(total)}</span><b className="gold">{fmtEur(b.value)}</b></span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -88,15 +130,18 @@ function HomeSearch({ idx, openCard }) {
   const all = useCardIndex(idx, active || !!q);
   const cards = useApp((s) => s.coll.cards);
   const bySet = useBySet(idx);
-  const results = useMemo(() => searchIndex(all.index, dq, 60), [all.index, dq]);
+  const results = useMemo(() => searchIndex(all.index, dq, 60, all.data), [all.index, dq, all.data]);
   const sets = useMemo(() => {
-    const toks = norm(dq).split(/\s+/).filter(Boolean);
+    const toks = queryTokens(dq);
     if (!toks.length || !idx) return [];
     return Object.values(idx)
       .filter((st) => !st.parent)
-      .filter((st) => { const hay = norm(`${st.name} ${st.serieName} ${st.id} ${st.abbreviation?.official || ''}`); return toks.every((t) => hay.includes(t)); })
+      .filter((st) => {
+        const hay = ` ${norm(`${st.name} ${st.serieName} ${st.id} ${all.data?.setWords[st.id] || ''}`).replace(/[^a-z0-9]+/g, ' ')} `;
+        return toks.every((t) => (t.length <= 2 ? hay.includes(` ${t} `) : hay.includes(` ${t}`)));
+      })
       .slice(0, 5);
-  }, [dq, idx]);
+  }, [dq, idx, all.data]);
   return (
     <section className="home-search">
       <label className="searchbar">
@@ -117,7 +162,7 @@ function HomeSearch({ idx, openCard }) {
                     <li key={st.id}>
                       <button onClick={() => go('set', st.id)}>
                         <Logo src={st.logo} alt={st.name} className="sr-logo" fallback={<span className="sr-logo logo-fallback">{st.name}</span>} />
-                        <span className="sr-text"><strong>{st.name}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
+                        <span className="sr-text"><strong>{st.name}{isComplete(owned, total) ? <CompleteTag small /> : null}</strong><small className="muted">{st.serieName}{st.releaseDate ? ` · ${year(st.releaseDate)}` : ''} · {fmtInt(owned)}/{fmtInt(total)}</small>
                           <Progress value={owned} max={total} thin /></span>
                       </button>
                     </li>

@@ -6,8 +6,9 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
+import { getSearchData, nicknamesOf } from '../lib/search.js';
 
 export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const entry = useApp((s) => s.coll.cards[cardRef.id]);
@@ -25,6 +26,13 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
   const [dir, setDir] = useState(0);
   const go = (c, d) => { if (c) { setDir(d); onNav(c); } };
+  // Précharge les images des cartes voisines pour un passage sans attente
+  useEffect(() => { for (const c of [prev, next]) if (c) { const im = new Image(); im.src = cardImage(c, 'high', idx); } }, [prev?.id, next?.id]);
+  const nav = {
+    prev: prev && ((sw) => go(prev, sw === true ? 0 : -1)), next: next && ((sw) => go(next, sw === true ? 0 : 1)),
+    prevImg: prev && cardImage(prev, 'low', idx), nextImg: next && cardImage(next, 'low', idx),
+    prevName: prev?.name, nextName: next?.name,
+  };
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.('input, textarea, select')) return;
@@ -35,14 +43,18 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
     return () => window.removeEventListener('keydown', k);
   });
   const shown = card && card.id === cardRef.id ? card : null;
-  const head = <CardHead cardRef={cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {loading && !shown ? <Spinner label="Chargement de la carte" /> : null}
-      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir}
-        nav={{ prev: prev && (() => go(prev, -1)), next: next && (() => go(next, 1)) }} /> : null}
+      {loading && !shown && !error ? (
+        <div className="card-body"><div className="card-hero">
+          <Holo src={cardImage(cardRef, 'high', idx)} alt={cardRef.name} label={cardRef.name} nav={nav} dir={0} />
+          <Spinner label="Chargement de la carte" />
+        </div></div>
+      ) : null}
+      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir} nav={nav} /> : null}
     </Sheet>
   );
 }
@@ -62,7 +74,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
       <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
@@ -72,9 +84,61 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
   );
 }
 
+// Effet holo au mouvement du téléphone : activé dans les réglages, autorisation iOS demandée au premier toucher
+const MOTION_KEY = 'pm-holo-motion';
+export const motionWanted = () => { try { return localStorage.getItem(MOTION_KEY) === '1'; } catch { return false; } };
+export const setMotionWanted = (on) => { try { localStorage.setItem(MOTION_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ } };
+let motionState = 'idle'; // idle | granted | denied
+export async function askMotion() {
+  const D = typeof window !== 'undefined' && window.DeviceOrientationEvent;
+  if (!D) { motionState = 'denied'; return false; }
+  if (typeof D.requestPermission !== 'function') { motionState = 'granted'; return true; }
+  try { motionState = (await D.requestPermission()) === 'granted' ? 'granted' : 'denied'; } catch { motionState = 'denied'; }
+  return motionState === 'granted';
+}
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a) => Math.max(-a, Math.min(a, v));
+
+function useTilt(ref) {
+  const [on, setOn] = useState(() => motionWanted() && motionState === 'granted' && !reduced());
+  useEffect(() => {
+    if (!on) return;
+    let b0 = null, g0 = null, raf = 0, last = null;
+    const paint = () => {
+      raf = 0; const el = ref.current; if (!el || !last) return;
+      const { beta, gamma } = last;
+      b0 += (beta - b0) * 0.015; g0 += (gamma - g0) * 0.015; // recentre doucement sur la position de la main
+      const rx = clamp(-(beta - b0) * 0.6, 14), ry = clamp((gamma - g0) * 0.7, 18);
+      el.style.setProperty('--rx', `${rx}deg`);
+      el.style.setProperty('--ry', `${ry}deg`);
+      el.style.setProperty('--mx', `${50 + ry * 2.6}%`);
+      el.style.setProperty('--my', `${50 - rx * 3.2}%`);
+      el.style.setProperty('--bx', `${50 + ry * 2.2}%`);
+    };
+    const h = (e) => {
+      if (e.beta == null || e.gamma == null) return;
+      if (b0 == null) { b0 = e.beta; g0 = e.gamma; }
+      last = e; if (!raf) raf = requestAnimationFrame(paint);
+    };
+    window.addEventListener('deviceorientation', h);
+    ref.current?.classList.add('tilting');
+    return () => { window.removeEventListener('deviceorientation', h); if (raf) cancelAnimationFrame(raf); ref.current?.classList.remove('tilting'); };
+  }, [on]);
+  // Premier toucher : geste requis par iOS pour autoriser les capteurs
+  const arm = () => {
+    if (on || !motionWanted() || reduced() || motionState === 'denied') return;
+    askMotion().then((ok) => ok && setOn(true));
+  };
+  return { on, arm };
+}
+
+/** Carte au centre, cartes voisines visibles sur les côtés ; glisser pour passer de l'une à l'autre. */
 function Holo({ src, alt, label, nav, dir }) {
   const ref = useRef(null);
+  const track = useRef(null);
+  const tilt = useTilt(ref);
   const move = (e) => {
+    if (tilt.on || e.pointerType === 'touch') return;
     const el = ref.current; if (!el) return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -82,24 +146,55 @@ function Holo({ src, alt, label, nav, dir }) {
     el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`);
     el.style.setProperty('--mx', `${x * 100}%`);
     el.style.setProperty('--my', `${y * 100}%`);
+    el.style.setProperty('--bx', `${x * 100}%`);
   };
-  const leave = () => { const el = ref.current; if (el) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
-  // Glisser à gauche / à droite sur la carte : carte suivante / précédente
+  const leave = () => { const el = ref.current; if (el && !tilt.on) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
+  // Glisser : la rangée suit le doigt, puis passe à la carte voisine si le geste est assez long
   const t0 = useRef(null);
-  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY }; };
+  const setX = (x, anim) => { const t = track.current; if (!t) return; t.style.transition = anim ? 'transform .2s ease-out' : 'none'; t.style.transform = x ? `translateX(${x}px)` : ''; };
+  const ts = (e) => { tilt.arm(); const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
+  const tm = (e) => {
+    const a = t0.current; if (!a) return;
+    const t = e.touches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
+    if (a.h == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) a.h = Math.abs(dx) > Math.abs(dy);
+    if (!a.h) return;
+    const edge = (dx < 0 && !nav?.next) || (dx > 0 && !nav?.prev);
+    setX(edge ? dx * 0.25 : dx);
+  };
   const te = (e) => {
-    const a = t0.current; t0.current = null; if (!a) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) nav?.next?.(); else nav?.prev?.(); }
+    const a = t0.current; t0.current = null; if (!a || !a.h) return;
+    const dx = e.changedTouches[0].clientX - a.x;
+    const w = ref.current?.offsetWidth || 260;
+    const go = dx < 0 ? nav?.next : nav?.prev;
+    if (Math.abs(dx) > 50 && go) {
+      setX(dx < 0 ? -(w + 14) : w + 14, true);
+      setTimeout(() => go(true), 190);
+    } else setX(0, true);
+  };
+  const peek = (side) => {
+    const img = side < 0 ? nav?.prevImg : nav?.nextImg;
+    const act = side < 0 ? nav?.prev : nav?.next;
+    if (!act) return null;
+    return (
+      <button className={`peek ${side < 0 ? 'l' : 'r'}`} onClick={() => act()} aria-label={side < 0 ? 'Carte précédente' : 'Carte suivante'} tabIndex={-1}>
+        <CardImg src={img} alt="" label={side < 0 ? nav.prevName : nav.nextName} />
+      </button>
+    );
   };
   return (
     <div className="holo-nav">
-      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={nav.prev} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
-      <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave} onTouchStart={ts} onTouchEnd={te}>
-        <CardImg src={src} alt={alt} label={label} eager className="big" />
-        <div className="holo-shine" />
+      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={() => nav.prev?.()} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
+      <div className="holo-stage">
+        <div className="holo-track" ref={track} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setX(0, true); }}>
+          {peek(-1)}
+          <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave}>
+            <CardImg src={src} alt={alt} label={label} eager className="big" />
+            <div className="holo-shine" />
+          </div>
+          {peek(1)}
+        </div>
       </div>
-      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={nav.next} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
+      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={() => nav.next?.()} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
     </div>
   );
 }
@@ -112,6 +207,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [editing, setEditing] = useState(null); // { variant, copy }
   const [askPrice, setAskPrice] = useState(null); // variante pour laquelle on propose de saisir le prix payé
+  const [askDrop, setAskDrop] = useState(null); // { v, n, lost } : baisse de quantité qui supprimerait un exemplaire détaillé
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
@@ -169,9 +265,22 @@ function CardBody({ card, entry, idx, nav, dir }) {
                       <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
                       <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                     </button>
-                    <Stepper value={q} onChange={(n) => { setQty(card, v, n); setAskPrice(n > q ? v.key : null); }} label={`Quantité ${v.label}`} />
+                    <Stepper value={q} onChange={(n) => {
+                      const lost = n < q ? copies.slice(n).filter((c) => c.gc || paidOf(c) != null) : [];
+                      if (lost.length) { setAskDrop({ v, n, lost }); setAskPrice(null); return; }
+                      setQty(card, v, n); setAskPrice(n > q ? v.key : null);
+                    }} label={`Quantité ${v.label}`} />
                   </div>
                   {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
+                  {askDrop?.v.key === v.key ? (
+                    <div className="drop-ask" role="alertdialog" aria-label="Confirmer le retrait">
+                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${c.gn || ''}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
+                      <div className="row-end">
+                        <button className="btn small ghost" onClick={() => setAskDrop(null)}>Garder</button>
+                        <button className="btn small danger" onClick={() => { setQty(card, askDrop.v, askDrop.n); setAskDrop(null); }}>Retirer</button>
+                      </div>
+                    </div>
+                  ) : null}
                   {askPrice === v.key ? (
                     <form className="paid-ask" onSubmit={(e) => {
                       e.preventDefault();
@@ -230,10 +339,20 @@ function CardBody({ card, entry, idx, nav, dir }) {
         </div>
       </div>
       <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
+      <Nicknames card={card} />
 
       {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
     </div>
   );
+}
+
+/** Lien de vérification du certificat sur le site de la société de gradation, quand il existe. */
+export function certUrl(gc, n) {
+  const id = String(n || '').trim();
+  if (!/^[\w-]{5,}$/.test(id)) return null;
+  if (gc === 'PSA') return `https://www.psacard.com/cert/${id}`;
+  if (gc === 'CGC') return `https://www.cgccards.com/certlookup/${id}/`;
+  return null;
 }
 
 function CopyForm({ card, variant, copy, onClose }) {
@@ -247,6 +366,8 @@ function CopyForm({ card, variant, copy, onClose }) {
       bp: c.bp !== '' && c.bp != null && +c.bp >= 0 ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
       gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
       gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
+      gcn: graded && c.gcn ? String(c.gcn).trim() : undefined,
+      gd: graded && c.gp ? (+c.gp === +copy.gp && copy.gd ? copy.gd : new Date().toLocaleDateString('fr-CA')) : undefined,
     };
     saveCopy(card, variant, out);
     onClose();
@@ -277,6 +398,10 @@ function CopyForm({ card, variant, copy, onClose }) {
           <label className="field"><span>Valeur (€)</span>
             <input type="number" inputMode="decimal" min="0" step="0.01" value={c.gp || ''} onChange={up('gp')} placeholder="Prix gradée" />
           </label>
+          <label className="field span3"><span>N° de certificat {certUrl(c.gc || 'PSA', c.gcn) ? <a className="link-out" href={certUrl(c.gc || 'PSA', c.gcn)} target="_blank" rel="noreferrer">Vérifier <Icon name="external" size={12} /></a> : null}</span>
+            <input value={c.gcn || ''} onChange={up('gcn')} placeholder="Ex. 84512367" inputMode="numeric" autoComplete="off" />
+          </label>
+          <p className="muted small span3">Sans valeur saisie, la carte est comptée au prix de la carte brute.</p>
         </div>
       )}
       <div className="grid2">
@@ -459,6 +584,34 @@ function FrChart({ fr }) {
         ) : null}
       </div>
       {pts.some((p) => p.out) ? <p className="muted small"><i className="dot-legend" /> relevé anormal, écarté de la tendance et de la moyenne</p> : null}
+    </section>
+  );
+}
+
+/** Surnoms de la carte : ceux de la liste PokeMonaca et les tiens, tous trouvables dans la recherche. */
+function Nicknames({ card }) {
+  const sd = useAsync(() => getSearchData().catch(() => null), []);
+  const mine = useApp((s) => s.coll.lists[`nick:${card.id}`]);
+  const known = nicknamesOf(card, card.set?.id || card.id.slice(0, card.id.lastIndexOf('-')), sd.data);
+  const own = mine && !mine.del ? mine.a : '';
+  const [edit, setEdit] = useState(false);
+  const [txt, setTxt] = useState(own);
+  useEffect(() => setTxt(own), [own]);
+  return (
+    <section className="nicknames">
+      <p className="nick-line">
+        <small className="muted">Surnoms</small>
+        {known.map((n) => <span key={n} className="nick-chip">{n}</span>)}
+        {own ? own.split(', ').map((n) => <span key={`m:${n}`} className="nick-chip mine">{n}</span>) : null}
+        {!known.length && !own && !edit ? <span className="muted small">aucun</span> : null}
+        {!edit ? <button className="link-btn" onClick={() => setEdit(true)}><Icon name={own ? 'edit' : 'plus'} size={14} /> {own ? 'Modifier mes surnoms' : 'Ajouter un surnom'}</button> : null}
+      </p>
+      {edit ? (
+        <form className="custom-variant" onSubmit={(e) => { e.preventDefault(); setNicknames(card, txt); setEdit(false); }}>
+          <input autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Ex. Pikachu fête, ma préférée" aria-label="Mes surnoms, séparés par des virgules" />
+          <button className="btn ghost small" type="submit">Enregistrer</button>
+        </form>
+      ) : null}
     </section>
   );
 }

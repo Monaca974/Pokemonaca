@@ -43,3 +43,9 @@ export function versionCat(v) {
   if (v.special || v.custom) return { id: `x:${v.key}`, label: v.short || v.label };
   return { id: v.type, label: { normal: 'Normale', holo: 'Holo', reverse: 'Reverse' }[v.type] || v.label };
 }
+
+// Cartes bonus : visibles dans le set mais hors pourcentage et hors total (ex. Mew R, G, B des 30 ans)
+export const BONUS = { '30th': ['30th-R', '30th-G', '30th-B'] };
+const BONUS_IDS = new Set(Object.values(BONUS).flat());
+export const isBonus = (cardId) => BONUS_IDS.has(cardId);
+export const bonusCount = (setId) => (BONUS[setId] || []).length;

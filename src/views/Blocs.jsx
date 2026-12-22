@@ -1,3 +1,5 @@
+import { bonusCount } from '../lib/order.js';
+import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useMemo } from 'react';
 import { go } from '../lib/hooks.js';
 import { useApp } from '../lib/store.js';
@@ -21,7 +23,7 @@ export function useBySet(idx) {
     return out;
   }, [coll, prices, idx]);
 }
-export const totalOf = (st, idx) => (st.cardCount?.total || 0) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
+export const totalOf = (st, idx) => (st.cardCount?.total || 0) - bonusCount(st.id) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
 
 export function Blocs({ treeState }) {
   const { tree, idx, error, loading, reload } = treeState;
@@ -34,7 +36,7 @@ export function Blocs({ treeState }) {
       <div className="blocs">
         {(tree || []).map((s) => {
           const main = s.sets.filter((st) => !st.parent);
-          const total = s.sets.reduce((n, st) => n + (st.cardCount?.total || 0), 0);
+          const total = s.sets.reduce((n, st) => n + (st.cardCount?.total || 0) - bonusCount(st.id), 0);
           const owned = main.reduce((n, st) => n + (bySet[st.id]?.unique || 0), 0);
           const value = main.reduce((n, st) => n + (bySet[st.id]?.value || 0), 0);
           return (
@@ -50,6 +52,14 @@ export function Blocs({ treeState }) {
             </button>
           );
         })}
+        <button className="bloc foreign-bloc" onClick={() => go('etrangeres')}>
+          <div className="bloc-logo"><span className="lang-badges"><b>EN</b><b>JP</b></span></div>
+          <div className="bloc-info">
+            <strong>Cartes étrangères</strong>
+            <span className="muted small">Promos spéciales jamais sorties en français : Pikachu Van Gogh, Livraison spéciale, Futsal…</span>
+          </div>
+          <Icon name="chevron" size={18} className="muted" />
+        </button>
       </div>
     </div>
   );
@@ -73,10 +83,10 @@ export function Serie({ id, treeState }) {
           const b = bySet[st.id];
           const total = totalOf(st, idx);
           return (
-            <button key={st.id} className={`set-card ${b ? 'started' : ''}`} onClick={() => go('set', st.id)}>
+            <button key={st.id} className={`set-card ${b ? 'started' : ''} ${isComplete(b?.unique, total) ? 'complete' : ''}`} onClick={() => go('set', st.id)}>
               <div className="set-card-logo"><Logo src={st.logo} alt={st.name} />{st.lang === 'en' ? <span className="badge abs">EN</span> : null}</div>
               <div className="set-card-info">
-                <strong>{st.name}</strong>
+                <strong>{st.name}{isComplete(b?.unique, total) ? <CompleteTag small /> : null}</strong>
                 <Progress value={b?.unique || 0} max={total} thin />
                 <span className="small">
                   <span className={b ? '' : 'muted'}>{fmtInt(b?.unique || 0)} / {fmtInt(total)}</span>

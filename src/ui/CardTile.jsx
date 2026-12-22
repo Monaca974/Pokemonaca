@@ -13,7 +13,7 @@ function originTag(entry, qty) {
 }
 
 /** Tuile de carte : coche verte (avec la quantité) si toutes les versions sont là, sinon le compteur « 1/3 ». */
-function CardTile({ card, entry, price, intl, sub, onOpen, img, picked, partial, versions }) {
+function CardTile({ card, entry, price, intl, sub, onOpen, img, picked, partial, versions, bonus }) {
   const qty = Object.values(entry?.q || {}).reduce((s, n) => s + (n > 0 ? n : 0), 0);
   const owned = qty > 0;
   return (
@@ -30,6 +30,7 @@ function CardTile({ card, entry, price, intl, sub, onOpen, img, picked, partial,
           )
         ) : null}
 
+        {bonus ? <span className="bonus-tag on-art" title="Hors pourcentage du set">Bonus</span> : null}
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
         {price != null && price >= 0.5 ? (
           <span className={`price ${price >= 20 ? 'hot' : ''} ${intl ? 'intl' : ''}`} title={intl ? 'Pas de prix FR : prix Cardmarket toutes langues' : undefined}>

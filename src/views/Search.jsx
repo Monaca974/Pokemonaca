@@ -5,40 +5,57 @@ import { setIdOf } from '../lib/tcgdexCore.js';
 import { useApp, settingsOf } from '../lib/store.js';
 import { cardValue, qtyOf } from '../lib/value.js';
 import { norm, fmtInt } from '../lib/format.js';
+import { getSearchData, cardHay, nicknamesOf, queryTokens, tokenMatch, rankResults } from '../lib/search.js';
 import { Spinner, ErrorBox, Segmented } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 
 const LIMIT = 150;
 
+/** Surnoms ajoutés dans les fiches : { id de carte -> texte }. */
+export function useCustomNicks() {
+  const lists = useApp((s) => s.coll.lists);
+  return useMemo(() => {
+    const m = {};
+    for (const l of Object.values(lists || {})) if (l.kind === 'nick' && !l.del && l.a) m[l.id] = l.a;
+    return m;
+  }, [lists]);
+}
+
 /** Index de recherche de toutes les cartes du catalogue (téléchargé une fois par semaine). */
 export function useCardIndex(idx, enabled = true) {
   const all = useAsync(() => (enabled ? getAllCards() : Promise.resolve(null)), [enabled]);
+  const sd = useAsync(() => (enabled ? getSearchData().catch(() => null) : Promise.resolve(null)), [enabled]);
+  const custom = useCustomNicks();
   const index = useMemo(() => {
     if (!all.data || !idx) return null;
     const seen = new Set();
-    return [...all.data, ...extraCards()]
+    const out = [...all.data, ...extraCards()]
       .filter((c) => idx[setIdOf(c.id)] && !seen.has(c.id) && seen.add(c.id))
       .map((c) => {
         const st = idx[setIdOf(c.id)];
-        return { c, st, hay: norm(`${c.name} ${st.name}`) };
+        return { c, st, hay: cardHay(c, st, sd.data, custom[c.id]), nick: custom[c.id] || '' };
       });
-  }, [all.data, idx]);
-  return { ...all, index };
+    // Cartes spéciales étrangères hors du catalogue français (Skyridge, Futsal…)
+    for (const f of sd.data?.foreign || []) {
+      if (seen.has(f.id)) continue;
+      const c = { id: f.id, name: f.name, localId: f.localId, image: f.image, s: f.sid };
+      const st = idx[f.sid] || { id: f.sid, name: f.set, foreign: true };
+      out.push({ c, st, hay: cardHay(c, st, sd.data, custom[c.id]), nick: custom[c.id] || '' });
+    }
+    return out;
+  }, [all.data, idx, sd.data, custom]);
+  return { ...all, index, data: sd.data };
 }
 
-/** Cartes qui contiennent tous les mots cherchés (nom, set) ; un nombre cible le numéro de la carte. */
-export function searchIndex(index, q, limit = LIMIT) {
-  const toks = norm(q).split(/\s+/).filter(Boolean);
+/** Cartes qui contiennent tous les mots cherchés (nom, numéro, set, rareté, version, surnom), surnoms en tête. */
+export function searchIndex(index, q, limit = LIMIT, data = null) {
+  const toks = queryTokens(q);
   if (!index || !toks.length) return [];
   const out = [];
-  for (const r of index) {
-    if (toks.every((t) => r.hay.includes(t) || (/\d/.test(t) && norm(r.c.localId).replace(/^0+/, '') === t.replace(/^0+/, '')))) {
-      out.push(r);
-      if (out.length >= limit) break;
-    }
-  }
-  return out;
+  for (const r of index) if (toks.every((t) => tokenMatch(t, r))) out.push(r);
+  const nickOf = (r) => ` ${norm(`${(data ? nicknamesOf(r.c, r.st?.id, data) : []).join(' ')} ${r.nick || ''}`).replace(/[^a-z0-9]+/g, ' ')} `;
+  return rankResults(out, toks, nickOf).slice(0, limit);
 }
 
 export default function Search({ idx, openCard, initial = '' }) {
@@ -47,24 +64,23 @@ export default function Search({ idx, openCard, initial = '' }) {
   const dq = useDeferredValue(q);
   const all = useCardIndex(idx);
   const { index } = all;
+  const custom = useCustomNicks();
   const cards = useApp((s) => s.coll.cards);
   const prices = useApp((s) => s.prices);
   const settings = useApp(settingsOf);
 
   const results = useMemo(() => {
-    const toks = norm(dq).split(/\s+/).filter(Boolean);
+    const toks = queryTokens(dq);
     if (scope === 'owned') {
       const list = Object.entries(cards).filter(([, e]) => qtyOf(e) > 0).map(([id, e]) => {
         const st = idx?.[e.s];
         const c = { id, name: e.n, localId: e.l, image: e.img };
-        return { c, st, e, hay: norm(`${e.n} ${st?.name || ''}`), value: cardValue(e, prices[id], settings).value };
+        return { c, st, e, hay: cardHay(c, st, all.data, custom[id]), value: cardValue(e, prices[id], settings).value };
       });
-      return list
-        .filter((r) => toks.every((t) => r.hay.includes(t) || norm(r.c.localId).replace(/^0+/, '') === t.replace(/^0+/, '')))
-        .sort((a, b) => b.value - a.value);
+      return list.filter((r) => toks.every((t) => tokenMatch(t, r))).sort((a, b) => b.value - a.value);
     }
-    return searchIndex(index, dq);
-  }, [dq, scope, index, cards, prices, settings, idx]);
+    return searchIndex(index, dq, LIMIT, all.data);
+  }, [dq, scope, index, cards, prices, settings, idx, all.data, custom]);
 
   return (
     <div className="page">
