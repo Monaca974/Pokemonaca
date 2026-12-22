@@ -207,6 +207,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [editing, setEditing] = useState(null); // { variant, copy }
   const [askPrice, setAskPrice] = useState(null); // variante pour laquelle on propose de saisir le prix payé
+  const [askDrop, setAskDrop] = useState(null); // { v, n, lost } : baisse de quantité qui supprimerait un exemplaire détaillé
   const [customLabel, setCustomLabel] = useState('');
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
@@ -264,9 +265,22 @@ function CardBody({ card, entry, idx, nav, dir }) {
                       <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
                       <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                     </button>
-                    <Stepper value={q} onChange={(n) => { setQty(card, v, n); setAskPrice(n > q ? v.key : null); }} label={`Quantité ${v.label}`} />
+                    <Stepper value={q} onChange={(n) => {
+                      const lost = n < q ? copies.slice(n).filter((c) => c.gc || paidOf(c) != null) : [];
+                      if (lost.length) { setAskDrop({ v, n, lost }); setAskPrice(null); return; }
+                      setQty(card, v, n); setAskPrice(n > q ? v.key : null);
+                    }} label={`Quantité ${v.label}`} />
                   </div>
                   {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
+                  {askDrop?.v.key === v.key ? (
+                    <div className="drop-ask" role="alertdialog" aria-label="Confirmer le retrait">
+                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${c.gn || ''}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
+                      <div className="row-end">
+                        <button className="btn small ghost" onClick={() => setAskDrop(null)}>Garder</button>
+                        <button className="btn small danger" onClick={() => { setQty(card, askDrop.v, askDrop.n); setAskDrop(null); }}>Retirer</button>
+                      </div>
+                    </div>
+                  ) : null}
                   {askPrice === v.key ? (
                     <form className="paid-ask" onSubmit={(e) => {
                       e.preventDefault();

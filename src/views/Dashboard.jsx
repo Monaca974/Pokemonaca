@@ -33,8 +33,11 @@ export default function Dashboard({ idx, openCard }) {
     for (const [sid, b] of Object.entries(sum.bySet)) {
       const a = (agg[P(sid)] ||= { unique: 0, value: 0 }); a.unique += b.unique; a.value += b.value;
     }
-    const sets = Object.entries(agg).map(([sid, b]) => ({ sid, ...b, at: activity[sid] || 0 }))
-      .sort((a, b) => b.at - a.at).slice(0, 8);
+    const sets = Object.entries(agg).map(([sid, b]) => {
+      const st = idx?.[sid];
+      const total = (st?.cardCount?.total || 0) - bonusCount(sid) + (st?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
+      return { sid, ...b, at: activity[sid] || 0, pct: total ? b.unique / total : 0 };
+    }).filter((s) => s.unique > 0).sort((a, b) => b.pct - a.pct || b.value - a.value);
     let latest = null;
     for (const o of owned) { const u = prices[o.id]?.u; if (u && (!latest || u > latest)) latest = u; }
     return { sum, top, recent, sets, latest, boost };
@@ -119,7 +122,7 @@ export default function Dashboard({ idx, openCard }) {
           <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />
           <Repartition sum={sum} idx={idx} />
           <section>
-            <h2 className="sec">Sets en cours</h2>
+            <h2 className="sec">Sets entamés <small className="muted">du plus avancé au moins avancé</small></h2>
             <div className="sets">
               {d.sets.map((s) => {
                 const st = idx?.[s.sid];

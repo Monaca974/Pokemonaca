@@ -1232,3 +1232,31 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 .set-sum-row { position: relative; }
 .set-sum-row .info-tip { position: static; }
 .set-sum-row .info-pop { left: 0; right: 0; width: auto; top: calc(100% + 4px); }
+
+/* Une seule famille d'étiquettes : même forme, même typo ; la couleur dit le sens */
+.badge, .complete-tag, .bonus-tag, .intl-mark { font: 700 10.5px/1 var(--f-num); letter-spacing: .06em; text-transform: uppercase; border-radius: 4px; border: 1px solid transparent; padding: 3px 6px; }
+.complete-tag { background: var(--red-fill, var(--red)); border-color: var(--red-fill, var(--red)); color: #fff; }
+.complete-tag.sm { font-size: 10.5px; padding: 3px 6px; }
+.bonus-tag { background: var(--surface); border-color: var(--red); color: var(--red); }
+.badge { background: var(--surface3); border-color: var(--line2); color: var(--ink); }
+.intl-mark { font-size: 9px; padding: 2px 4px; margin-left: 4px; }
+.price .intl-mark { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .35); color: #fff; }
+.intl-note b { font: 700 10.5px/1 var(--f-num); letter-spacing: .06em; border-radius: 4px; padding: 4px 6px; }
+
+/* En-tête de set : le logo porte déjà le nom, le titre passe au second plan */
+.set-slab:has(.set-slab-logo) .slab-name { font-size: 16px; letter-spacing: .02em; }
+@media (min-width: 900px) { .set-slab:has(.set-slab-logo) .slab-name { font-size: 18px; } }
+
+/* Image manquante : réessayer */
+.cimg.blank .blank-retry { margin-top: 4px; padding: 4px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line2); color: var(--red); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+
+/* Flèches de la fiche seulement quand les cartes voisines ne sont pas visibles */
+@media (hover: hover) and (pointer: fine) and (max-width: 759px) { .nav-arrow { display: none; } }
+
+/* Confirmation avant d'effacer un exemplaire détaillé */
+.drop-ask { margin: 8px 12px 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--red); background: var(--red-soft, var(--surface)); font-size: 14px; }
+.drop-ask p { margin: 0 0 10px; }
+.drop-ask .btn.danger { background: var(--red-fill, var(--red)); border-color: var(--red-fill, var(--red)); color: #fff; }
+/* Le bouton Réessayer n'apparaît que sur la grande image de la fiche ; ailleurs, nouvel essai automatique */
+.cimg.blank .blank-retry { display: none; }
+.cimg.blank.big .blank-retry { display: inline-block; font-size: 14px; padding: 8px 16px; }

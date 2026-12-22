@@ -54,7 +54,7 @@ export default function Graded({ idx, openCard }) {
       {!all.length ? (
         <section className="panel empty-graded">
           <p><strong>Aucune carte gradée pour l'instant.</strong></p>
-          <p className="muted">Ouvre la fiche d'une carte, touche son exemplaire dans « Variantes », puis choisis « Gradée » : société, note, n° de certificat et valeur.</p>
+          <p className="muted">Ouvre la fiche d'une carte, touche la version possédée dans « Variantes », puis « Détailler un exemplaire » et choisis « Gradée » : société, note, n° de certificat et valeur.</p>
         </section>
       ) : (
         <>
