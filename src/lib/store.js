@@ -433,6 +433,12 @@ export function setBoosterPrice(setId, p) {
   mutate('lists', `boost:${setId}`, (e) => ({ ...(e || { kind: 'boost', s: setId, n: 0, log: {} }), p: v, del: false }));
 }
 
+/** Surnoms personnels d'une carte (texte libre, séparés par des virgules), pris en compte par la recherche. */
+export function setNicknames(card, text) {
+  const a = String(text || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
+  mutate('lists', `nick:${card.id}`, (e) => ({ ...(e || {}), kind: 'nick', id: card.id, n: card.name, a, del: !a }));
+}
+
 /** Ajoute un exemplaire acheté (prix payé, 0 € compris) à une variante déjà comptée. */
 export function addPaidCopy(card, variant, bp) {
   saveCopy(card, variant, { cond: 'NM', bp: +(+bp).toFixed(2), bd: new Date().toLocaleDateString('fr-CA') });

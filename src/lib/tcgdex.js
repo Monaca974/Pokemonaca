@@ -6,7 +6,7 @@ import { fetchJSON, fetchCardAny, pool, EXCLUDED_SERIES, setIdOf, API_EN } from 
 const H = 3600e3;
 const mem = new Map();
 
-async function cached(key, maxAge, loader, { force = false } = {}) {
+export async function cached(key, maxAge, loader, { force = false } = {}) {
   const m = mem.get(key);
   if (!force && m && Date.now() - m.at < maxAge) return m.data;
   let stored = null;
@@ -140,7 +140,7 @@ export const getAllCards = (opts) => cached('allcards', 7 * 24 * H, () => fetchJ
 export async function clearCatalogCache() {
   mem.clear();
   extrasPromise = null;
-  try { for (const k of await keys()) if (/^(tree|set:|card:|allcards|extras)/.test(String(k))) await del(k); } catch { /* rien */ }
+  try { for (const k of await keys()) if (/^(tree|set:|card:|allcards|extras|searchdata)/.test(String(k))) await del(k); } catch { /* rien */ }
 }
 
 /** URL d'une image de secours (pokemontcg.io / scrydex) pour une carte sans scan TCGdex. */

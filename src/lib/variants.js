@@ -97,7 +97,7 @@ function fixWizards(detail, out) {
  * Le Mewtwo 063 tamponné « What's Your Favorite? » n'est sorti qu'en Amérique du Nord et en Océanie : pas ajouté.
  */
 const DECK_M = 'Deck Combat Mentali-ex', DECK_N = 'Deck Combat Noctali-ex', DECKS = 'Decks Combat Mentali-ex et Noctali-ex';
-const EXTRA_30TH = {
+export const EXTRA_30TH = {
   '057': [['reverse', DECK_N]], '114': [['reverse', DECK_M]], '117': [['reverse', DECK_M]], '118': [['reverse', DECK_N]],
   '126': [['reverse', DECKS]], '127': [['reverse', DECKS]], '128': [['reverse', DECKS]],
   '116': [['cosmos', 'Duopack et Collection K.O.']],

@@ -1071,3 +1071,11 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .own-badge b { color: var(--ok); font-size: 12px; padding: 0 7px 0 4px; }
 .own-count { position: absolute; top: 6px; right: 6px; z-index: 2; height: 22px; min-width: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; background: #fff; border: 2px solid var(--ok); color: #0f3d23; font: 700 12px var(--f-num); box-sizing: border-box; box-shadow: 0 1px 3px rgba(20, 23, 28, .25); }
 .pocket .own-count { top: 4px; right: 4px; height: 18px; font-size: 11px; padding: 0 5px; }
+
+/* ===== Surnoms dans la fiche ===== */
+.nicknames { display: grid; gap: 8px; }
+.nick-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.nick-line small { margin-right: 2px; font-weight: 600; }
+.nick-chip { font-size: 13px; padding: 3px 9px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); }
+.nick-chip.mine { border-color: var(--red); color: var(--ink); }
+.nick-line .link-btn { padding: 2px 0; font-size: 13px; }

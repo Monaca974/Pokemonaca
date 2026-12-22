@@ -6,8 +6,9 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
+import { getSearchData, nicknamesOf } from '../lib/search.js';
 
 export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const entry = useApp((s) => s.coll.cards[cardRef.id]);
@@ -230,6 +231,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
         </div>
       </div>
       <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
+      <Nicknames card={card} />
 
       {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
     </div>
@@ -459,6 +461,34 @@ function FrChart({ fr }) {
         ) : null}
       </div>
       {pts.some((p) => p.out) ? <p className="muted small"><i className="dot-legend" /> relevé anormal, écarté de la tendance et de la moyenne</p> : null}
+    </section>
+  );
+}
+
+/** Surnoms de la carte : ceux de la liste PokeMonaca et les tiens, tous trouvables dans la recherche. */
+function Nicknames({ card }) {
+  const sd = useAsync(() => getSearchData().catch(() => null), []);
+  const mine = useApp((s) => s.coll.lists[`nick:${card.id}`]);
+  const known = nicknamesOf(card, card.set?.id || card.id.slice(0, card.id.lastIndexOf('-')), sd.data);
+  const own = mine && !mine.del ? mine.a : '';
+  const [edit, setEdit] = useState(false);
+  const [txt, setTxt] = useState(own);
+  useEffect(() => setTxt(own), [own]);
+  return (
+    <section className="nicknames">
+      <p className="nick-line">
+        <small className="muted">Surnoms</small>
+        {known.map((n) => <span key={n} className="nick-chip">{n}</span>)}
+        {own ? own.split(', ').map((n) => <span key={`m:${n}`} className="nick-chip mine">{n}</span>) : null}
+        {!known.length && !own && !edit ? <span className="muted small">aucun</span> : null}
+        {!edit ? <button className="link-btn" onClick={() => setEdit(true)}><Icon name={own ? 'edit' : 'plus'} size={14} /> {own ? 'Modifier mes surnoms' : 'Ajouter un surnom'}</button> : null}
+      </p>
+      {edit ? (
+        <form className="custom-variant" onSubmit={(e) => { e.preventDefault(); setNicknames(card, txt); setEdit(false); }}>
+          <input autoFocus value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Ex. Pikachu fête, ma préférée" aria-label="Mes surnoms, séparés par des virgules" />
+          <button className="btn ghost small" type="submit">Enregistrer</button>
+        </form>
+      ) : null}
     </section>
   );
 }

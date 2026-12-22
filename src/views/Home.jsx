@@ -10,6 +10,7 @@ import CardTile from '../ui/CardTile.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import Icon from '../ui/icons.jsx';
 import { useCardIndex, searchIndex } from './Search.jsx';
+import { queryTokens } from '../lib/search.js';
 import { displayNum } from '../lib/order.js';
 import { useBySet, totalOf } from './Blocs.jsx';
 
@@ -88,15 +89,18 @@ function HomeSearch({ idx, openCard }) {
   const all = useCardIndex(idx, active || !!q);
   const cards = useApp((s) => s.coll.cards);
   const bySet = useBySet(idx);
-  const results = useMemo(() => searchIndex(all.index, dq, 60), [all.index, dq]);
+  const results = useMemo(() => searchIndex(all.index, dq, 60, all.data), [all.index, dq, all.data]);
   const sets = useMemo(() => {
-    const toks = norm(dq).split(/\s+/).filter(Boolean);
+    const toks = queryTokens(dq);
     if (!toks.length || !idx) return [];
     return Object.values(idx)
       .filter((st) => !st.parent)
-      .filter((st) => { const hay = norm(`${st.name} ${st.serieName} ${st.id} ${st.abbreviation?.official || ''}`); return toks.every((t) => hay.includes(t)); })
+      .filter((st) => {
+        const hay = ` ${norm(`${st.name} ${st.serieName} ${st.id} ${all.data?.setWords[st.id] || ''}`).replace(/[^a-z0-9]+/g, ' ')} `;
+        return toks.every((t) => (t.length <= 2 ? hay.includes(` ${t} `) : hay.includes(` ${t}`)));
+      })
       .slice(0, 5);
-  }, [dq, idx]);
+  }, [dq, idx, all.data]);
   return (
     <section className="home-search">
       <label className="searchbar">
