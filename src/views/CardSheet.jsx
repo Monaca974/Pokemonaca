@@ -43,7 +43,7 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
     return () => window.removeEventListener('keydown', k);
   });
   const shown = card && card.id === cardRef.id ? card : null;
-  const head = <CardHead cardRef={cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
@@ -74,7 +74,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
       <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}

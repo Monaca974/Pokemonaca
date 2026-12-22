@@ -13,6 +13,7 @@ import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
 import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
+import Binder from './Binder.jsx';
 
 const LSK = 'pm.view';
 
@@ -173,14 +174,14 @@ export default function SetView({ id, idx, openCard }) {
           </section>
 
           <div className="toolbar">
-            <div className="filters">
+            <div className="filters" hidden={view === 'binder'}>
               <Segmented small value={filter} onChange={setFilter} options={[
                 { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
                 { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
               ]} />
             </div>
             <div className="toolbar-right">
-              {versions.length > 1 ? (
+              {versions.length > 1 && view !== 'binder' ? (
                 <label className="version-filter">
                   <span className="sr-only">Version</span>
                   <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Filtrer par version">
@@ -189,7 +190,7 @@ export default function SetView({ id, idx, openCard }) {
                   </select>
                 </label>
               ) : null}
-              <button className={`btn ghost small sort-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trié par prix, toucher pour trier par numéro' : 'Trié par numéro, toucher pour trier par prix'}>Tri : {sort === 'price' ? 'prix' : 'n°'}</button>
+              {view !== 'binder' ? <button className={`btn ghost small sort-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trié par prix, toucher pour trier par numéro' : 'Trié par numéro, toucher pour trier par prix'}>Tri : {sort === 'price' ? 'prix' : 'n°'}</button> : null}
               <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
               <button className="btn primary small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
@@ -202,13 +203,17 @@ export default function SetView({ id, idx, openCard }) {
             </div>
           ) : null}
           {isEn ? <p className="muted small note-en">Set absent du catalogue français : noms et images en anglais (cartes non sorties en France ou absentes de la base TCGdex FR).</p> : null}
-          {!shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte ne correspond pour le moment.' : filter === 'partial' ? 'Aucune carte avec une version manquante.' : version ? 'Aucune carte ne correspond.' : 'Set complet, bravo !'}</p> : null}
+          {view === 'binder' ? (
+            <section className="group">
+              <Binder setId={id} idx={idx} rows={[...info.rows].sort((a, b) => cmpOrder(a.key, b.key))}
+                onOpen={(c, list) => (picking ? togglePick(info.rows.find((r) => r.c.id === c.id) || { c }) : openCard(c, list))} />
+            </section>
+          ) : null}
+          {view !== 'binder' && !shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte ne correspond pour le moment.' : filter === 'partial' ? 'Aucune carte avec une version manquante.' : version ? 'Aucune carte ne correspond.' : 'Set complet, bravo !'}</p> : null}
 
-          {shown.map(({ g, rows }) => (
+          {view !== 'binder' && shown.map(({ g, rows }) => (
             <section key={g.id} className="group">
-              {view === 'binder' ? (
-                <Binder rows={rows} idx={idx} onOpen={(r) => (picking ? togglePick(r) : openCard(r.c, rows.map((x) => x.c)))} />
-              ) : view === 'grid' ? (
+              {view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
                     <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null} bonus={isBonus(r.c.id)}
@@ -443,46 +448,3 @@ function BoosterPanel({ setId, info }) {
 }
 
 /** Vue classeur : pages de 9 cases (3 × 3) dans l'ordre du master set ; case vide pour une carte manquante. */
-function Binder({ rows, idx, onOpen }) {
-  const pages = [];
-  for (let i = 0; i < rows.length; i += 9) pages.push(rows.slice(i, i + 9));
-  const [cur, setCur] = useState(0);
-  const ref = useRef(null);
-  const onScroll = () => {
-    const el = ref.current; if (!el) return;
-    const w = el.firstChild?.getBoundingClientRect().width || el.clientWidth;
-    setCur(Math.round(el.scrollLeft / (w + 16)));
-  };
-  const goPage = (p) => {
-    const el = ref.current; if (!el) return;
-    const w = el.firstChild?.getBoundingClientRect().width || el.clientWidth;
-    el.scrollTo({ left: p * (w + 16), behavior: 'smooth' });
-  };
-  return (
-    <div className="binder-wrap">
-      <div className="binder" ref={ref} onScroll={onScroll}>
-        {pages.map((pg, i) => (
-          <div key={i} className="binder-page" aria-label={`Page ${i + 1}`}>
-            {Array.from({ length: 9 }, (_, k) => {
-              const r = pg[k];
-              if (!r) return <span key={k} className="pocket empty-pocket" />;
-              return (
-                <button key={r.c.id} className={`pocket ${r.q ? 'filled' : ''} ${r.partial ? 'partial' : ''}`} onClick={() => onOpen(r)}
-                  aria-label={`${r.c.name} n° ${r.t.localId}${r.q ? '' : ', manquante'}`}>
-                  {r.q ? <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />
-                    : <span className="pocket-empty"><b>{r.t.localId}</b><small>{r.c.name}</small></span>}
-                  {r.partial ? <span className="own-count" title="Versions possédées sur le total">{r.ownedVariants}/{r.vars.length}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div className="binder-nav">
-        <button className="icon-btn" disabled={cur <= 0} onClick={() => goPage(cur - 1)} aria-label="Page précédente"><Icon name="back" size={18} /></button>
-        <span className="muted small">Page {Math.min(cur + 1, pages.length)} / {pages.length}</span>
-        <button className="icon-btn" disabled={cur >= pages.length - 1} onClick={() => goPage(cur + 1)} aria-label="Page suivante"><Icon name="chevron" size={18} /></button>
-      </div>
-    </div>
-  );
-}

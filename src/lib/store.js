@@ -434,6 +434,11 @@ export function setBoosterPrice(setId, p) {
 }
 
 /** Surnoms personnels d'une carte (texte libre, séparés par des virgules), pris en compte par la recherche. */
+/** Fin du classeur d'un set : énergies (e), promos de la période (p), promos ajoutées à la main (add). */
+export function setBinderPrefs(setId, patch) {
+  mutate('lists', `binder:${setId}`, (e) => ({ e: true, p: true, add: [], ...(e || {}), ...patch, kind: 'binder', id: setId, del: false }));
+}
+
 export function setNicknames(card, text) {
   const a = String(text || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
   mutate('lists', `nick:${card.id}`, (e) => ({ ...(e || {}), kind: 'nick', id: card.id, n: card.name, a, del: !a }));
