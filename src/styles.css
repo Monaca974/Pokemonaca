@@ -1099,7 +1099,6 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .peek:active { opacity: .75; }
 @media (min-width: 760px) { .peek { display: none; } .holo-stage { margin: 0; padding: 0; overflow: visible; } .holo-track .holo-card { width: 100%; max-width: 300px; } }
 /* Reflet holo qui suit l'inclinaison */
-.holo-card.tilting { transition: transform .08s linear; }
 .holo-card .holo-shine { background-position: center, var(--bx, 50%) 50%; }
 @media (prefers-reduced-motion: reduce) { .holo-card { transform: none !important; } .holo-track { transition: none !important; } }
 
@@ -1274,7 +1273,6 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 .cslot.center .holo-card { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 .cslot:not(.center) .holo-card { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .55); }
 .cslot:not(.center) .holo-shine { opacity: 0; }
-.holo-stage.tilting .cslot.center .holo-card { transition: transform .08s linear; }
 
 @media (min-width: 760px) {
   .holo-stage { --w: 300px; margin: 0; height: calc(300px * 88 / 63 + 16px); overflow: hidden; }

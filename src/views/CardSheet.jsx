@@ -85,66 +85,6 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   );
 }
 
-// Effet holo au mouvement du téléphone : activé dans les réglages, autorisation iOS demandée au premier toucher
-const MOTION_KEY = 'pm-holo-motion';
-export const motionWanted = () => { try { return localStorage.getItem(MOTION_KEY) === '1'; } catch { return false; } };
-export const setMotionWanted = (on) => { try { localStorage.setItem(MOTION_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ } };
-let motionState = 'idle'; // idle | granted | denied
-const motionSubs = new Set();
-const setMotionState = (st) => { motionState = st; motionSubs.forEach((f) => f(st)); };
-export async function askMotion() {
-  const D = typeof window !== 'undefined' && window.DeviceOrientationEvent;
-  if (!D) { setMotionState('denied'); return false; }
-  if (typeof D.requestPermission !== 'function') { setMotionState('granted'); return true; }
-  // Hors d'un vrai geste (clic), iOS refuse l'appel : on réessaiera au prochain toucher, sans marquer « refusé »
-  try { setMotionState((await D.requestPermission()) === 'granted' ? 'granted' : 'denied'); } catch { /* pas un geste reconnu */ }
-  return motionState === 'granted';
-}
-// iOS ne garde l'autorisation que le temps d'une session : on la redemande au premier toucher d'une carte après chaque ouverture
-if (typeof document !== 'undefined') {
-  document.addEventListener('click', (e) => {
-    if (motionState !== 'idle' || !motionWanted() || reduced()) return;
-    if (e.target.closest?.('.tile, .pocket, .cslot, .holo-stage, .card-body, .slab-btn')) askMotion();
-  }, true);
-}
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clamp = (v, a) => Math.max(-a, Math.min(a, v));
-
-function useTilt(ref) {
-  const [on, setOn] = useState(() => motionWanted() && motionState === 'granted' && !reduced());
-  useEffect(() => {
-    const f = (st) => setOn(st === 'granted' && motionWanted() && !reduced());
-    motionSubs.add(f);
-    return () => motionSubs.delete(f);
-  }, []);
-  useEffect(() => {
-    if (!on) return;
-    let b0 = null, g0 = null, raf = 0, last = null;
-    const paint = () => {
-      raf = 0; const el = ref.current; if (!el || !last) return;
-      const { beta, gamma } = last;
-      b0 += (beta - b0) * 0.015; g0 += (gamma - g0) * 0.015; // recentre doucement sur la position de la main
-      const rx = clamp(-(beta - b0) * 0.6, 14), ry = clamp((gamma - g0) * 0.7, 18);
-      el.style.setProperty('--rx', `${rx}deg`);
-      el.style.setProperty('--ry', `${ry}deg`);
-      el.style.setProperty('--mx', `${50 + ry * 2.6}%`);
-      el.style.setProperty('--my', `${50 - rx * 3.2}%`);
-      el.style.setProperty('--bx', `${50 + ry * 2.2}%`);
-    };
-    const h = (e) => {
-      if (e.beta == null || e.gamma == null) return;
-      if (b0 == null) { b0 = e.beta; g0 = e.gamma; }
-      last = e; if (!raf) raf = requestAnimationFrame(paint);
-    };
-    window.addEventListener('deviceorientation', h);
-    ref.current?.classList.add('tilting');
-    return () => { window.removeEventListener('deviceorientation', h); if (raf) cancelAnimationFrame(raf); ref.current?.classList.remove('tilting'); };
-  }, [on]);
-  // Premier toucher : geste requis par iOS pour autoriser les capteurs
-  const arm = () => {}; // la demande se fait au clic (voir plus haut) : iOS ne l'accepte pas sur un simple appui
-  return { on, arm };
-}
-
 // Effet holo simulé selon le type de carte (les images sont des scans à plat, sans information de reflet)
 const GOLD = ['Hyper rare', 'Méga Hyper Rare', 'Couronne'];
 const FULL = ['Illustration rare', 'Illustration spéciale rare', 'Ultra Rare', 'Double rare', 'Dresseur Full Art', 'Holo Rare V', 'Holo Rare VMAX',
@@ -178,7 +118,6 @@ export function fxOf(card, entry, idx) {
  */
 function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
   const stage = useRef(null);
-  const tilt = useTilt(stage);
   const base = list && pos >= 0 ? list : [cardRef];
   const p = list && pos >= 0 ? pos : 0;
   const slots = [];
@@ -187,7 +126,7 @@ function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
 
   // Reflet à la souris (ordinateur) : variables posées sur la scène, lues par la carte du centre
   const move = (e) => {
-    if (tilt.on || e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch') return;
     const el = stage.current?.querySelector('.cslot.center .holo-card'); if (!el) return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -196,7 +135,7 @@ function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
     st.setProperty('--rx', `${(0.5 - y) * 14}deg`); st.setProperty('--ry', `${(x - 0.5) * 18}deg`);
     st.setProperty('--mx', `${x * 100}%`); st.setProperty('--my', `${y * 100}%`); st.setProperty('--bx', `${x * 100}%`);
   };
-  const leave = () => { if (!tilt.on && stage.current) { stage.current.style.setProperty('--rx', '0deg'); stage.current.style.setProperty('--ry', '0deg'); } };
+  const leave = () => { if (stage.current) { stage.current.style.setProperty('--rx', '0deg'); stage.current.style.setProperty('--ry', '0deg'); } };
 
   // Glisser : toutes les cartes suivent le doigt ; au lâcher, la voisine prend la place du centre en grandissant
   const t0 = useRef(null);
@@ -205,7 +144,7 @@ function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
     st.classList.toggle('dragging', dx != null);
     st.style.setProperty('--dx', `${dx || 0}px`);
   };
-  const ts = (e) => { tilt.arm(); const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
+  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
   const tm = (e) => {
     const a = t0.current; if (!a) return;
     const t = e.touches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
