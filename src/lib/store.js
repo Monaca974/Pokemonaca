@@ -579,4 +579,26 @@ export function removeSealedPhoto(m) {
   mutate('sealed', m.id, (e) => ({ ...e, photo: null }));
 }
 
+// ---------- Photos des boîtiers gradés ----------
+const slabKey = (cardId, copyId) => `slab:${cardId}:${copyId}`;
+async function shrink(file, max) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+}
+/** Envoie la photo (ou le scan) d'un boîtier gradé, rattachée à l'exemplaire. */
+export async function uploadSlabPhoto(cardId, copyId, file) {
+  const blob = await shrink(file, 1400);
+  const res = await fetch(`/api/photo?id=${encodeURIComponent(slabKey(cardId, copyId))}`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-pm-key': S.key || '' }, body: blob });
+  if (!res.ok) throw new Error('Envoi de la photo impossible');
+  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) c.ph = Date.now(); return e; });
+}
+export function removeSlabPhoto(cardId, copyId) {
+  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) delete c.ph; return e; });
+}
+export const slabPhotoUrl = (cardId, c) => (c?.ph ? `/api/photo?id=${encodeURIComponent(slabKey(cardId, c.id))}&v=${c.ph}` : null);
+
 export const sealedPhotoUrl = (e) => (e?.photo ? `/api/photo?id=${encodeURIComponent(e.id)}&v=${e.photo}` : null);

@@ -20,9 +20,10 @@ import { Lists, PokemonView, CollectionView } from './views/Lists.jsx';
 import Icon from './ui/icons.jsx';
 
 const TABS = [
-  { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'collection', 'recherche'] },
+  { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'recherche'] },
   { id: 'blocs', label: 'Blocs', icon: 'blocks', match: ['blocs', 'bloc', 'set', 'etrangeres'] },
-  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon', 'gradees'] },
+  { id: 'collection', label: 'Collection', icon: 'cards', match: ['collection', 'gradees'] },
+  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon'] },
   { id: 'scelles', label: 'Scellés', icon: 'box' },
   { id: 'stats', label: 'Stats', icon: 'chart', match: ['stats', 'bilan'] },
 ];

@@ -23,7 +23,7 @@ export const CONDITIONS = [
 ];
 const COEF = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.coef]));
 
-export const GRADERS = ['PSA', 'PCA', 'CGC', 'BGS', 'Collect Aura', 'SGC', 'Autre'];
+export const GRADERS = ['PSA', 'PCA', 'CGC', 'CCC', 'BGS', 'Collect Aura', 'SGC', 'Autre'];
 
 export const DEFAULT_SETTINGS = { t: 0, priceField: 'trend', condAdjust: true };
 
