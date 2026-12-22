@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
-import { displayNum } from '../lib/order.js';
+import { displayNum, isBonus } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, PRICE_FIELDS } from '../lib/value.js';
+import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
@@ -24,43 +24,44 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const pos = list ? list.findIndex((c) => c.id === cardRef.id) : -1;
   const prev = pos > 0 ? list[pos - 1] : null;
   const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
-  const [dir, setDir] = useState(0);
-  const go = (c, d) => { if (c) { setDir(d); onNav(c); } };
-  // Précharge les images des cartes voisines pour un passage sans attente
-  useEffect(() => { for (const c of [prev, next]) if (c) { const im = new Image(); im.src = cardImage(c, 'high', idx); } }, [prev?.id, next?.id]);
-  const nav = {
-    prev: prev && ((sw) => go(prev, sw === true ? 0 : -1)), next: next && ((sw) => go(next, sw === true ? 0 : 1)),
-    prevImg: prev && cardImage(prev, 'low', idx), nextImg: next && cardImage(next, 'low', idx),
-    prevName: prev?.name, nextName: next?.name,
-  };
+  const go = (c) => { if (c) onNav(c); };
+  // Précharge le détail des cartes voisines : en passant de l'une à l'autre, les données sont déjà là
+  useEffect(() => { for (const c of [prev, next]) if (c) getCard(c.id).catch(() => {}); }, [prev?.id, next?.id]);
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest?.('input, textarea, select')) return;
-      if (e.key === 'ArrowLeft') go(prev, -1);
-      if (e.key === 'ArrowRight') go(next, 1);
+      if (e.key === 'ArrowLeft') go(prev);
+      if (e.key === 'ArrowRight') go(next);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
   const shown = card && card.id === cardRef.id ? card : null;
-  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+  // Pendant le chargement de la carte suivante, la fiche précédente reste affichée : pas de saut ni de roue
+  const [body, setBody] = useState(null);
+  useEffect(() => { if (shown) setBody(shown); }, [shown]);
+  const bodyEntry = useApp((s) => (body ? s.coll.cards[body.id] : null));
+  const core = list ? list.filter((c) => !isBonus(c.id)) : null;
+  const cpos = core ? core.findIndex((c) => c.id === cardRef.id) : -1;
+  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={cpos} count={core?.length || 0} bonus={isBonus(cardRef.id)} />;
+  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} fx={shown ? fxOf(shown, entry, idx) : null} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {loading && !shown && !error ? (
-        <div className="card-body"><div className="card-hero">
-          <Holo src={cardImage(cardRef, 'high', idx)} alt={cardRef.name} label={cardRef.name} nav={nav} dir={0} />
-          <Spinner label="Chargement de la carte" />
-        </div></div>
-      ) : null}
-      {shown ? <CardBody key={shown.id} card={shown} entry={entry} idx={idx} dir={dir} nav={nav} /> : null}
+      {body ? <CardBody card={body} entry={bodyEntry} idx={idx} carousel={carousel} stale={!shown} />
+        : (
+          <div className="card-body"><div className="card-hero">
+            {carousel}
+            {loading && !error ? <Spinner label="Chargement de la carte" /> : null}
+          </div></div>
+        )}
     </Sheet>
   );
 }
 
 /** En-tête fixe façon étiquette de boîtier gradé : retour, nom et numéro, nom du set, logo ou sigle du set. */
-function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
+function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   const sid = card?.set?.id || cardRef.s || entry?.s;
   const meta = idx?.[sid];
   const { data: set } = useAsync(() => (sid ? getSet(sid).catch(() => null) : Promise.resolve(null)), [sid]);
@@ -74,7 +75,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
       <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
@@ -84,124 +85,107 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
   );
 }
 
-// Effet holo au mouvement du téléphone : activé dans les réglages, autorisation iOS demandée au premier toucher
-const MOTION_KEY = 'pm-holo-motion';
-export const motionWanted = () => { try { return localStorage.getItem(MOTION_KEY) === '1'; } catch { return false; } };
-export const setMotionWanted = (on) => { try { localStorage.setItem(MOTION_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ } };
-let motionState = 'idle'; // idle | granted | denied
-export async function askMotion() {
-  const D = typeof window !== 'undefined' && window.DeviceOrientationEvent;
-  if (!D) { motionState = 'denied'; return false; }
-  if (typeof D.requestPermission !== 'function') { motionState = 'granted'; return true; }
-  try { motionState = (await D.requestPermission()) === 'granted' ? 'granted' : 'denied'; } catch { motionState = 'denied'; }
-  return motionState === 'granted';
-}
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clamp = (v, a) => Math.max(-a, Math.min(a, v));
-
-function useTilt(ref) {
-  const [on, setOn] = useState(() => motionWanted() && motionState === 'granted' && !reduced());
-  useEffect(() => {
-    if (!on) return;
-    let b0 = null, g0 = null, raf = 0, last = null;
-    const paint = () => {
-      raf = 0; const el = ref.current; if (!el || !last) return;
-      const { beta, gamma } = last;
-      b0 += (beta - b0) * 0.015; g0 += (gamma - g0) * 0.015; // recentre doucement sur la position de la main
-      const rx = clamp(-(beta - b0) * 0.6, 14), ry = clamp((gamma - g0) * 0.7, 18);
-      el.style.setProperty('--rx', `${rx}deg`);
-      el.style.setProperty('--ry', `${ry}deg`);
-      el.style.setProperty('--mx', `${50 + ry * 2.6}%`);
-      el.style.setProperty('--my', `${50 - rx * 3.2}%`);
-      el.style.setProperty('--bx', `${50 + ry * 2.2}%`);
-    };
-    const h = (e) => {
-      if (e.beta == null || e.gamma == null) return;
-      if (b0 == null) { b0 = e.beta; g0 = e.gamma; }
-      last = e; if (!raf) raf = requestAnimationFrame(paint);
-    };
-    window.addEventListener('deviceorientation', h);
-    ref.current?.classList.add('tilting');
-    return () => { window.removeEventListener('deviceorientation', h); if (raf) cancelAnimationFrame(raf); ref.current?.classList.remove('tilting'); };
-  }, [on]);
-  // Premier toucher : geste requis par iOS pour autoriser les capteurs
-  const arm = () => {
-    if (on || !motionWanted() || reduced() || motionState === 'denied') return;
-    askMotion().then((ok) => ok && setOn(true));
-  };
-  return { on, arm };
+// Effet holo simulé selon le type de carte (les images sont des scans à plat, sans information de reflet)
+const GOLD = ['Hyper rare', 'Méga Hyper Rare', 'Couronne'];
+const FULL = ['Illustration rare', 'Illustration spéciale rare', 'Ultra Rare', 'Double rare', 'Dresseur Full Art', 'Holo Rare V', 'Holo Rare VMAX',
+  'Holo Rare VSTAR', 'Chromatique ultra rare', 'Shiny rare V', 'Shiny rare VMAX', 'Magnifique rare', 'Rare Noir Blanc', 'Mega Attack Rare',
+  'Futuristic Rare', 'HIGH-TECH rare', 'Radieux Rare', 'RGB Rare'];
+const GLITTER = ['Shiny rare', 'Magnifique'];
+const HOLO = ['Rare Holo', 'Holo Rare', 'Rare Holo LV.X', 'Rare Prime', 'LÉGENDE', 'Pikachu Rare', 'Collection Classique'];
+const CLASSIC = ['base', 'gym', 'neo', 'lc', 'ecard', 'si', 'wizards'];
+const MID = ['ex', 'dp', 'pl', 'hgss', 'col', 'bw', 'pop'];
+export function fxOf(card, entry, idx) {
+  if (!card) return null;
+  const sid = card.set?.id;
+  const serie = idx?.[sid]?.serieId || '';
+  const era = CLASSIC.some((x) => serie.startsWith(x)) ? 'classic' : MID.some((x) => serie.startsWith(x)) ? 'mid' : 'modern';
+  const r = card.rarity || '';
+  let kind = 'lustre';
+  if (sid === '30th-c') kind = 'border'; // collection classique des 30 ans : la bordure dorée brille
+  else if (GOLD.includes(r)) kind = 'gold';
+  else if (FULL.includes(r)) kind = 'full';
+  else if (GLITTER.includes(r)) kind = 'glitter';
+  else if (HOLO.includes(r) || sid === '30th' || (card.variants && card.variants.holo && !card.variants.normal)) kind = 'holo';
+  // une carte possédée seulement en reverse brille hors de l'illustration
+  const owned = Object.entries(entry?.q || {}).filter(([, n]) => n > 0).map(([k]) => k);
+  if (kind === 'lustre' && owned.length && owned.every((k) => /reverse/i.test(k))) kind = 'reverse';
+  return { kind, era };
 }
 
-/** Carte au centre, cartes voisines visibles sur les côtés ; glisser pour passer de l'une à l'autre. */
-function Holo({ src, alt, label, nav, dir }) {
-  const ref = useRef(null);
-  const track = useRef(null);
-  const tilt = useTilt(ref);
+/**
+ * Carrousel : jusqu'à deux cartes de chaque côté, chacune gardée à l'écran d'une carte à l'autre (clé = carte).
+ * Changer de carte ne fait que déplacer et agrandir les cartes déjà affichées : aucun rechargement visible.
+ */
+function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
+  const stage = useRef(null);
+  const base = list && pos >= 0 ? list : [cardRef];
+  const p = list && pos >= 0 ? pos : 0;
+  const slots = [];
+  for (let o = -2; o <= 2; o++) { const c = base[p + o]; if (c) slots.push({ c, o }); }
+  const prev = base[p - 1], next = base[p + 1];
+
+  // Reflet à la souris (ordinateur) : variables posées sur la scène, lues par la carte du centre
   const move = (e) => {
-    if (tilt.on || e.pointerType === 'touch') return;
-    const el = ref.current; if (!el) return;
+    if (e.pointerType === 'touch') return;
+    const el = stage.current?.querySelector('.cslot.center .holo-card'); if (!el) return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    el.style.setProperty('--rx', `${(0.5 - y) * 14}deg`);
-    el.style.setProperty('--ry', `${(x - 0.5) * 18}deg`);
-    el.style.setProperty('--mx', `${x * 100}%`);
-    el.style.setProperty('--my', `${y * 100}%`);
-    el.style.setProperty('--bx', `${x * 100}%`);
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const st = stage.current.style;
+    st.setProperty('--rx', `${(0.5 - y) * 14}deg`); st.setProperty('--ry', `${(x - 0.5) * 18}deg`);
+    st.setProperty('--mx', `${x * 100}%`); st.setProperty('--my', `${y * 100}%`); st.setProperty('--bx', `${x * 100}%`);
   };
-  const leave = () => { const el = ref.current; if (el && !tilt.on) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } };
-  // Glisser : la rangée suit le doigt, puis passe à la carte voisine si le geste est assez long
+  const leave = () => { if (stage.current) { stage.current.style.setProperty('--rx', '0deg'); stage.current.style.setProperty('--ry', '0deg'); } };
+
+  // Glisser : toutes les cartes suivent le doigt ; au lâcher, la voisine prend la place du centre en grandissant
   const t0 = useRef(null);
-  const setX = (x, anim) => { const t = track.current; if (!t) return; t.style.transition = anim ? 'transform .2s ease-out' : 'none'; t.style.transform = x ? `translateX(${x}px)` : ''; };
-  const ts = (e) => { tilt.arm(); const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
+  const setDx = (dx) => {
+    const st = stage.current; if (!st) return;
+    st.classList.toggle('dragging', dx != null);
+    st.style.setProperty('--dx', `${dx || 0}px`);
+  };
+  const ts = (e) => { const t = e.touches[0]; t0.current = { x: t.clientX, y: t.clientY, h: null }; };
   const tm = (e) => {
     const a = t0.current; if (!a) return;
     const t = e.touches[0]; const dx = t.clientX - a.x, dy = t.clientY - a.y;
     if (a.h == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) a.h = Math.abs(dx) > Math.abs(dy);
     if (!a.h) return;
-    const edge = (dx < 0 && !nav?.next) || (dx > 0 && !nav?.prev);
-    setX(edge ? dx * 0.25 : dx);
+    const edge = (dx < 0 && !next) || (dx > 0 && !prev);
+    setDx(edge ? dx * 0.25 : dx);
   };
   const te = (e) => {
-    const a = t0.current; t0.current = null; if (!a || !a.h) return;
+    const a = t0.current; t0.current = null; if (!a || !a.h) { setDx(null); return; }
     const dx = e.changedTouches[0].clientX - a.x;
-    const w = ref.current?.offsetWidth || 260;
-    const go = dx < 0 ? nav?.next : nav?.prev;
-    if (Math.abs(dx) > 50 && go) {
-      setX(dx < 0 ? -(w + 14) : w + 14, true);
-      setTimeout(() => go(true), 190);
-    } else setX(0, true);
+    const target = dx < 0 ? next : prev;
+    // La transition part de la position glissée : on rend la main à CSS au même moment où le centre change
+    setDx(null);
+    if (Math.abs(dx) > 50 && target) onGo(target);
   };
-  const peek = (side) => {
-    const img = side < 0 ? nav?.prevImg : nav?.nextImg;
-    const act = side < 0 ? nav?.prev : nav?.next;
-    if (!act) return null;
-    return (
-      <button className={`peek ${side < 0 ? 'l' : 'r'}`} onClick={() => act()} aria-label={side < 0 ? 'Carte précédente' : 'Carte suivante'} tabIndex={-1}>
-        <CardImg src={img} alt="" label={side < 0 ? nav.prevName : nav.nextName} />
-      </button>
-    );
-  };
+
   return (
     <div className="holo-nav">
-      {nav?.prev || nav?.next ? <button className="nav-arrow l" disabled={!nav.prev} onClick={() => nav.prev?.()} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
-      <div className="holo-stage">
-        <div className="holo-track" ref={track} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setX(0, true); }}>
-          {peek(-1)}
-          <div className={`holo-card ${dir < 0 ? 'from-l' : dir > 0 ? 'from-r' : ''}`} ref={ref} onPointerMove={move} onPointerLeave={leave}>
-            <CardImg src={src} alt={alt} label={label} eager className="big" />
-            <div className="holo-shine" />
+      {base.length > 1 ? <button className="nav-arrow l" disabled={!prev} onClick={() => onGo(prev)} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
+      <div className="holo-stage" ref={stage} onPointerMove={move} onPointerLeave={leave}
+        onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setDx(null); }}>
+        {slots.map(({ c, o }) => (
+          <div key={c.id} className={`cslot ${o === 0 ? 'center' : ''} ${Math.abs(o) > 1 ? 'far' : ''}`} style={{ '--o': o }}
+            onClick={o ? () => onGo(c) : undefined} aria-hidden={o ? 'true' : undefined}>
+            <div className={`holo-card ${!o && fx ? `fx-${fx.kind} era-${fx.era}` : ''}`}>
+              <CardImg src={cardImage(c, 'high', idx)} alt={o ? '' : c.name} label={`${c.name} · ${c.localId}`} eager className="big" />
+              {!o && fx && fx.kind !== 'lustre' ? <div className="fx" aria-hidden="true" /> : null}
+              <div className="holo-shine" />
+            </div>
           </div>
-          {peek(1)}
-        </div>
+        ))}
       </div>
-      {nav?.prev || nav?.next ? <button className="nav-arrow r" disabled={!nav.next} onClick={() => nav.next?.()} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
+      {base.length > 1 ? <button className="nav-arrow r" disabled={!next} onClick={() => onGo(next)} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
     </div>
   );
 }
 
 const SRC = { fr: ' · FR', 'fr~': ' · FR estimé', cm: ' · toutes langues' };
 
-function CardBody({ card, entry, idx, nav, dir }) {
+function CardBody({ card, entry, idx, carousel, stale }) {
   const settings = useApp(settingsOf);
   const [openVk, setOpenVk] = useState(null);
   const [customOpen, setCustomOpen] = useState(false);
@@ -209,6 +193,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
   const [askPrice, setAskPrice] = useState(null); // variante pour laquelle on propose de saisir le prix payé
   const [askDrop, setAskDrop] = useState(null); // { v, n, lost } : baisse de quantité qui supprimerait un exemplaire détaillé
   const [customLabel, setCustomLabel] = useState('');
+  useEffect(() => { setOpenVk(null); setCustomOpen(false); setEditing(null); setAskPrice(null); setAskDrop(null); setCustomLabel(''); }, [card.id]);
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
   useEffect(() => { if (!fr || (!fr.none && !fr.h) || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
@@ -224,14 +209,13 @@ function CardBody({ card, entry, idx, nav, dir }) {
   const total = Object.values(entry?.q || {}).reduce((s, n) => s + n, 0);
   const setName = card.set?.name || idx?.[card.set?.id]?.name;
   const official = card.set?.cardCount?.official;
-  const img = cardImage(card, 'high', idx);
   const { data: enName } = useAsync(() => (card.lang === 'en' ? card.name : getEnName(card.id)), [card.id]);
   const cm = cardmarketCardUrl(enName || card.name, card.pricing?.cardmarket?.idProduct, card.lang === 'en' ? null : card.id);
 
   return (
-    <div className="card-body">
+    <div className={`card-body ${stale ? 'is-stale' : ''}`}>
       <div className="card-hero">
-        <Holo src={img} alt={card.name} label={`${card.name} · ${card.localId}`} nav={nav} dir={dir} />
+        {carousel}
         <div className="card-head">
           <p className="meta">
             {card.rarity ? <span>{card.rarity}</span> : null}
@@ -274,7 +258,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
                   {q ? <OriginLine copies={copies.slice(0, q)} qty={q} unit={unit} settings={settings} /> : null}
                   {askDrop?.v.key === v.key ? (
                     <div className="drop-ask" role="alertdialog" aria-label="Confirmer le retrait">
-                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${c.gn || ''}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
+                      <p>Retirer {askDrop.lost.map((c) => (c.gc ? `l'exemplaire ${c.gc} ${gradeInfo(c).shown}`.trim() : `l'exemplaire payé ${fmtEur(paidOf(c))}`)).join(' et ')} ? Ses détails seront effacés.</p>
                       <div className="row-end">
                         <button className="btn small ghost" onClick={() => setAskDrop(null)}>Garder</button>
                         <button className="btn small danger" onClick={() => { setQty(card, askDrop.v, askDrop.n); setAskDrop(null); }}>Retirer</button>
@@ -299,7 +283,7 @@ function CardBody({ card, entry, idx, nav, dir }) {
                       {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
                       {copies.map((c) => (
                         <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
-                          <span>{c.gc ? `${c.gc} ${c.gn || ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
+                          <span>{c.gc ? `${c.gc} ${gradeInfo(c).shown}${gradeInfo(c).w ? ` ${gradeInfo(c).w}` : ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
                           <span className="muted">
                             <CopyOrigin c={c} value={copyValue(c, unit, settings)} />{c.bd ? ` le ${new Date(c.bd).toLocaleDateString('fr-FR')}` : ''}{c.note ? ` · ${c.note}` : ''}
                           </span>
@@ -338,10 +322,10 @@ function CardBody({ card, entry, idx, nav, dir }) {
           ) : null}
         </div>
       </div>
-      <CardActions card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
-      <Nicknames card={card} />
+      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart key={`f${card.id}`} fr={fr} /> : null}
+      <CardActions key={`a${card.id}`} card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
+      <Nicknames key={`n${card.id}`} card={card} />
 
-      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart fr={fr} /> : null}
     </div>
   );
 }
@@ -359,12 +343,26 @@ function CopyForm({ card, variant, copy, onClose }) {
   const [c, setC] = useState({ cond: 'NM', ...copy });
   const [graded, setGraded] = useState(!!copy.gc);
   const up = (k) => (e) => setC({ ...c, [k]: e.target.value });
+  const gc = c.gc || 'PSA';
+  const scale = GRADE_SCALES[gc];
+  const defG = (sc) => sc.find((g) => g.k === '10') || sc[0]; // par défaut : le 10 simple (Gem Mint)
+  const gk = scale ? (c.gn || c.gk ? gradeInfo({ ...c, gc }).k : defG(scale).k) : '';
+  // Changer de société garde la note si elle existe dans la nouvelle échelle, sinon prend la plus proche
+  const setCompany = (e) => {
+    const next = e.target.value, sc = GRADE_SCALES[next];
+    if (!sc) { setC({ ...c, gc: next, gk: undefined }); return; }
+    const cur = c.gn || c.gk ? gradeInfo({ ...c, gc }).n : 10;
+    const pick = sc.find((g) => g.k === gk) || [...sc].filter((g) => !g.l || g.l === 'silver').sort((a, b) => Math.abs(a.n - cur) - Math.abs(b.n - cur))[0] || defG(sc);
+    setC({ ...c, gc: next, gk: pick.k, gn: pick.k === '10+' ? '10+' : String(pick.n) });
+  };
+  const setGrade = (e) => { const g = scale.find((x) => x.k === e.target.value); setC({ ...c, gk: g.k, gn: g.k === '10+' ? '10+' : String(g.n) }); };
   const save = (e) => {
     e.preventDefault();
     const out = {
       id: c.id, cond: graded ? null : c.cond, note: c.note?.trim() || undefined,
       bp: c.bp !== '' && c.bp != null && +c.bp >= 0 ? +(+c.bp).toFixed(2) : undefined, bd: c.bd || undefined,
-      gc: graded ? c.gc || 'PSA' : undefined, gn: graded ? c.gn || undefined : undefined,
+      gc: graded ? gc : undefined, gn: graded ? (scale ? (gk === '10+' ? '10+' : String(scale.find((g) => g.k === gk).n)) : c.gn || undefined) : undefined,
+      gk: graded && scale ? gk : undefined,
       gp: graded && c.gp ? +(+c.gp).toFixed(2) : undefined,
       gcn: graded && c.gcn ? String(c.gcn).trim() : undefined,
       gd: graded && c.gp ? (+c.gp === +copy.gp && copy.gd ? copy.gd : new Date().toLocaleDateString('fr-CA')) : undefined,
@@ -390,10 +388,14 @@ function CopyForm({ card, variant, copy, onClose }) {
       ) : (
         <div className="grid3">
           <label className="field"><span>Société</span>
-            <select value={c.gc || 'PSA'} onChange={up('gc')}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
+            <select value={gc} onChange={setCompany}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
           </label>
           <label className="field"><span>Note</span>
-            <input value={c.gn || ''} onChange={up('gn')} placeholder="10" inputMode="decimal" />
+            {scale ? (
+              <select value={gk} onChange={setGrade}>
+                {scale.map((g) => <option key={g.k} value={g.k}>{g.k === '10+' ? '10+' : String(g.n).replace('.', ',')}{g.w ? ` · ${g.w}` : ''}{g.l === 'black' ? ' (Black Label)' : g.l === 'gold' && g.n >= 10 ? ' (Gold Label)' : ''}</option>)}
+              </select>
+            ) : <input value={c.gn || ''} onChange={up('gn')} placeholder="10" inputMode="decimal" />}
           </label>
           <label className="field"><span>Valeur (€)</span>
             <input type="number" inputMode="decimal" min="0" step="0.01" value={c.gp || ''} onChange={up('gp')} placeholder="Prix gradée" />

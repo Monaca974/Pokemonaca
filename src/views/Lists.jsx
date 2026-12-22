@@ -14,7 +14,6 @@ import { fmtEur, fmtInt, norm, cmpLocal, pctDone } from '../lib/format.js';
 import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
-import { useGraded } from './Graded.jsx';
 
 let dexPromise = null;
 export const getPokedex = () => (dexPromise ||= fetch('/data/pokedex.json').then((r) => r.json()).catch(() => { dexPromise = null; return []; }));
@@ -92,14 +91,13 @@ export function Lists({ idx, openCard }) {
         </div>
       </section>
 
-      <GradedEntry />
-
       <Cart items={cart} prices={prices} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
 
       <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} idx={idx} openCard={openCard} />
 
       <section>
-        <h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
+        <div className="row-between"><h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
+          {dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}</div>
         {dupes.length ? (
           <div className="hscroll">{dupes.slice(0, 40).map((d) => (
             <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
@@ -371,19 +369,5 @@ export function CollectionView({ id, idx, openCard }) {
           </div>
         </details>
       )} />
-  );
-}
-
-/** Accès à la page des cartes gradées, avec le nombre et la valeur. */
-function GradedEntry() {
-  const g = useGraded();
-  return (
-    <section>
-      <button className="graded-entry" onClick={() => go('gradees')}>
-        <span className="mini-slab"><b>PSA</b><strong>10</strong></span>
-        <span><strong>Cartes gradées</strong><small className="muted">{g.length ? `${fmtInt(g.length)} carte${g.length > 1 ? 's' : ''} · ${fmtEur(g.reduce((s, r) => s + r.value, 0))}` : 'Aucune pour l\'instant'}</small></span>
-        <Icon name="chevron" size={18} />
-      </button>
-    </section>
   );
 }

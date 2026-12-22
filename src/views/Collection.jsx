@@ -11,6 +11,7 @@ import { fmtEur, fmtInt, norm, year } from '../lib/format.js';
 import { Logo, Segmented, CardImg } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
+import { GradedEntry } from './Graded.jsx';
 import { totalOf } from './Blocs.jsx';
 
 const SORTS = [
@@ -111,10 +112,11 @@ export default function Collection({ idx, openCard }) {
   return (
     <div className="page collection-page">
       <header className="page-head">
-        <button className="link-back" onClick={() => go('accueil')}><Icon name="back" size={16} /> Accueil</button>
         <h1>Ma collection</h1>
         <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes {fmtEur(total)}</p>
       </header>
+
+      <GradedEntry />
 
       <label className="searchbar">
         <Icon name="search" />
@@ -160,12 +162,14 @@ export default function Collection({ idx, openCard }) {
               <span className="coll-val">{fmtEur(g.value)}</span>
               <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
             </button>
-             <button className="coll-go" onClick={() => go('set', g.id)} aria-label={`Ouvrir le set ${g.st?.name || g.id}`} title="Ouvrir le set"><Icon name="external" size={16} /></button>
           </div>
           {open ? (
             <div className="tiles">
               {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
             </div>
+          ) : null}
+          {open && g.st ? (
+            <button className="link coll-open-set" onClick={() => go('set', g.id)}>Voir tout le set {g.st.name} <Icon name="chevron" size={14} /></button>
           ) : (
             <button className="coll-peek" onClick={toggle} aria-hidden="true" tabIndex={-1}>
               {[...g.rows].sort((a, b) => b.value - a.value).slice(0, 6).map((r) => <CardImg key={r.id} src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />)}

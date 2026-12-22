@@ -23,7 +23,56 @@ export const CONDITIONS = [
 ];
 const COEF = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.coef]));
 
-export const GRADERS = ['PSA', 'PCA', 'CGC', 'BGS', 'Collect Aura', 'SGC', 'Autre'];
+export const GRADERS = ['PSA', 'PCA', 'CGC', 'CCC', 'BGS', 'Collect Aura', 'SGC', 'Autre'];
+
+// Échelles de notation de chaque société (d'après leurs sites). k : clé enregistrée, n : valeur, w : mention,
+// l : étiquette spéciale (gold, black, silver). Les mentions spéciales (Pristine, Black Label…) passent avant le 10 simple.
+const o = (k, n, w, l) => ({ k, n, w, l: l || null });
+const halfLadder = (names, from, to) => { // demi-points de `from` à `to` (inclus)
+  const out = [];
+  for (let n = to; n >= from - 1e-9; n -= 0.5) out.push(o(String(n), n, names[String(n)] || ''));
+  return out;
+};
+const US_NAMES = { 9: 'Mint', 8.5: 'NM-MT+', 8: 'NM-MT', 7.5: 'NM+', 7: 'Near Mint', 6.5: 'EX-MT+', 6: 'EX-MT', 5.5: 'EX+', 5: 'Excellent',
+  4.5: 'VG-EX+', 4: 'VG-EX', 3.5: 'VG+', 3: 'Very Good', 2.5: 'Good+', 2: 'Good', 1.5: 'Fair', 1: 'Poor' };
+export const GRADE_SCALES = {
+  // PSA : 10 sans demi-point au-dessus de 9 ; demi-points de 1,5 à 8,5
+  PSA: [o('10', 10, 'Gem Mint'), ...halfLadder(US_NAMES, 1, 9).filter((g) => g.n !== 9.5)],
+  // CGC Cards : Pristine 10 (étiquette dorée), Gem Mint 10, puis demi-points de 9,5 à 1
+  CGC: [o('10P', 10, 'Pristine', 'gold'), o('10', 10, 'Gem Mint'),
+    ...halfLadder({ 9.5: 'Mint+', 9: 'Mint', 8.5: 'NM/Mint+', 8: 'NM/Mint', 7.5: 'Near Mint+', 7: 'Near Mint', 6.5: 'Ex/NM+', 6: 'Ex/NM',
+      5.5: 'Excellent+', 5: 'Excellent', 4.5: 'VG/Ex+', 4: 'VG/Ex', 3.5: 'Very Good+', 3: 'Very Good', 2.5: 'Good+', 2: 'Good', 1.5: 'Fair', 1: 'Poor' }, 1, 9.5)],
+  // Beckett : Black Label (quatre sous-notes à 10), Pristine 10 et Gem Mint 9,5 en doré, le reste en argenté
+  BGS: [o('10B', 10, 'Pristine', 'black'), o('10', 10, 'Pristine', 'gold'), o('9.5', 9.5, 'Gem Mint', 'gold'),
+    ...halfLadder(US_NAMES, 1, 9).map((g) => ({ ...g, l: 'silver' }))],
+  // SGC : Pristine 10 (étiquette dorée), Gem Mint 10, puis demi-points de 9,5 à 1
+  SGC: [o('10P', 10, 'Pristine', 'gold'), o('10', 10, 'Gem Mint'), ...halfLadder({ ...US_NAMES, 9.5: 'Mint+' }, 1, 9.5)],
+  // CCC : Black Label (tout à 10), Gold Label (trois 10 et un 9,5), Gem Mint 10 ; seuls 9,5 et 8,5 en demi-points
+  CCC: [o('10B', 10, 'Pristine', 'black'), o('10G', 10, 'Pristine', 'gold'), o('10', 10, 'Gem Mint'), o('9.5', 9.5, 'Gem Mint'),
+    o('9', 9, 'Mint'), o('8.5', 8.5, 'Near Mint'), o('8', 8, 'Exc.-NM'), o('7', 7, 'Excellent'), o('6', 6, 'Very Good'),
+    o('5', 5, 'Good'), o('4', 4, 'Fair'), o('3', 3, 'Light Played'), o('2', 2, 'LP-PR'), o('1', 1, 'Poor')],
+  // PCA : 10+ Collector au-dessus du 10, seul demi-point : 9,5
+  PCA: [o('10+', 10.2, 'Collector'), o('10', 10, 'Gem Mint'), o('9.5', 9.5, 'Mint'), o('9', 9, 'Near Mint'), o('8', 8, 'Exc.-Near Mint'),
+    o('7', 7, ''), o('6', 6, ''), o('5', 5, ''), o('4', 4, ''), o('3', 3, ''), o('2', 2, ''), o('1', 1, '')],
+  // Collect Aura : 10 Perfect (quatre sous-notes à 10), Gem Mint 10, seul demi-point : 9,5
+  'Collect Aura': [o('10P', 10, 'Perfect'), o('10', 10, 'Gem Mint'), o('9.5', 9.5, 'Mint+'), o('9', 9, 'Mint'), o('8', 8, 'Near Mint'),
+    o('7', 7, 'Excellent'), o('6', 6, 'Very Good'), o('5', 5, 'Good'), o('4', 4, 'Average'), o('3', 3, 'Fair'), o('2', 2, 'Poor'), o('1', 1, 'Very Poor')],
+};
+
+/** Note d'un exemplaire gradé : { n (pour trier), shown (« 10 », « 10+ »), w (mention), l (étiquette spéciale) }. */
+export function gradeInfo(c) {
+  const scale = GRADE_SCALES[c?.gc];
+  const raw = String(c?.gk ?? c?.gn ?? '').replace(',', '.').trim();
+  if (scale) {
+    const g = scale.find((x) => x.k === raw) || scale.find((x) => x.n === parseFloat(raw) && !x.l) || scale.find((x) => x.n === parseFloat(raw));
+    if (g) {
+      const tier = g.l === 'black' ? 0.3 : g.l === 'gold' && g.n === 10 ? 0.2 : g.k === '10P' ? 0.15 : 0;
+      return { k: g.k, n: g.n + tier, shown: g.k === '10+' ? '10+' : String(g.n).replace('.', ','), w: g.w, l: g.l };
+    }
+  }
+  const n = parseFloat(raw);
+  return { k: raw, n: Number.isFinite(n) ? n : 0, shown: raw.replace('.', ',') || '–', w: '', l: null };
+}
 
 export const DEFAULT_SETTINGS = { t: 0, priceField: 'trend', condAdjust: true };
 

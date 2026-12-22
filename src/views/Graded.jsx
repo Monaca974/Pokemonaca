@@ -1,14 +1,15 @@
-// Page « Cartes gradées » : chaque exemplaire gradé avec sa société, sa note, son certificat et sa valeur.
-import { useMemo, useState } from 'react';
-import { useApp, settingsOf } from '../lib/store.js';
-import { copyValue, unitPrice, paidOf } from '../lib/value.js';
+// Cartes gradées : chaque exemplaire dans son boîtier (dessiné par l'app, ou ta propre photo du boîtier).
+import { useMemo, useRef, useState } from 'react';
+import { useApp, settingsOf, uploadSlabPhoto, removeSlabPhoto, slabPhotoUrl } from '../lib/store.js';
+import { copyValue, unitPrice, paidOf, gradeInfo } from '../lib/value.js';
 import { typeOfKey } from '../lib/variants.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { CardImg, Segmented } from '../ui/bits.jsx';
+import { CardImg, Segmented, Sheet } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { certUrl } from './CardSheet.jsx';
 import { go } from '../lib/hooks.js';
+import SlabScan from '../ui/SlabScan.jsx';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
@@ -31,23 +32,72 @@ export function useGraded() {
   }, [cards, prices, settings]);
 }
 
+/** Accès à la page des cartes gradées, avec le nombre et la valeur. */
+export function GradedEntry() {
+  const g = useGraded();
+  return (
+    <button className="graded-entry" onClick={() => go('gradees')}>
+      <span className="entry-slab" aria-hidden="true"><i /><b>{fmtInt(g.length)}</b></span>
+      <span><strong>Cartes gradées</strong><small className="muted">{g.length ? `${fmtInt(g.length)} boîtier${g.length > 1 ? 's' : ''} · ${fmtEur(g.reduce((s, r) => s + r.value, 0))}` : 'Aucune pour l\'instant'}</small></span>
+      <Icon name="chevron" size={18} />
+    </button>
+  );
+}
+
+const tileOf = (r) => ({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img, s: r.e.s });
+
+/** Boîtier gradé : ta photo s'il y en a une, sinon un boîtier dessiné avec l'étiquette remplie. */
+export function Slab({ r, idx, big, side = 'f' }) {
+  const photo = slabPhotoUrl(r.id, r.c, side);
+  if (side === 'b' && !photo) {
+    return <figure className={`slab-case is-empty ${big ? 'big' : ''}`}><span>Pas encore de verso</span></figure>;
+  }
+  const st = idx?.[r.e.s];
+  const g = gradeInfo(r.c);
+  const yr = st?.releaseDate ? String(st.releaseDate).slice(0, 4) : '';
+  if (photo) {
+    return <figure className={`slab-case is-photo ${big ? 'big' : ''}`}><img src={photo} alt={`${r.e.n}, ${r.c.gc} ${g.shown}`} /><i className="slab-gloss" aria-hidden="true" /></figure>;
+  }
+  return (
+    <figure className={`slab-case ${big ? 'big' : ''}`} aria-label={`${r.e.n}, ${r.c.gc} ${g.shown} ${g.w}`}>
+      <div className={`slab-label ${g.l ? `lbl-${g.l}` : ''}`}>
+        <div className="sl-main">
+          <span className="sl-set">{[yr, st?.name || r.e.s].filter(Boolean).join(' ')}</span>
+          <strong className="sl-name">{r.e.n}</strong>
+          <span className="sl-var">{[r.e.vl?.[r.c.vk], `#${r.e.l}`].filter(Boolean).join(' · ')}</span>
+        </div>
+        <div className="sl-grade">
+          <span className="sl-word">{g.w}</span>
+          <strong>{g.shown}</strong>
+        </div>
+        <div className="sl-foot"><b>{r.c.gc}</b>{r.c.gcn ? <span>{r.c.gcn}</span> : null}</div>
+      </div>
+      <div className="slab-window">
+        <CardImg src={cardImage(tileOf(r), big ? 'high' : 'low', idx)} alt="" label={`${r.e.n}\n${r.e.l}`} />
+      </div>
+      <i className="slab-gloss" aria-hidden="true" />
+    </figure>
+  );
+}
+
 export default function Graded({ idx, openCard }) {
   const all = useGraded();
   const [sort, setSort] = useState('value');
+  const [open, setOpen] = useState(null); // exemplaire affiché en grand
   const rows = useMemo(() => [...all].sort((a, b) => (sort === 'grade'
-    ? (parseFloat(b.c.gn) || 0) - (parseFloat(a.c.gn) || 0) || b.value - a.value
+    ? gradeInfo(b.c).n - gradeInfo(a.c).n || b.value - a.value
     : sort === 'grader' ? a.c.gc.localeCompare(b.c.gc) || b.value - a.value
       : b.value - a.value)), [all, sort]);
   const total = all.reduce((s, r) => s + r.value, 0);
   const paid = all.filter((r) => r.paid != null);
   const spent = paid.reduce((s, r) => s + r.paid, 0);
   const byGrader = Object.entries(all.reduce((m, r) => ({ ...m, [r.c.gc]: (m[r.c.gc] || 0) + 1 }), {}));
-  const tile = (r) => ({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img, s: r.e.s });
+  const cur = open ? rows.find((r) => `${r.id}:${r.c.id}` === open) : null;
 
   return (
     <div className="page graded">
       <header className="page-head">
-        <button className="link-back" onClick={() => go('listes')}><Icon name="back" size={16} /> Listes</button>
+        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Ma collection</button>
         <h1>Cartes gradées</h1>
       </header>
 
@@ -60,7 +110,7 @@ export default function Graded({ idx, openCard }) {
         <>
           <section className="set-sum graded-sum">
             <div className="set-sum-row">
-              <p><small>Cartes</small><strong>{fmtInt(all.length)}</strong></p>
+              <p><small>Boîtiers</small><strong>{fmtInt(all.length)}</strong></p>
               <p><small>Valeur</small><strong>{fmtEur(total)}</strong></p>
               {paid.length ? <p><small>Payé</small><strong>{fmtEur(spent)}</strong></p> : null}
             </div>
@@ -69,32 +119,66 @@ export default function Graded({ idx, openCard }) {
           <div className="toolbar">
             <Segmented small value={sort} onChange={setSort} options={[{ value: 'value', label: 'Valeur' }, { value: 'grade', label: 'Note' }, { value: 'grader', label: 'Société' }]} />
           </div>
-          <ul className="graded-list">
-            {rows.map((r) => {
-              const url = certUrl(r.c.gc, r.c.gcn);
-              const st = idx?.[r.e.s];
-              return (
-                <li key={`${r.id}-${r.c.id}`}>
-                  <button className="graded-card" onClick={() => openCard(tile(r), rows.map(tile))} aria-label={`${r.e.n}, ${r.c.gc} ${r.c.gn || ''}`}>
-                    <span className="mini-slab"><b>{r.c.gc}</b><strong>{r.c.gn || '–'}</strong></span>
-                    <CardImg src={cardImage(tile(r), 'low', idx)} alt="" label={r.e.l} />
-                  </button>
-                  <div className="graded-info">
-                    <strong>{r.e.n} <span className="muted">{r.e.l}</span></strong>
-                    <span className="muted small">{st?.name || r.e.s}{r.e.vl?.[r.c.vk] ? `, ${r.e.vl[r.c.vk]}` : ''}</span>
-                    {r.c.gcn ? <span className="small">Certificat {r.c.gcn}{url ? <> · <a className="link-out" href={url} target="_blank" rel="noreferrer">vérifier <Icon name="external" size={11} /></a></> : null}</span> : null}
-                    <span className="graded-val">
-                      <strong>{r.value ? fmtEur(r.value) : '—'}</strong>
-                      <small className="muted">{r.manual ? `valeur saisie${r.c.gd ? ` le ${fmtDate(r.c.gd)}` : ''}` : 'prix carte brute'}</small>
-                    </span>
-                    {r.paid != null ? <span className="muted small">Payée {fmtEur(r.paid)}</span> : null}
-                  </div>
-                </li>
-              );
-            })}
+          <ul className="slab-grid">
+            {rows.map((r) => (
+              <li key={`${r.id}-${r.c.id}`}>
+                <button className="slab-btn" onClick={() => setOpen(`${r.id}:${r.c.id}`)} aria-label={`${r.e.n}, ${r.c.gc} ${gradeInfo(r.c).shown}, ${fmtEur(r.value)}`}>
+                  <Slab r={r} idx={idx} />
+                  <span className="slab-val"><strong>{r.value ? fmtEur(r.value) : '—'}</strong><small className="muted">{r.manual ? 'valeur saisie' : 'prix carte brute'}</small></span>
+                </button>
+              </li>
+            ))}
           </ul>
         </>
       )}
+      {cur ? <SlabViewer r={cur} idx={idx} onClose={() => setOpen(null)} onCard={() => { setOpen(null); openCard(tileOf(cur), rows.map(tileOf)); }} /> : null}
     </div>
+  );
+}
+
+/** Boîtier en grand, avec ses détails, la photo à ajouter et le lien de vérification du certificat. */
+function SlabViewer({ r, idx, onClose, onCard }) {
+  const file = useRef(null);
+  const [busy, setBusy] = useState('');
+  const [scan, setScan] = useState(null); // { file, side }
+  const [side, setSide] = useState('f');
+  const url = certUrl(r.c.gc, r.c.gcn);
+  const photo = slabPhotoUrl(r.id, r.c, side);
+  const pick = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setScan({ file: f, side }); };
+  const save = async (blob) => {
+    const sd = scan.side;
+    setScan(null); setBusy('Envoi du scan…');
+    try { await uploadSlabPhoto(r.id, r.c.id, blob, true, sd); setBusy(''); setSide(sd); } catch (err) { setBusy(err.message || 'Envoi impossible'); }
+  };
+  if (scan) return <Sheet onClose={() => setScan(null)} title={scan.side === 'b' ? 'Scanner le verso' : 'Scanner le recto'}><SlabScan file={scan.file} onDone={save} onCancel={() => setScan(null)} /></Sheet>;
+  const g = gradeInfo(r.c);
+  return (
+    <Sheet onClose={onClose} title={r.e.n}>
+      <div className="slab-viewer">
+        <div className="slab-sides">
+          <Segmented small value={side} onChange={setSide} options={[{ value: 'f', label: 'Recto' }, { value: 'b', label: 'Verso' }]} />
+        </div>
+        <button className="slab-stage" onClick={() => setSide(side === 'f' ? 'b' : 'f')} aria-label={side === 'f' ? 'Retourner le boîtier : voir le verso' : 'Retourner le boîtier : voir le recto'}>
+          <div className={`slab-flip ${side === 'b' ? 'is-back' : ''}`}>
+            <div className="slab-face front"><Slab r={r} idx={idx} big /></div>
+            <div className="slab-face back"><Slab r={r} idx={idx} big side="b" /></div>
+          </div>
+        </button>
+        <dl className="slab-facts">
+          <div><dt>Société</dt><dd>{r.c.gc}</dd></div>
+          <div><dt>Note</dt><dd>{g.shown} <small className="muted">{g.w}{g.l === 'black' ? ' · Black Label' : g.l === 'gold' ? ' · Gold Label' : ''}</small></dd></div>
+          <div><dt>Certificat</dt><dd>{r.c.gcn || '–'}{url ? <> · <a className="link-out" href={url} target="_blank" rel="noreferrer">vérifier <Icon name="external" size={12} /></a></> : null}</dd></div>
+          <div><dt>Valeur</dt><dd>{r.value ? fmtEur(r.value) : '—'} <small className="muted">{r.manual ? `saisie${r.c.gd ? ` le ${fmtDate(r.c.gd)}` : ''}` : 'prix de la carte brute'}</small></dd></div>
+          {r.paid != null ? <div><dt>Payée</dt><dd>{fmtEur(r.paid)}</dd></div> : null}
+        </dl>
+        <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
+        <div className="slab-actions">
+          <button className="btn ghost" onClick={() => file.current?.click()}><Icon name="edit" size={16} /> {photo ? `Changer la photo du ${side === 'b' ? 'verso' : 'recto'}` : `Ajouter ma photo du ${side === 'b' ? 'verso' : 'recto'}`}</button>
+          {photo ? <button className="btn ghost" onClick={() => removeSlabPhoto(r.id, r.c.id, side)}><Icon name="trash" size={16} /> Retirer</button> : null}
+          <button className="btn primary" onClick={onCard}>Voir la fiche de la carte</button>
+        </div>
+        {busy ? <p className="muted small">{busy}</p> : <p className="muted small">Touche le boîtier pour le retourner. Ta photo est redressée et mise en lumière comme un scan : lumière du jour, sans flash, fond uni.</p>}
+      </div>
+    </Sheet>
   );
 }

@@ -1099,7 +1099,6 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .peek:active { opacity: .75; }
 @media (min-width: 760px) { .peek { display: none; } .holo-stage { margin: 0; padding: 0; overflow: visible; } .holo-track .holo-card { width: 100%; max-width: 300px; } }
 /* Reflet holo qui suit l'inclinaison */
-.holo-card.tilting { transition: transform .08s linear; }
 .holo-card .holo-shine { background-position: center, var(--bx, 50%) 50%; }
 @media (prefers-reduced-motion: reduce) { .holo-card { transform: none !important; } .holo-track { transition: none !important; } }
 
@@ -1260,3 +1259,179 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 /* Le bouton Réessayer n'apparaît que sur la grande image de la fiche ; ailleurs, nouvel essai automatique */
 .cimg.blank .blank-retry { display: none; }
 .cimg.blank.big .blank-retry { display: inline-block; font-size: 14px; padding: 8px 16px; }
+
+/* Carrousel persistant : les cartes glissent et grandissent, rien n'est rechargé */
+.holo-stage { --w: min(64vw, 300px); --step: calc(var(--w) * .93 + 14px); position: relative; flex: 1; min-width: 0; margin: 0 -16px; padding: 0;
+  height: calc(var(--w) * 88 / 63 + 34px); overflow-x: clip; touch-action: pan-y; }
+.cslot { position: absolute; top: 8px; left: 50%; width: var(--w); z-index: 0;
+  transform: translateX(calc(-50% + var(--o) * var(--step) + var(--dx, 0px))) scale(.86); opacity: .5;
+  transition: transform .36s cubic-bezier(.22, .8, .24, 1), opacity .36s ease; will-change: transform; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cslot.center { transform: translateX(calc(-50% + var(--dx, 0px))) scale(1); opacity: 1; z-index: 1; cursor: default; }
+.cslot.far { opacity: 0; pointer-events: none; }
+.holo-stage.dragging .cslot { transition: none; }
+.cslot .holo-card { width: 100%; transform: none; animation: none; }
+.cslot.center .holo-card { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.cslot:not(.center) .holo-card { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .55); }
+.cslot:not(.center) .holo-shine { opacity: 0; }
+
+@media (min-width: 760px) {
+  .holo-stage { --w: 300px; margin: 0; height: calc(300px * 88 / 63 + 16px); overflow: hidden; }
+  .cslot:not(.center) { opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cslot { transition: opacity .15s; } }
+
+/* Six onglets sur iPhone */
+@media (max-width: 899px) {
+  .tabbar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; padding-inline: 2px; }
+  .tabbar > button { font-size: 10.5px; letter-spacing: -.01em; min-width: 0; }
+  .tabbar > button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar > button.on::before { left: 22%; right: 22%; }
+}
+
+/* Formulaire d'exemplaire : aucun champ ne déborde (les champs date et nombre d'iOS ont une largeur imposée) */
+.copy-form .grid2, .copy-form .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.copy-form .field, .copy-form .field > * { min-width: 0; max-width: 100%; }
+.copy-form input, .copy-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+.copy-form input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-height: 44px; text-align: left; }
+.copy-form input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.copy-form .field > span { overflow-wrap: anywhere; }
+
+/* Entrée « Cartes gradées » */
+.collection-page .graded-entry { margin-bottom: 14px; }
+.entry-slab { position: relative; display: grid; place-items: end center; width: 38px; height: 54px; padding-bottom: 5px; border-radius: 5px;
+  background: linear-gradient(180deg, #f6f7f9, #dfe3e8); border: 1px solid var(--line2); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); }
+.entry-slab i { position: absolute; top: 3px; left: 3px; right: 3px; height: 12px; border-radius: 2px; background: #fff; border-top: 3px solid var(--red); }
+.entry-slab b { font: 700 15px var(--f-num); }
+
+/* Boîtier gradé dessiné : vue de face, éclairage plat comme un scan */
+.slab-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+@media (min-width: 700px) { .slab-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.slab-btn { display: grid; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.slab-val { display: grid; gap: 1px; }
+.slab-val strong { font: 700 17px var(--f-num); }
+.slab-val small { font-size: 11.5px; }
+.slab-case { position: relative; margin: 0; aspect-ratio: 3.15 / 5.25; padding: 5.5% 6% 7%; border-radius: 4.5% / 2.8%; display: grid; grid-template-rows: auto 1fr; gap: 4.5%;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .95), rgba(226, 230, 236, .92) 55%, rgba(244, 246, 249, .95));
+  border: 1px solid rgba(120, 128, 140, .45);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85), inset 0 0 0 4px rgba(150, 158, 170, .35), 0 10px 22px -14px rgba(20, 24, 31, .55); overflow: hidden; container-type: inline-size; }
+.slab-label { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; column-gap: 4cqw; padding: 3.5cqw 4cqw 2.5cqw; border-radius: 1.5cqw;
+  background: #fff; border: 1px solid rgba(20, 24, 31, .18); border-top: 2.4cqw solid var(--red-fill, #c41e2f); color: #14171c; }
+.sl-main { display: grid; align-content: start; gap: .6cqw; min-width: 0; }
+.sl-set, .sl-var { font: 600 4.6cqw/1.2 var(--f-num); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #3a4049; }
+.sl-name { font: 700 6.4cqw/1.1 var(--f-num); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-grade { display: grid; justify-items: end; align-content: start; }
+.sl-word { font: 600 4.2cqw/1.1 var(--f-num); text-transform: uppercase; color: #3a4049; white-space: nowrap; }
+.sl-grade strong { font: 700 15cqw/1 var(--f-num); letter-spacing: -.02em; }
+.sl-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 2cqw; margin-top: 1.6cqw; padding-top: 1.4cqw; border-top: 1px dashed rgba(20, 24, 31, .25); font: 600 4.4cqw/1 var(--f-num); letter-spacing: .04em; }
+.sl-foot b { font-weight: 700; color: var(--red-fill, #c41e2f); }
+.slab-window { position: relative; display: grid; place-items: center; padding: 3cqw; border-radius: 1.8cqw; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(120, 128, 140, .35), inset 0 2px 6px rgba(20, 24, 31, .12); min-height: 0; }
+.slab-window .cimg { width: 100%; height: 100%; object-fit: contain; border-radius: 3.5% / 2.5%; }
+.slab-gloss { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, .38) 42%, transparent 52%), linear-gradient(180deg, rgba(255, 255, 255, .25), transparent 18%); }
+.slab-case.is-photo { padding: 0; background: #e9ecf0; display: block; }
+.slab-case.is-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.slab-viewer { display: grid; gap: 16px; }
+.slab-stage { display: grid; place-items: center; padding: 18px 0 6px; background: radial-gradient(ellipse at 50% 40%, var(--surface), transparent 70%); }
+.slab-stage .slab-case { width: min(300px, 78vw); }
+.slab-facts { display: grid; gap: 8px; margin: 0; }
+.slab-facts > div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.slab-facts dt { color: var(--muted); font-size: 13px; }
+.slab-facts dd { margin: 0; font-weight: 600; }
+.slab-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:root[data-theme='dark'] .slab-case { background: linear-gradient(160deg, rgba(70, 76, 86, .9), rgba(44, 48, 56, .92) 55%, rgba(64, 70, 80, .9)); border-color: rgba(200, 206, 214, .25); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .08), inset 0 0 0 4px rgba(0, 0, 0, .3), 0 10px 22px -14px rgba(0, 0, 0, .8); }
+:root[data-theme='dark'] .slab-window { background: rgba(0, 0, 0, .2); }
+.copy-form .grid2, .copy-form .grid3 { align-items: end; }
+
+/* Scan d'un boîtier */
+.scan { display: grid; gap: 12px; }
+.scan-box { position: relative; justify-self: center; width: 100%; max-width: 420px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scan-img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.scan-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.scan-frame polygon { fill: rgba(196, 30, 47, .12); stroke: var(--red); stroke-width: .6; vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.scan-handle { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; padding: 0; border-radius: 50%; border: 3px solid #fff; background: var(--red); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: grab; touch-action: none; }
+.scan-handle::after { content: ''; position: absolute; inset: -10px; }
+.scan-result { display: grid; place-items: center; padding: 12px 0; background: radial-gradient(ellipse at 50% 40%, var(--surface), transparent 70%); }
+.scan-result .slab-case { width: min(300px, 78vw); }
+/* Photo scannée : même cadre, mêmes coins, même ombre que le boîtier dessiné */
+.slab-case.is-photo { aspect-ratio: 3.15 / 5.25; padding: 0; background: #e9ecf0; border: 1px solid rgba(120, 128, 140, .45); border-radius: 4.5% / 2.8%; overflow: hidden; }
+.slab-case.is-photo img { width: 100%; height: 100%; object-fit: cover; }
+.slab-case.is-photo .slab-gloss { opacity: .55; }
+.scan-loupe { position: absolute; width: 120px; height: 120px; margin: -170px 0 0 -60px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); pointer-events: none; z-index: 3; }
+
+/* Étiquettes spéciales : dorée, noire, argentée */
+.slab-label.lbl-gold { background: linear-gradient(135deg, #f6e3a1 0%, #d9b553 38%, #f3dc8e 55%, #b8902e 100%); border-color: #a07a22; border-top-color: #8a6516; color: #2a1e05; }
+.slab-label.lbl-gold .sl-set, .slab-label.lbl-gold .sl-var, .slab-label.lbl-gold .sl-word { color: #4a3610; }
+.slab-label.lbl-gold .sl-foot { border-top-color: rgba(60, 40, 5, .35); }
+.slab-label.lbl-gold .sl-foot b { color: #5a3e08; }
+.slab-label.lbl-black { background: linear-gradient(135deg, #1c1c1e 0%, #050506 60%, #232325 100%); border-color: #000; border-top-color: #c9a646; color: #e9cd7a; }
+.slab-label.lbl-black .sl-set, .slab-label.lbl-black .sl-var, .slab-label.lbl-black .sl-word { color: #c8ad62; }
+.slab-label.lbl-black .sl-foot { border-top-color: rgba(233, 205, 122, .35); }
+.slab-label.lbl-black .sl-foot b { color: #e9cd7a; }
+.slab-label.lbl-silver { background: linear-gradient(135deg, #f1f3f5 0%, #c9ced4 45%, #eef0f2 60%, #aab0b8 100%); border-color: #8d939b; border-top-color: #6f757d; }
+.slab-label.lbl-silver .sl-foot b { color: #3a4049; }
+
+/* Recto / verso du boîtier : il se retourne */
+.slab-sides { display: flex; justify-content: center; }
+button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px; color: inherit; }
+.slab-flip { position: relative; display: grid; transition: transform .55s cubic-bezier(.3, .7, .2, 1); transform-style: preserve-3d; }
+.slab-flip.is-back { transform: rotateY(180deg); }
+.slab-face { grid-area: 1 / 1; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.slab-face.back { transform: rotateY(180deg); }
+.slab-case.is-empty { display: grid; place-items: center; background: repeating-linear-gradient(135deg, var(--surface2) 0 8px, var(--surface3) 8px 9px); border: 2px dashed var(--line2); box-shadow: none; }
+.slab-case.is-empty span { padding: 6px 12px; border-radius: 8px; background: var(--surface); color: var(--muted); font-weight: 600; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .slab-flip { transition: none; } }
+.dup-count { position: absolute; top: 4px; right: 4px; padding: 2px 6px; border-radius: 999px; background: var(--red-fill, var(--red)); color: #fff; font: 700 11px var(--f-num); }
+.dup-var { position: absolute; left: 4px; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 4px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 9.5px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rareté et illustrateur : de simples infos, pas des boutons */
+.card-head .meta { gap: 0; }
+.card-head .meta span { background: none !important; border: 0 !important; padding: 0; border-radius: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.card-head .meta span + span::before { content: '·'; margin: 0 8px; color: var(--faint); }
+.coll-open-set { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 4px; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; font-size: 14px; }
+.hint-cell { display: grid; gap: 4px; align-content: start; }
+.sealed-sum.two { grid-template-columns: repeat(2, 1fr); }
+
+/* Holo simulé : couches qui suivent l'inclinaison (--bx, --my) et se limitent à la zone qui brille sur la vraie carte */
+.holo-card { --ax: 8%; --ay: 10.5%; --aw: 84%; --ah: 41%; }
+.holo-card.era-classic { --ax: 9%; --ay: 11%; --aw: 82%; --ah: 35%; }
+.holo-card.era-mid { --ax: 8%; --ay: 11%; --aw: 84%; --ah: 40%; }
+.holo-card .fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5;
+  background-image:
+    repeating-linear-gradient(110deg, rgba(255, 0, 140, .55) 0%, rgba(255, 200, 0, .5) 7%, rgba(0, 255, 160, .5) 14%, rgba(0, 170, 255, .55) 21%, rgba(170, 0, 255, .55) 28%, rgba(255, 0, 140, .55) 35%),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .25) 0 2px, transparent 2px 6px);
+  background-size: 400% 400%, 100% 100%; background-position: var(--bx, 50%) var(--my, 50%), center;
+  transition: background-position .08s linear; }
+/* holo classique : seulement la fenêtre de l'illustration */
+.fx-holo .fx { clip-path: inset(var(--ay) calc(100% - var(--ax) - var(--aw)) calc(100% - var(--ay) - var(--ah)) var(--ax) round 1.5%); opacity: .6; }
+/* reverse : toute la carte sauf l'illustration */
+.fx-reverse .fx { opacity: .4;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 100%, var(--aw) var(--ah); mask-size: 100% 100%, var(--aw) var(--ah);
+  -webkit-mask-position: 0 0, var(--ax) var(--ay); mask-position: 0 0, var(--ax) var(--ay);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-composite: xor; mask-composite: exclude; }
+/* full art, illustration rare, ultra rare : toute la carte, avec une texture fine */
+.fx-full .fx { opacity: .45;
+  background-image:
+    repeating-linear-gradient(110deg, rgba(255, 0, 140, .5) 0%, rgba(255, 200, 0, .45) 7%, rgba(0, 255, 160, .45) 14%, rgba(0, 170, 255, .5) 21%, rgba(170, 0, 255, .5) 28%, rgba(255, 0, 140, .5) 35%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .18) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 3px); background-size: 400% 400%, 100% 100%, 100% 100%; }
+/* dorées : paillettes et reflet doré */
+.fx-gold .fx, .fx-glitter .fx { mix-blend-mode: overlay; opacity: .75;
+  background-image:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 80%, #fff 0 .8px, transparent 1.3px),
+    linear-gradient(115deg, transparent 20%, rgba(255, 226, 140, .9) var(--bx, 50%), transparent 80%);
+  background-size: 9px 9px, 13px 13px, 7px 7px, 100% 100%; background-position: var(--bx, 50%) var(--my, 50%), calc(var(--bx, 50%) * -1) var(--my, 50%), center, center; }
+.fx-glitter .fx { background-image:
+    radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 45% 80%, #fff 0 .8px, transparent 1.3px),
+    linear-gradient(115deg, transparent 20%, rgba(220, 235, 255, .9) var(--bx, 50%), transparent 80%); }
+/* collection classique 30 ans : la bordure dorée tout autour */
+.fx-border .fx { mix-blend-mode: color-dodge; opacity: 1;
+  background-image: linear-gradient(115deg, rgba(255, 220, 120, .25) 0%, rgba(255, 245, 200, .9) calc(var(--bx, 50%) - 10%), rgba(255, 200, 60, 1) var(--bx, 50%), rgba(255, 245, 200, .7) calc(var(--bx, 50%) + 10%), rgba(255, 220, 120, .25) 100%);
+  background-size: 100% 100%;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 100%, 88% 91.5%; mask-size: 100% 100%, 88% 91.5%; -webkit-mask-position: 0 0, center; mask-position: 0 0, center;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-composite: xor; mask-composite: exclude; }
+/* communes : seulement le léger reflet blanc */
+.holo-card.fx-lustre .holo-shine { opacity: .22; }
+@media (prefers-reduced-motion: reduce) { .holo-card .fx { transition: none; } }
