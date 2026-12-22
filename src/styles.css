@@ -1191,3 +1191,16 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 @keyframes cel-stamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } }
 @keyframes cel-bit { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-220px); } }
 @media (prefers-reduced-motion: reduce) { .celebrate, .celebrate-slab, .cs-stamp { animation: none; } .celebrate-slab::after, .celebrate-burst { display: none; } }
+
+/* Bandeau Annuler */
+.undo-toast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--safe-b) + 14px); width: min(420px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; overflow: hidden;
+  background: var(--ink); color: var(--bg); box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .5); font-size: 14px; animation: undo-in .22s ease-out; }
+.undo-toast span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-toast button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--red-fill, var(--red)); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+.undo-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--red); transform-origin: left; animation: undo-bar linear forwards; }
+@keyframes undo-in { from { transform: translate(-50%, 16px); opacity: 0; } }
+@keyframes undo-bar { to { transform: scaleX(0); } }
+.sheet-wrap ~ .undo-toast, body:has(.sheet-wrap) .undo-toast { bottom: calc(var(--safe-b) + 16px); }
+@media (min-width: 900px) { .undo-toast { bottom: 24px; } }
+@media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } .undo-bar { display: none; } }
