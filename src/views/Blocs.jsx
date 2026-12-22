@@ -51,6 +51,14 @@ export function Blocs({ treeState }) {
             </button>
           );
         })}
+        <button className="bloc foreign-bloc" onClick={() => go('etrangeres')}>
+          <div className="bloc-logo"><span className="lang-badges"><b>EN</b><b>JP</b></span></div>
+          <div className="bloc-info">
+            <strong>Cartes étrangères</strong>
+            <span className="muted small">Promos spéciales jamais sorties en français : Pikachu Van Gogh, Livraison spéciale, Futsal…</span>
+          </div>
+          <Icon name="chevron" size={18} className="muted" />
+        </button>
       </div>
     </div>
   );

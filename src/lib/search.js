@@ -12,9 +12,9 @@ let dataPromise = null;
 
 /** Données de recherche (search.json + nicknames.json), mises en cache une semaine. */
 export function getSearchData() {
-  return (dataPromise ||= cached('searchdata', 24 * H, async () => {
-    const [a, b] = await Promise.all(['/data/search.json', '/data/nicknames.json'].map((u) => fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))));
-    return { s: a, n: b };
+  return (dataPromise ||= cached('searchdata2', 24 * H, async () => {
+    const [a, b, f] = await Promise.all(['/data/search.json', '/data/nicknames.json', '/data/foreign.json'].map((u) => fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))));
+    return { s: a, n: b, f };
   }).then(prepare));
 }
 
@@ -47,7 +47,13 @@ function prepare(raw) {
   const en = {};
   for (const [fr, e] of Object.entries(s.en || {})) en[fr] = words(e);
   const names = Object.entries(n.names || {}).map(([alias, fr]) => [norm(fr), words(alias)]);
-  return { byId, nickById, byName, star, setWords, en, names };
+  // Cartes spéciales étrangères : mots de recherche (nom français, nom d'origine, surnom, langue)
+  const foreign = raw?.f?.en || [];
+  for (const c of foreign) {
+    add(byId, c.id, words(`${c.name} ${c.orig} ${c.nick} etrangere anglaise ${c.year}`));
+    nickById.set(c.id, [...(nickById.get(c.id) || []), c.nick]);
+  }
+  return { byId, nickById, byName, star, setWords, en, names, foreign, foreignJp: raw?.f?.jp || [] };
 }
 
 /** Mots de recherche d'une carte : nom, nom anglais, set, raretés, versions, surnoms. */

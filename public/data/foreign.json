@@ -1,0 +1,164 @@
+{
+ "en": [
+  {
+   "id": "svp-085",
+   "name": "Pikachu au chapeau de feutre gris",
+   "orig": "Pikachu with Grey Felt Hat",
+   "nick": "Pikachu Van Gogh",
+   "localId": "085",
+   "image": null,
+   "set": "SVP Black Star Promos",
+   "sid": "svp",
+   "year": 2023,
+   "note": "Musée Van Gogh d'Amsterdam, avec l'exposition Pokémon × Van Gogh. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "swshp-SWSH074",
+   "name": "Pikachu Livraison spéciale",
+   "orig": "Special Delivery Pikachu",
+   "nick": "Pikachu facteur",
+   "localId": "SWSH074",
+   "image": null,
+   "set": "SWSH Black Star Promos",
+   "sid": "swshp",
+   "year": 2020,
+   "note": "Pokémon Center américain, avec une commande en ligne. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "swshp-SWSH075",
+   "name": "Dracaufeu Livraison spéciale",
+   "orig": "Special Delivery Charizard",
+   "nick": "Dracaufeu facteur",
+   "localId": "SWSH075",
+   "image": null,
+   "set": "SWSH Black Star Promos",
+   "sid": "swshp",
+   "year": 2021,
+   "note": "Pokémon Center américain, avec une commande en ligne. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "swshp-SWSH177",
+   "name": "Keunotor Livraison spéciale",
+   "orig": "Special Delivery Bidoof",
+   "nick": "Keunotor facteur",
+   "localId": "SWSH177",
+   "image": null,
+   "set": "SWSH Black Star Promos",
+   "sid": "swshp",
+   "year": 2022,
+   "note": "Pokémon Center américain, avec une commande en ligne. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "fut2020-1",
+   "name": "Pikachu « on the Ball »",
+   "orig": "Pikachu on the Ball",
+   "nick": "Pikachu futsal",
+   "localId": "1",
+   "image": "https://assets.tcgdex.net/en/swsh/fut2020/1",
+   "set": "Pokémon Futsal 2020",
+   "sid": "fut2020",
+   "year": 2020,
+   "note": "Pokémon Futsal 2020, coffret de 5 cartes. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "fut2020-2",
+   "name": "Évoli « on the Ball »",
+   "orig": "Eevee on the Ball",
+   "nick": "Évoli futsal",
+   "localId": "2",
+   "image": "https://assets.tcgdex.net/en/swsh/fut2020/2",
+   "set": "Pokémon Futsal 2020",
+   "sid": "fut2020",
+   "year": 2020,
+   "note": "Pokémon Futsal 2020. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "fut2020-3",
+   "name": "Ouistempo « on the Ball »",
+   "orig": "Grookey on the Ball",
+   "nick": "Ouistempo futsal",
+   "localId": "3",
+   "image": "https://assets.tcgdex.net/en/swsh/fut2020/3",
+   "set": "Pokémon Futsal 2020",
+   "sid": "fut2020",
+   "year": 2020,
+   "note": "Pokémon Futsal 2020. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "fut2020-4",
+   "name": "Flambino « on the Ball »",
+   "orig": "Scorbunny on the Ball",
+   "nick": "Flambino futsal",
+   "localId": "4",
+   "image": "https://assets.tcgdex.net/en/swsh/fut2020/4",
+   "set": "Pokémon Futsal 2020",
+   "sid": "fut2020",
+   "year": 2020,
+   "note": "Pokémon Futsal 2020. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "fut2020-5",
+   "name": "Larméléon « on the Ball »",
+   "orig": "Sobble on the Ball",
+   "nick": "Larméléon futsal",
+   "localId": "5",
+   "image": "https://assets.tcgdex.net/en/swsh/fut2020/5",
+   "set": "Pokémon Futsal 2020",
+   "sid": "fut2020",
+   "year": 2020,
+   "note": "Pokémon Futsal 2020. Anglais uniquement.",
+   "lang": "EN"
+  },
+  {
+   "id": "ecard3-146",
+   "name": "Dracaufeu cristal",
+   "orig": "Charizard",
+   "nick": "Crystal Charizard",
+   "localId": "146",
+   "image": "https://assets.tcgdex.net/en/ecard/ecard3/146",
+   "set": "Skyridge",
+   "sid": "ecard3",
+   "year": 2003,
+   "note": "Extension Skyridge, sortie en anglais, allemand et italien, jamais en français.",
+   "lang": "EN"
+  }
+ ],
+ "jp": [
+  {
+   "name": "Pikachu Illustrator",
+   "nick": "Pikachu Illustrateur",
+   "year": 1998,
+   "note": "Concours d'illustration CoroCoro. La carte Pokémon la plus rare.",
+   "lang": "JP"
+  },
+  {
+   "name": "Mario Pikachu, Luigi Pikachu",
+   "nick": "Pikachu Mario",
+   "year": 2016,
+   "note": "Promos XY-P 293 et 294 du Pokémon Center Tokyo-DX.",
+   "lang": "JP"
+  },
+  {
+   "name": "Munch : Le Cri",
+   "nick": "Pikachu Munch",
+   "year": 2021,
+   "note": "Promos 288 à 292/S-P de l'exposition Munch au musée de Tokyo.",
+   "lang": "JP"
+  },
+  {
+   "name": "Yu Nagaba, Pikachu, Évoli et évolitions",
+   "nick": "Évoli Yu Nagaba",
+   "year": 2023,
+   "note": "Promos SV-P 062 à 070, art minimaliste de Yu Nagaba. Japonais uniquement.",
+   "lang": "JP"
+  }
+ ]
+}

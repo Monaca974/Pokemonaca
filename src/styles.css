@@ -1145,3 +1145,16 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .graded-val strong { font: 700 20px var(--f-num); }
 .graded-sum .set-sum-row { justify-content: flex-start; gap: 28px; }
 [data-theme="dark"] .graded-card { background: linear-gradient(180deg, #2b2f36, #1d2026); }
+
+/* Cartes étrangères */
+.lang-badges { display: flex; gap: 6px; justify-content: center; }
+.lang-badges b { font: 700 15px var(--f-num); padding: 6px 8px; border-radius: 6px; border: 1.5px solid var(--ink); }
+.lang-badges b + b { border-color: var(--red); color: var(--red); }
+.foreign-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.foreign-list li { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; }
+.foreign-info { display: grid; gap: 4px; }
+.foreign-info p { margin: 4px 0 0; }
+.foreign-jp { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.foreign-jp li { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line2); }
+.foreign-jp p { margin: 4px 0 0; }
+.foreign-list .tile-cap { display: none; }

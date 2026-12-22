@@ -30,12 +30,20 @@ export function useCardIndex(idx, enabled = true) {
   const index = useMemo(() => {
     if (!all.data || !idx) return null;
     const seen = new Set();
-    return [...all.data, ...extraCards()]
+    const out = [...all.data, ...extraCards()]
       .filter((c) => idx[setIdOf(c.id)] && !seen.has(c.id) && seen.add(c.id))
       .map((c) => {
         const st = idx[setIdOf(c.id)];
         return { c, st, hay: cardHay(c, st, sd.data, custom[c.id]), nick: custom[c.id] || '' };
       });
+    // Cartes spéciales étrangères hors du catalogue français (Skyridge, Futsal…)
+    for (const f of sd.data?.foreign || []) {
+      if (seen.has(f.id)) continue;
+      const c = { id: f.id, name: f.name, localId: f.localId, image: f.image, s: f.sid };
+      const st = idx[f.sid] || { id: f.sid, name: f.set, foreign: true };
+      out.push({ c, st, hay: cardHay(c, st, sd.data, custom[c.id]), nick: custom[c.id] || '' });
+    }
+    return out;
   }, [all.data, idx, sd.data, custom]);
   return { ...all, index, data: sd.data };
 }
