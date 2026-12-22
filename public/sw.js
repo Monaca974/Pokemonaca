@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v4';
+const V = 'pm-v5';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
@@ -21,6 +21,19 @@ async function cacheFirst(req, name) {
   return res;
 }
 
+async function networkFirst(req, name) {
+  const c = await caches.open(name);
+  try {
+    const res = await fetch(req, { cache: 'no-cache' });
+    if (res.ok) c.put(req, res.clone());
+    return res;
+  } catch {
+    const hit = await c.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    throw new Error('hors ligne');
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -29,6 +42,8 @@ self.addEventListener('fetch', (e) => {
   if (['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'].includes(url.hostname)) return e.respondWith(cacheFirst(req, IMG));
   if (url.hostname.endsWith('gstatic.com') || url.hostname === 'fonts.googleapis.com') return e.respondWith(cacheFirst(req, FONT));
   if (url.origin !== location.origin) return;
+  // Données de l'app (surnoms, promos, compléments…) : la version du serveur d'abord, la copie locale hors ligne
+  if (url.pathname.startsWith('/data/')) return e.respondWith(networkFirst(req, SHELL));
   if (req.mode === 'navigate') {
     return e.respondWith(
       fetch(req).then((res) => { caches.open(SHELL).then((c) => c.put('/', res.clone())); return res; })

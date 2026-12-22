@@ -96,7 +96,8 @@ export function Lists({ idx, openCard }) {
       <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} idx={idx} openCard={openCard} />
 
       <section>
-        <h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
+        <div className="row-between"><h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
+          {dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}</div>
         {dupes.length ? (
           <div className="hscroll">{dupes.slice(0, 40).map((d) => (
             <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />

@@ -47,8 +47,11 @@ export function GradedEntry() {
 const tileOf = (r) => ({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img, s: r.e.s });
 
 /** Boîtier gradé : ta photo s'il y en a une, sinon un boîtier dessiné avec l'étiquette remplie. */
-export function Slab({ r, idx, big }) {
-  const photo = slabPhotoUrl(r.id, r.c);
+export function Slab({ r, idx, big, side = 'f' }) {
+  const photo = slabPhotoUrl(r.id, r.c, side);
+  if (side === 'b' && !photo) {
+    return <figure className={`slab-case is-empty ${big ? 'big' : ''}`}><span>Pas encore de verso</span></figure>;
+  }
   const st = idx?.[r.e.s];
   const g = gradeInfo(r.c);
   const yr = st?.releaseDate ? String(st.releaseDate).slice(0, 4) : '';
@@ -137,33 +140,44 @@ export default function Graded({ idx, openCard }) {
 function SlabViewer({ r, idx, onClose, onCard }) {
   const file = useRef(null);
   const [busy, setBusy] = useState('');
-  const [scanFile, setScanFile] = useState(null);
+  const [scan, setScan] = useState(null); // { file, side }
+  const [side, setSide] = useState('f');
   const url = certUrl(r.c.gc, r.c.gcn);
-  const photo = slabPhotoUrl(r.id, r.c);
-  const pick = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setScanFile(f); };
+  const photo = slabPhotoUrl(r.id, r.c, side);
+  const pick = (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setScan({ file: f, side }); };
   const save = async (blob) => {
-    setScanFile(null); setBusy('Envoi du scan…');
-    try { await uploadSlabPhoto(r.id, r.c.id, blob, true); setBusy(''); } catch (err) { setBusy(err.message || 'Envoi impossible'); }
+    const sd = scan.side;
+    setScan(null); setBusy('Envoi du scan…');
+    try { await uploadSlabPhoto(r.id, r.c.id, blob, true, sd); setBusy(''); setSide(sd); } catch (err) { setBusy(err.message || 'Envoi impossible'); }
   };
-  if (scanFile) return <Sheet onClose={() => setScanFile(null)} title="Scanner le boîtier"><SlabScan file={scanFile} onDone={save} onCancel={() => setScanFile(null)} /></Sheet>;
+  if (scan) return <Sheet onClose={() => setScan(null)} title={scan.side === 'b' ? 'Scanner le verso' : 'Scanner le recto'}><SlabScan file={scan.file} onDone={save} onCancel={() => setScan(null)} /></Sheet>;
+  const g = gradeInfo(r.c);
   return (
     <Sheet onClose={onClose} title={r.e.n}>
       <div className="slab-viewer">
-        <div className="slab-stage"><Slab r={r} idx={idx} big /></div>
+        <div className="slab-sides">
+          <Segmented small value={side} onChange={setSide} options={[{ value: 'f', label: 'Recto' }, { value: 'b', label: 'Verso' }]} />
+        </div>
+        <button className="slab-stage" onClick={() => setSide(side === 'f' ? 'b' : 'f')} aria-label={side === 'f' ? 'Retourner le boîtier : voir le verso' : 'Retourner le boîtier : voir le recto'}>
+          <div className={`slab-flip ${side === 'b' ? 'is-back' : ''}`}>
+            <div className="slab-face front"><Slab r={r} idx={idx} big /></div>
+            <div className="slab-face back"><Slab r={r} idx={idx} big side="b" /></div>
+          </div>
+        </button>
         <dl className="slab-facts">
           <div><dt>Société</dt><dd>{r.c.gc}</dd></div>
-          <div><dt>Note</dt><dd>{gradeInfo(r.c).shown} <small className="muted">{gradeInfo(r.c).w}{gradeInfo(r.c).l === 'black' ? ' · Black Label' : gradeInfo(r.c).l === 'gold' ? ' · Gold Label' : ''}</small></dd></div>
+          <div><dt>Note</dt><dd>{g.shown} <small className="muted">{g.w}{g.l === 'black' ? ' · Black Label' : g.l === 'gold' ? ' · Gold Label' : ''}</small></dd></div>
           <div><dt>Certificat</dt><dd>{r.c.gcn || '–'}{url ? <> · <a className="link-out" href={url} target="_blank" rel="noreferrer">vérifier <Icon name="external" size={12} /></a></> : null}</dd></div>
           <div><dt>Valeur</dt><dd>{r.value ? fmtEur(r.value) : '—'} <small className="muted">{r.manual ? `saisie${r.c.gd ? ` le ${fmtDate(r.c.gd)}` : ''}` : 'prix de la carte brute'}</small></dd></div>
           {r.paid != null ? <div><dt>Payée</dt><dd>{fmtEur(r.paid)}</dd></div> : null}
         </dl>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
         <div className="slab-actions">
-          <button className="btn ghost" onClick={() => file.current?.click()}><Icon name="edit" size={16} /> {photo ? 'Changer la photo' : 'Ajouter ma photo du boîtier'}</button>
-          {photo ? <button className="btn ghost" onClick={() => removeSlabPhoto(r.id, r.c.id)}><Icon name="trash" size={16} /> Retirer la photo</button> : null}
+          <button className="btn ghost" onClick={() => file.current?.click()}><Icon name="edit" size={16} /> {photo ? `Changer la photo du ${side === 'b' ? 'verso' : 'recto'}` : `Ajouter ma photo du ${side === 'b' ? 'verso' : 'recto'}`}</button>
+          {photo ? <button className="btn ghost" onClick={() => removeSlabPhoto(r.id, r.c.id, side)}><Icon name="trash" size={16} /> Retirer</button> : null}
           <button className="btn primary" onClick={onCard}>Voir la fiche de la carte</button>
         </div>
-        {busy ? <p className="muted small">{busy}</p> : <p className="muted small">Ta photo est redressée et mise en lumière comme un scan. Meilleur résultat : lumière du jour, sans flash, boîtier posé sur un fond uni et sombre.</p>}
+        {busy ? <p className="muted small">{busy}</p> : <p className="muted small">Touche le boîtier pour le retourner. Ta photo est redressée et mise en lumière comme un scan : lumière du jour, sans flash, fond uni.</p>}
       </div>
     </Sheet>
   );

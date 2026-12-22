@@ -62,13 +62,18 @@ export default function Sealed({ treeState, sub = [] }) {
     <div className="page sealed">
       <header className="page-head"><h1>Scellés</h1></header>
       {top ? (
-        <section className="sealed-sum">
+        <section className={`sealed-sum ${sum.cost ? '' : 'two'}`}>
           <div><small>Valeur</small><strong className="gold">{fmtEur(sum.value)}</strong></div>
           <div><small>Produits</small><strong>{fmtInt(sum.n)}</strong></div>
-          <div><small>Payé</small><strong>{sum.cost ? fmtEur(sum.cost) : '—'}</strong></div>
-          <div><small>Plus-value</small><strong className={!sum.cost ? '' : sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{sum.cost ? `${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}` : '—'}</strong></div>
+          {sum.cost ? (
+            <>
+              <div><small>Payé</small><strong>{fmtEur(sum.cost)}</strong></div>
+              <div><small>Plus-value</small><strong className={sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
+            </>
+          ) : null}
         </section>
       ) : null}
+      {top && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
       {top && sp.at ? <p className="muted small note">Prix Cardmarket du {new Date(sp.at).toLocaleDateString('fr-FR')} (toutes langues), remplacés par le prix de la version française quand il a été relevé.</p> : null}
 
       <div className="row-between">

@@ -162,12 +162,14 @@ export default function Collection({ idx, openCard }) {
               <span className="coll-val">{fmtEur(g.value)}</span>
               <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
             </button>
-             <button className="coll-go" onClick={() => go('set', g.id)} aria-label={`Ouvrir le set ${g.st?.name || g.id}`} title="Ouvrir le set"><Icon name="external" size={16} /></button>
           </div>
           {open ? (
             <div className="tiles">
               {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
             </div>
+          ) : null}
+          {open && g.st ? (
+            <button className="link coll-open-set" onClick={() => go('set', g.id)}>Voir tout le set {g.st.name} <Icon name="chevron" size={14} /></button>
           ) : (
             <button className="coll-peek" onClick={toggle} aria-hidden="true" tabIndex={-1}>
               {[...g.rows].sort((a, b) => b.value - a.value).slice(0, 6).map((r) => <CardImg key={r.id} src={cardImage(r.c, 'low', idx)} alt="" label={r.t.localId} />)}

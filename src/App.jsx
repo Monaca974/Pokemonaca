@@ -12,6 +12,7 @@ import Search from './views/Search.jsx';
 import CardSheet from './views/CardSheet.jsx';
 import Graded from './views/Graded.jsx';
 import Foreign from './views/Foreign.jsx';
+import Duplicates from './views/Duplicates.jsx';
 import { CompletionWatcher } from './ui/Complete.jsx';
 import UndoToast from './ui/UndoToast.jsx';
 import { Settings, Login } from './views/Misc.jsx';
@@ -23,7 +24,7 @@ const TABS = [
   { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'recherche'] },
   { id: 'blocs', label: 'Blocs', icon: 'blocks', match: ['blocs', 'bloc', 'set', 'etrangeres'] },
   { id: 'collection', label: 'Collection', icon: 'cards', match: ['collection', 'gradees'] },
-  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon'] },
+  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon', 'doublons'] },
   { id: 'scelles', label: 'Scellés', icon: 'box' },
   { id: 'stats', label: 'Stats', icon: 'chart', match: ['stats', 'bilan'] },
 ];
@@ -77,6 +78,7 @@ function Main() {
   else if (page === 'listes') view = <Lists idx={idx} openCard={openCard} />;
   else if (page === 'pokemon') view = <PokemonView key={arg} dex={arg} idx={idx} openCard={openCard} />;
   else if (page === 'liste') view = <CollectionView key={arg} id={arg} idx={idx} openCard={openCard} />;
+  else if (page === 'doublons') view = <Duplicates idx={idx} openCard={openCard} />;
   else if (page === 'etrangeres') view = <Foreign idx={idx} openCard={openCard} />;
   else if (page === 'gradees') view = <Graded idx={idx} openCard={openCard} />;
   else if (page === 'reglages') view = <Settings />;

@@ -580,7 +580,7 @@ export function removeSealedPhoto(m) {
 }
 
 // ---------- Photos des boîtiers gradés ----------
-const slabKey = (cardId, copyId) => `slab:${cardId}:${copyId}`;
+const slabKey = (cardId, copyId, side) => `slab:${cardId}:${copyId}${side === 'b' ? ':b' : ''}`;
 async function shrink(file, max) {
   const img = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(img.width, img.height));
@@ -590,15 +590,17 @@ async function shrink(file, max) {
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
 }
 /** Envoie la photo (ou le scan) d'un boîtier gradé, rattachée à l'exemplaire. */
-export async function uploadSlabPhoto(cardId, copyId, file, ready = false) {
+// side : 'f' (recto, champ ph) ou 'b' (verso, champ phb)
+const phField = (side) => (side === 'b' ? 'phb' : 'ph');
+export async function uploadSlabPhoto(cardId, copyId, file, ready = false, side = 'f') {
   const blob = ready ? file : await shrink(file, 1400);
-  const res = await fetch(`/api/photo?id=${encodeURIComponent(slabKey(cardId, copyId))}`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-pm-key': S.key || '' }, body: blob });
+  const res = await fetch(`/api/photo?id=${encodeURIComponent(slabKey(cardId, copyId, side))}`, { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-pm-key': S.key || '' }, body: blob });
   if (!res.ok) throw new Error('Envoi de la photo impossible');
-  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) c.ph = Date.now(); return e; });
+  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) c[phField(side)] = Date.now(); return e; });
 }
-export function removeSlabPhoto(cardId, copyId) {
-  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) delete c.ph; return e; });
+export function removeSlabPhoto(cardId, copyId, side = 'f') {
+  mutate('cards', cardId, (e) => { const c = e.c.find((x) => x.id === copyId); if (c) delete c[phField(side)]; return e; });
 }
-export const slabPhotoUrl = (cardId, c) => (c?.ph ? `/api/photo?id=${encodeURIComponent(slabKey(cardId, c.id))}&v=${c.ph}` : null);
+export const slabPhotoUrl = (cardId, c, side = 'f') => (c?.[phField(side)] ? `/api/photo?id=${encodeURIComponent(slabKey(cardId, c.id, side))}&v=${c[phField(side)]}` : null);
 
 export const sealedPhotoUrl = (e) => (e?.photo ? `/api/photo?id=${encodeURIComponent(e.id)}&v=${e.photo}` : null);

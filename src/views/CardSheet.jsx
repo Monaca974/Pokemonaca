@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
-import { displayNum } from '../lib/order.js';
+import { displayNum, isBonus } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
@@ -41,7 +41,9 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const [body, setBody] = useState(null);
   useEffect(() => { if (shown) setBody(shown); }, [shown]);
   const bodyEntry = useApp((s) => (body ? s.coll.cards[body.id] : null));
-  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={pos} count={list?.length || 0} />;
+  const core = list ? list.filter((c) => !isBonus(c.id)) : null;
+  const cpos = core ? core.findIndex((c) => c.id === cardRef.id) : -1;
+  const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={cpos} count={core?.length || 0} bonus={isBonus(cardRef.id)} />;
   const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} />;
 
   return (
@@ -59,7 +61,7 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
 }
 
 /** En-tête fixe façon étiquette de boîtier gradé : retour, nom et numéro, nom du set, logo ou sigle du set. */
-function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
+function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   const sid = card?.set?.id || cardRef.s || entry?.s;
   const meta = idx?.[sid];
   const { data: set } = useAsync(() => (sid ? getSet(sid).catch(() => null) : Promise.resolve(null)), [sid]);
@@ -73,7 +75,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count }) {
       <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
@@ -341,10 +343,10 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           ) : null}
         </div>
       </div>
+      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart key={`f${card.id}`} fr={fr} /> : null}
       <CardActions key={`a${card.id}`} card={card} entry={entry} base={baseVariants[0]} variants={baseVariants} pe={pe} settings={settings} cm={cm} />
       <Nicknames key={`n${card.id}`} card={card} />
 
-      {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart key={`f${card.id}`} fr={fr} /> : null}
     </div>
   );
 }

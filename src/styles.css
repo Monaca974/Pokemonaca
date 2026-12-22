@@ -1370,3 +1370,24 @@ body:has(.undo-toast) .fab { transform: translateY(-66px); }
 .slab-label.lbl-black .sl-foot b { color: #e9cd7a; }
 .slab-label.lbl-silver { background: linear-gradient(135deg, #f1f3f5 0%, #c9ced4 45%, #eef0f2 60%, #aab0b8 100%); border-color: #8d939b; border-top-color: #6f757d; }
 .slab-label.lbl-silver .sl-foot b { color: #3a4049; }
+
+/* Recto / verso du boîtier : il se retourne */
+.slab-sides { display: flex; justify-content: center; }
+button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px; color: inherit; }
+.slab-flip { position: relative; display: grid; transition: transform .55s cubic-bezier(.3, .7, .2, 1); transform-style: preserve-3d; }
+.slab-flip.is-back { transform: rotateY(180deg); }
+.slab-face { grid-area: 1 / 1; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.slab-face.back { transform: rotateY(180deg); }
+.slab-case.is-empty { display: grid; place-items: center; background: repeating-linear-gradient(135deg, var(--surface2) 0 8px, var(--surface3) 8px 9px); border: 2px dashed var(--line2); box-shadow: none; }
+.slab-case.is-empty span { padding: 6px 12px; border-radius: 8px; background: var(--surface); color: var(--muted); font-weight: 600; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .slab-flip { transition: none; } }
+.dup-count { position: absolute; top: 4px; right: 4px; padding: 2px 6px; border-radius: 999px; background: var(--red-fill, var(--red)); color: #fff; font: 700 11px var(--f-num); }
+.dup-var { position: absolute; left: 4px; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 4px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 9.5px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rareté et illustrateur : de simples infos, pas des boutons */
+.card-head .meta { gap: 0; }
+.card-head .meta span { background: none !important; border: 0 !important; padding: 0; border-radius: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.card-head .meta span + span::before { content: '·'; margin: 0 8px; color: var(--faint); }
+.coll-open-set { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 4px; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; font-size: 14px; }
+.hint-cell { display: grid; gap: 4px; align-content: start; }
+.sealed-sum.two { grid-template-columns: repeat(2, 1fr); }
