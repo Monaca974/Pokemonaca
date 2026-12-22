@@ -44,7 +44,7 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const core = list ? list.filter((c) => !isBonus(c.id)) : null;
   const cpos = core ? core.findIndex((c) => c.id === cardRef.id) : -1;
   const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={cpos} count={core?.length || 0} bonus={isBonus(cardRef.id)} />;
-  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} fx={shown ? fxOf(shown, entry, idx) : null} />;
+  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
@@ -85,38 +85,12 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   );
 }
 
-// Effet holo simulé selon le type de carte (les images sont des scans à plat, sans information de reflet)
-const GOLD = ['Hyper rare', 'Méga Hyper Rare', 'Couronne'];
-const FULL = ['Illustration rare', 'Illustration spéciale rare', 'Ultra Rare', 'Double rare', 'Dresseur Full Art', 'Holo Rare V', 'Holo Rare VMAX',
-  'Holo Rare VSTAR', 'Chromatique ultra rare', 'Shiny rare V', 'Shiny rare VMAX', 'Magnifique rare', 'Rare Noir Blanc', 'Mega Attack Rare',
-  'Futuristic Rare', 'HIGH-TECH rare', 'Radieux Rare', 'RGB Rare'];
-const GLITTER = ['Shiny rare', 'Magnifique'];
-const HOLO = ['Rare Holo', 'Holo Rare', 'Rare Holo LV.X', 'Rare Prime', 'LÉGENDE', 'Pikachu Rare', 'Collection Classique'];
-const CLASSIC = ['base', 'gym', 'neo', 'lc', 'ecard', 'si', 'wizards'];
-const MID = ['ex', 'dp', 'pl', 'hgss', 'col', 'bw', 'pop'];
-export function fxOf(card, entry, idx) {
-  if (!card) return null;
-  const sid = card.set?.id;
-  const serie = idx?.[sid]?.serieId || '';
-  const era = CLASSIC.some((x) => serie.startsWith(x)) ? 'classic' : MID.some((x) => serie.startsWith(x)) ? 'mid' : 'modern';
-  const r = card.rarity || '';
-  let kind = 'lustre';
-  if (sid === '30th-c') kind = 'border'; // collection classique des 30 ans : la bordure dorée brille
-  else if (GOLD.includes(r)) kind = 'gold';
-  else if (FULL.includes(r)) kind = 'full';
-  else if (GLITTER.includes(r)) kind = 'glitter';
-  else if (HOLO.includes(r) || sid === '30th' || (card.variants && card.variants.holo && !card.variants.normal)) kind = 'holo';
-  // une carte possédée seulement en reverse brille hors de l'illustration
-  const owned = Object.entries(entry?.q || {}).filter(([, n]) => n > 0).map(([k]) => k);
-  if (kind === 'lustre' && owned.length && owned.every((k) => /reverse/i.test(k))) kind = 'reverse';
-  return { kind, era };
-}
 
 /**
  * Carrousel : jusqu'à deux cartes de chaque côté, chacune gardée à l'écran d'une carte à l'autre (clé = carte).
  * Changer de carte ne fait que déplacer et agrandir les cartes déjà affichées : aucun rechargement visible.
  */
-function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
+function Carousel({ list, pos, cardRef, idx, onGo }) {
   const stage = useRef(null);
   const base = list && pos >= 0 ? list : [cardRef];
   const p = list && pos >= 0 ? pos : 0;
@@ -170,9 +144,8 @@ function Carousel({ list, pos, cardRef, idx, onGo, fx }) {
         {slots.map(({ c, o }) => (
           <div key={c.id} className={`cslot ${o === 0 ? 'center' : ''} ${Math.abs(o) > 1 ? 'far' : ''}`} style={{ '--o': o }}
             onClick={o ? () => onGo(c) : undefined} aria-hidden={o ? 'true' : undefined}>
-            <div className={`holo-card ${!o && fx ? `fx-${fx.kind} era-${fx.era}` : ''}`}>
+            <div className="holo-card">
               <CardImg src={cardImage(c, 'high', idx)} alt={o ? '' : c.name} label={`${c.name} · ${c.localId}`} eager className="big" />
-              {!o && fx && fx.kind !== 'lustre' ? <div className="fx" aria-hidden="true" /> : null}
               <div className="holo-shine" />
             </div>
           </div>
