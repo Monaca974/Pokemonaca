@@ -42,6 +42,12 @@ for c in get(f'{API}/fr/cards'):
     cards.append({'id': c['id'], 'urls': [u for u in [c.get('image') and c['image'] + '/low.webp',
                   f"https://assets.tcgdex.net/en/{set_serie[sid]}/{sid}/{c['localId']}/low.webp"] if u]})
 ex = json.load(open('public/data/extras.json'))
+# images de secours (pokemontcg.io, scrydex) des cartes que TCGdex ne sert pas
+def backup(v):
+    return v.replace('/small', '/large') if v.startswith('http') else f'https://images.pokemontcg.io/{v}.png'
+for c in cards:
+    if c['id'] in ex.get('img', {}):
+        c['urls'].append(backup(ex['img'][c['id']]))
 for p, path in ex.get('fr', {}).items():
     cards.append({'id': p, 'urls': [f'https://assets.tcgdex.net/fr/{path}/low.webp']})
 for s in ex.get('sets', {}).values():
