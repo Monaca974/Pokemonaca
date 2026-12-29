@@ -3,6 +3,7 @@ import { unpack, canonFromQuad, recognize, scoreOne, NB, BL, JITTER } from './de
 import { gradients, detectCard, grayDown, glareRatio } from './detect.js';
 
 let IX = null, META = null;
+let last = null; // derniers bords trouvés (la carte bouge peu d'une image à l'autre)
 const CACHE = 'pm-scan';
 
 async function cachedFetch(url, kind) {
@@ -69,9 +70,16 @@ function frame({ id, rgba, w, h: hgt, guide, mode, among }) {
   const det = detectCard(G, g, opts);
   const hyps = [];
   if (det?.ok) hyps.push({ quad: up(det), det });
+  const differs = (d) => !det?.ok || d.quad.some((p, i) => Math.hypot(p[0] - det.quad[i][0], p[1] - det.quad[i][1]) > 2);
   const tryMore = () => {
     const inner = detectCard(G, g, { ...opts, inner: true });
-    if (inner?.ok && (!det?.ok || inner.quad.some((p, i) => Math.hypot(p[0] - det.quad[i][0], p[1] - det.quad[i][1]) > 2))) hyps.push({ quad: up(inner), det: inner });
+    if (inner?.ok && differs(inner)) hyps.push({ quad: up(inner), det: inner });
+    // image floue (bougé, mise au point) : bords moins contrastés
+    if (!det?.ok) {
+      const soft = detectCard(G, g, { ...opts, thr: 28, band: (opts.band || 0.2) * 1.3 });
+      if (soft?.ok) hyps.push({ quad: up(soft), det: soft });
+    }
+    if (last && id - last.id <= 6) hyps.push({ quad: last.quad, det: null });
     hyps.push({ quad: guideQuad, det: null });
   };
   let best = null;
@@ -86,6 +94,7 @@ function frame({ id, rgba, w, h: hgt, guide, mode, among }) {
     for (const h of hyps.slice(start)) { const r = evalHyp(h); if (!best || r.top > best.top + 0.01) best = r; }
   }
   const quad = best.det ? best.quad : null;
+  if (quad && best.top >= 0.9) last = { quad, id };
   const canon = best.canon, res = best.res;
   const glare = glareRatio(canon);
   // cartes à la même illustration que la première (réimpressions) : ressemblance sur tous les blocs > 1

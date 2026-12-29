@@ -26,7 +26,7 @@ export function gradients(gray, w, h) {
 }
 
 /** Meilleures droites d'un côté. horiz : bord haut/bas (y = c + t·(x − mid)), sinon gauche/droite (x = c + t·(y − mid)). */
-function sideLines(G, horiz, c0, c1, s0, s1, maxAng) {
+function sideLines(G, horiz, c0, c1, s0, s1, maxAng, thr = 60) {
   const { gx, gy, w, h } = G;
   const N = 56, out = [];
   const mid = (s0 + s1) / 2;
@@ -43,7 +43,7 @@ function sideLines(G, horiz, c0, c1, s0, s1, maxAng) {
         // composante du gradient perpendiculaire à la droite
         const g = horiz ? Math.abs(-sn * gx[i] + cs * gy[i]) : Math.abs(cs * gx[i] - sn * gy[i]);
         sum += Math.min(g, 400);
-        if (g > 60) hit++;
+        if (g > thr) hit++;
       }
       out.push({ c, t, a, score: sum / N, cover: hit / N });
     }
@@ -73,13 +73,13 @@ const cross = (h, v, hMid, vMid) => {
  * Coins de la carte (haut-gauche, haut-droit, bas-droit, bas-gauche) dans l'image réduite,
  * ou null. guide = { x, y, w, h } : cadre de visée dans la même image.
  */
-export function detectCard(G, guide, { band = 0.2, maxAng = 9, inner = false } = {}) {
+export function detectCard(G, guide, { band = 0.2, maxAng = 9, inner = false, thr = 60 } = {}) {
   const { x, y, w: gw, h: gh } = guide;
   const bw = band * gw, bh = band * gh;
-  const top = pick(sideLines(G, true, y - bh, y + bh, x + 0.12 * gw, x + 0.88 * gw, maxAng), true, inner);
-  const bot = pick(sideLines(G, true, y + gh - bh, y + gh + bh, x + 0.12 * gw, x + 0.88 * gw, maxAng), false, inner);
-  const lef = pick(sideLines(G, false, x - bw, x + bw, y + 0.12 * gh, y + 0.88 * gh, maxAng), true, inner);
-  const rig = pick(sideLines(G, false, x + gw - bw, x + gw + bw, y + 0.12 * gh, y + 0.88 * gh, maxAng), false, inner);
+  const top = pick(sideLines(G, true, y - bh, y + bh, x + 0.12 * gw, x + 0.88 * gw, maxAng, thr), true, inner);
+  const bot = pick(sideLines(G, true, y + gh - bh, y + gh + bh, x + 0.12 * gw, x + 0.88 * gw, maxAng, thr), false, inner);
+  const lef = pick(sideLines(G, false, x - bw, x + bw, y + 0.12 * gh, y + 0.88 * gh, maxAng, thr), true, inner);
+  const rig = pick(sideLines(G, false, x + gw - bw, x + gw + bw, y + 0.12 * gh, y + 0.88 * gh, maxAng, thr), false, inner);
   if (!top || !bot || !lef || !rig) return null;
   const hMid = x + gw / 2, vMid = y + gh / 2;
   const q = [cross(top, lef, hMid, vMid), cross(top, rig, hMid, vMid), cross(bot, rig, hMid, vMid), cross(bot, lef, hMid, vMid)];
