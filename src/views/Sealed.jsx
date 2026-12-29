@@ -63,12 +63,12 @@ export default function Sealed({ treeState, sub = [] }) {
       {top ? <HubHead tab="scelles" /> : null}
       {top ? (
         <section className={`sealed-sum ${sum.cost ? '' : 'two'}`}>
-          <div><small>Valeur</small><strong className="gold">{fmtEur(sum.value)}</strong></div>
+          <div><small>Valeur</small><strong className="gold money">{fmtEur(sum.value)}</strong></div>
           <div><small>Produits</small><strong>{fmtInt(sum.n)}</strong></div>
           {sum.cost ? (
             <>
-              <div><small>Payé</small><strong>{fmtEur(sum.cost)}</strong></div>
-              <div><small>Plus-value</small><strong className={sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
+              <div><small>Payé</small><strong className="money">{fmtEur(sum.cost)}</strong></div>
+              <div><small>Plus-value</small><strong className={`money ${sum.costed - sum.cost >= 0 ? 'up' : 'down'}`}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
             </>
           ) : null}
         </section>
@@ -89,7 +89,7 @@ export default function Sealed({ treeState, sub = [] }) {
         <>
           <header className="page-head sub-head">
             <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
-            <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · {fmtEur(sum.value)}</p></div></div>
+            <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · <span className="money">{fmtEur(sum.value)}</span></p></div></div>
           </header>
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} />
         </>
@@ -100,7 +100,7 @@ export default function Sealed({ treeState, sub = [] }) {
           <h2 className="sec">Blocs</h2>
           <span className="row-start">
             <OwnedFilter value={mineOnly} onChange={setMineOnly} />
-            <button className="btn ghost small" onClick={() => setAdding(true)} aria-label="Ajouter un autre produit"><Icon name="plus" size={16} /> Autre</button>
+            <button className="btn ghost small" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Produit hors catalogue</button>
           </span>
         </div>
       ) : null}
@@ -278,7 +278,7 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
                 <div className="set-card-logo">{st.generic ? <Icon name="box" size={34} /> : <Logo src={st.logo} alt={st.name} />}</div>
                 <div className="set-card-info">
                   <strong>{st.name}</strong>
-                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold">{fmtEur(o.v)}</b> : null}</span>
+                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold money">{fmtEur(o.v)}</b> : null}</span>
                 </div>
               </button>
             );
@@ -300,8 +300,8 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
               <div className="bloc-logo"><Logo src={b.logo} alt={b.name} /></div>
               <div className="bloc-info">
                 <strong>{b.name}</strong>
-                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''}</span>
-                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
+                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} avec produits</span>
+                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
               </div>
               <Icon name="chevron" size={18} className="muted" />
             </button>

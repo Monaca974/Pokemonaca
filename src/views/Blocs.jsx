@@ -87,7 +87,7 @@ export function Blocs({ treeState }) {
               <strong>{s.name}</strong>
               <span className="muted small">{year(s.releaseDate)} · {main.length} set{main.length > 1 ? 's' : ''}</span>
               <Progress value={owned} max={total} thin />
-              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · {fmtEur(value)}</b> : null}</span>
+              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · <span className="money">{fmtEur(value)}</span></b> : null}</span>
             </div>
             <Icon name="chevron" size={18} className="muted" />
           </button>
@@ -123,7 +123,7 @@ export function Serie({ id, treeState }) {
                 <Progress value={b?.unique || 0} max={total} thin />
                 <span className="small">
                   <span className={b ? '' : 'muted'}>{fmtInt(b?.unique || 0)} / {fmtInt(total)}</span>
-                  {b ? <b className="gold">{fmtEur(b.value)}</b> : null}
+                  {b ? <b className="gold money">{fmtEur(b.value)}</b> : null}
                 </span>
               </div>
             </button>

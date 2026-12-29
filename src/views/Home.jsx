@@ -102,7 +102,7 @@ function SetsInProgress({ idx }) {
   if (!sets.length) return null;
   return (
     <section>
-      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('mescartes')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
+      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('collection')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
       <div className="sets home-sets">
         {sets.map(({ st, b, total }) => {
           const done = isComplete(b.unique, total);

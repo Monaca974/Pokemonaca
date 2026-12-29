@@ -5,7 +5,7 @@ import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
+import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
@@ -366,7 +366,7 @@ function CopyForm({ card, variant, copy, onClose }) {
       ) : (
         <div className="grid3">
           <label className="field"><span>Société</span>
-            <select value={gc} onChange={setCompany}>{GRADERS.map((g) => <option key={g}>{g}</option>)}</select>
+            <select value={gc} onChange={setCompany}>{GRADERS.map((g) => <option key={g} value={g}>{GRADER_LABEL[g] || g}</option>)}</select>
           </label>
           <label className="field"><span>Note</span>
             {scale ? (

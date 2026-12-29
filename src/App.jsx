@@ -1,7 +1,7 @@
 import Bilan from './views/Bilan.jsx';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useApp, start } from './lib/store.js';
-import { useRoute, useTree, go } from './lib/hooks.js';
+import { useRoute, useTree, go, usePref } from './lib/hooks.js';
 import Home from './views/Home.jsx';
 import { ThemeSync } from './views/Misc.jsx';
 import Dashboard from './views/Dashboard.jsx';
@@ -47,6 +47,7 @@ function SyncDot() {
 
 function Main() {
   const route = useRoute();
+  const [hideMoney] = usePref('hideValue', true);
   const treeState = useTree();
   const [card, setCard] = useState(null);
   // Carte ouverte et liste d'où elle vient (pour passer à la précédente / suivante)
@@ -92,7 +93,7 @@ function Main() {
   else view = <Home idx={idx} openCard={openCard} />;
 
   return (
-    <div className="shell">
+    <div className={`shell ${page === 'scanner' ? 'scan-mode' : ''} ${hideMoney ? 'hide-money' : ''}`}>
       <ThemeSync />
       <CompletionWatcher idx={idx} />
       {page !== 'scanner' ? <UndoToast /> : null}

@@ -1429,11 +1429,11 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .scan-guide i:nth-child(2) { right: -3px; top: -3px; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
 .scan-guide i:nth-child(3) { right: -3px; bottom: -3px; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
 .scan-guide i:nth-child(4) { left: -3px; bottom: -3px; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
-.scan-guide.seen i { border-color: #f4c66a; }
+.scan-guide.seen i { border-color: #ffb547; }
 .scan-guide.ok i { border-color: #3ddc84; }
 .scan-guide.ok { box-shadow: 0 0 0 100vmax rgba(4, 6, 10, .5), 0 0 0 6px rgba(61, 220, 132, .35); }
 .scan-quad { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.scan-quad polygon { fill: rgba(244, 198, 106, .08); stroke: #f4c66a; stroke-width: 2; stroke-linejoin: round; }
+.scan-quad polygon { fill: rgba(255, 181, 71, .08); stroke: #ffb547; stroke-width: 2; stroke-linejoin: round; }
 .scan-top { position: absolute; top: calc(var(--safe-t) + 10px); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .scan-top .seg { background: rgba(20, 24, 31, .62); border-color: rgba(255, 255, 255, .14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .scan-top .seg button { color: rgba(255, 255, 255, .75); }
@@ -1441,7 +1441,7 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .scan-tools { display: flex; gap: 8px; }
 .scan-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(20, 24, 31, .62);
   border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.scan-btn.on { color: #f4c66a; }
+.scan-btn.on { color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .55); }
 .scan-hint { position: absolute; left: 12px; right: 12px; top: calc(45% + min(29%, calc(36vw / 0.716)) + 14px); display: grid; justify-items: center; gap: 6px; pointer-events: none; }
 .scan-hint > span { padding: 8px 14px; border-radius: 999px; background: rgba(20, 24, 31, .72); color: #fff; font-size: 14px; font-weight: 600; text-align: center;
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; }
@@ -1523,7 +1523,7 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .scan-tray.open { grid-template-rows: auto auto 1fr auto; }
 .scan-toast { position: absolute; left: 12px; right: 12px; bottom: 96px; z-index: 8; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 12px 10px 14px; border-radius: 14px; background: #1b1f26; color: #fff; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .6); font-size: 14px; font-weight: 600; }
-.scan-toast button { color: #f4c66a; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.scan-toast button { color: #ffd38a; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
 .btn.ghost.light { color: #fff; border-color: rgba(255, 255, 255, .4); }
 .pick-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .pick-list button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line2); }
@@ -1544,3 +1544,74 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .opt-row select { min-height: 42px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg2); color: var(--ink); padding: 0 10px; font-size: 16px; }
 .btn.fab:not(.primary) { background: var(--surface); color: var(--ink); border: 1px solid var(--line2); box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .35); }
 .btn.fab:not(.primary) .ic { color: var(--red); }
+
+/* ---------- Scanner plein écran ---------- */
+.shell.scan-mode .tabbar { display: none; }
+.shell.scan-mode .scanner-page { inset: 0; z-index: 40; }
+@media (min-width: 900px) { .shell.scan-mode .scanner-page { inset: 0; } .shell.scan-mode .main { margin-left: 0; } }
+.scan-tray { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.scan-top { gap: 8px; }
+.scan-top .seg { margin-right: auto; }
+.scan-top .seg button { min-height: 40px; }
+.tray-search { width: 44px; height: 44px; flex: none; }
+.tray-last { display: inline; color: var(--ink); }
+.tray-last b { font-weight: 800; }
+.badge-v { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--surface2); color: var(--muted); border: 1px solid var(--line2); }
+.badge-v.new { background: #146c3e; color: #fff; border-color: #146c3e; }
+.badge-v.ask { background: #fff4e0; color: #8a4b00; border-color: #c27c0e; }
+.scan-got .sg-badge { background: rgba(255, 255, 255, .2); }
+.scan-got .sg-badge.new { background: #fff; color: #146c3e; }
+.scan-got .sg-badge.wait { min-width: 70px; text-align: center; opacity: .7; }
+.scan-got .sg-price { min-width: 60px; }
+.slab-tag { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 8px; border-radius: 4px; background: #fff; border: 1px solid var(--line2); box-shadow: inset 0 2px 0 var(--red); font-size: 12.5px; color: #14171c; }
+.slab-tag b { font-weight: 800; }
+.slab-tag small { color: #5b616b; }
+/* Lignes compactes : une ligne repliée, le détail en dépliant */
+.scan-row { grid-template-columns: 52px 1fr; gap: 10px; padding: 8px 10px; align-items: center; }
+.scan-row.open { align-items: start; }
+.scan-row .scan-thumb img, .scan-row .scan-thumb .cimg { width: 52px; }
+.scan-row.unknown .scan-thumb img { width: 52px; }
+.scan-ph { width: 52px; height: 72px; }
+.scan-row > .scan-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.scan-sum { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 2px 0; min-height: 44px; }
+.scan-sum strong { font-size: 15px; line-height: 1.2; }
+.scan-sum .scan-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.price-v { font-weight: 800; color: var(--ink); }
+.v-now { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.scan-row .stepper { flex: none; }
+.scan-row:not(.open) .stepper button { width: 40px; height: 40px; }
+.scan-more { grid-column: 1 / -1; display: grid; gap: 8px; }
+.scan-vars { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; }
+.chip.more { border-style: dashed; }
+.scan-foot { flex-wrap: nowrap; }
+.scan-foot .link { white-space: nowrap; min-height: 44px; padding: 0 6px; }
+.scan-foot .chip { white-space: nowrap; }
+.scan-foot .icon-btn.small, .scan-line1 .icon-btn.small { width: 44px; height: 44px; margin: -6px -8px -6px 0; }
+.scan-row .chip, .tray-bulk .chip { min-height: 40px; }
+.pick-img { width: 44px; flex: none; overflow: hidden; border-radius: 3px; }
+.pick-img .cimg, .pick-img img { width: 44px; max-height: 62px; }
+.pick-list small { display: block; }
+.have-line { color: #176b3d; font-weight: 700; }
+:root[data-theme='dark'] .have-line { color: #5fd897; }
+:root[data-theme='dark'] .badge-v.ask { background: rgba(194, 124, 14, .16); color: #f2b45c; }
+/* Puces sélectionnées : encre (le rouge reste pour les actions principales et la suppression) */
+.chip.on { border-color: var(--ink); background: var(--ink); color: var(--bg2); }
+.chip.on small, .chip.on .have { color: inherit; }
+/* Barre d'onglets opaque, libellés lisibles en extérieur */
+.tabbar { background: var(--label); }
+@media (max-width: 899px) { .tabbar > button { font-size: 12px; } }
+/* Montants masqués (œil de l'Accueil et de Stats) : les totaux sont floutés, les prix des cartes restent lisibles */
+.hide-money .money { filter: blur(7px); user-select: none; }
+.hero-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+.hero-tools > button { position: static; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 8px; display: grid; place-items: center;
+  background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shade); color: var(--ink); }
+@media (min-width: 900px) { .blocs { column-gap: 28px; } .blocs .bloc:nth-child(2) { border-top: 1px solid var(--line2); } }
+/* Cartes manquantes : un peu effacées, pour lire « il me manque quoi ? » d'un coup d'œil */
+.tile.missing .cimg { filter: saturate(.3) brightness(1.04); opacity: .72; }
+.tile.missing:hover .cimg, .tile.missing:focus-visible .cimg { filter: none; opacity: 1; }
+/* Place sous la dernière rangée pour le bouton Saisie rapide */
+.page:has(> .fab) { padding-bottom: 110px; }
+.scan-row.unknown { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: start; }
+.scan-row.unknown .scan-info { display: grid; gap: 6px; min-width: 0; }
+.scan-row.unknown .scan-line1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scan-row.unknown .row-start { display: flex; }

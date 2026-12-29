@@ -103,7 +103,7 @@ function frame({ id, rgba, w, h: hgt, guide, mode, among }) {
     i: x.c, id: META.cards[x.c][0], name: META.cards[x.c][1], s: +x.s.toFixed(4),
     twin: i === 0 ? true : scoreOne(f0, IX, x.c, false) > 1.0,
   }));
-  postMessage({ type: 'result', id, quad, cover: best.det?.cover || 0, glare, cands, ms: Math.round(performance.now() - t) });
+  postMessage({ type: 'result', id, quad, used: best.quad, cover: best.det?.cover || 0, glare, cands, ms: Math.round(performance.now() - t) });
 }
 
 onmessage = async (e) => {

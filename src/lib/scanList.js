@@ -13,17 +13,19 @@ export function useScanList() {
 }
 export const scanItems = () => items;
 
-/** Ajoute une carte reconnue. alt : autres cartes possibles (même illustration). */
+/** Ajoute une carte reconnue. alt : autres cartes possibles (même illustration).
+ * La même carte déjà dans la liste (non gradée, version par défaut) : +1 sur sa ligne. Renvoie { item, merged }. */
 export function pushScan({ id, name, alt = [], graded = null }) {
-  // la même carte scannée à nouveau juste après : +1 sur la ligne existante
-  const last = items[0];
-  if (last && last.id === id && !graded && !last.graded && Date.now() - last.t < 4000) {
-    items = [{ ...last, qty: last.qty + 1, t: Date.now() }, ...items.slice(1)];
-  } else {
-    items = [{ k: uid(), id, name, alt: alt.filter((a) => a.id !== id).slice(0, 4), qty: 1, vk: null, cond: null, bp: '', graded, t: Date.now() }, ...items];
+  const same = !graded && items.find((x) => !x.unknown && x.id === id && !x.graded && !x.vk);
+  if (same) {
+    const up = { ...same, qty: same.qty + 1, t: Date.now() };
+    items = [up, ...items.filter((x) => x.k !== same.k)];
+    save();
+    return { item: up, merged: true };
   }
+  items = [{ k: uid(), id, name, alt: alt.filter((a) => a.id !== id).slice(0, 4), qty: 1, vk: null, cond: null, bp: '', graded, t: Date.now() }, ...items];
   save();
-  return items[0];
+  return { item: items[0], merged: false };
 }
 export function updateScan(k, patch) { items = items.map((x) => (x.k === k ? { ...x, ...patch } : x)); save(); }
 /** Retire une ligne ; renvoie de quoi l'annuler. */
@@ -39,6 +41,8 @@ export function clearScans(keys) {
   items = keys ? items.filter((x) => !keys.includes(x.k)) : []; save();
   return { items: gone, at: 0 };
 }
+/** Remet des lignes telles qu'elles étaient (annulation d'une modification groupée). */
+export function replaceScans(prev) { const m = new Map(prev.map((x) => [x.k, x])); items = items.map((x) => m.get(x.k) || x); save(); }
 /** Remet des lignes retirées (annulation). */
 export function restoreScans(r) {
   if (!r?.items?.length) return;

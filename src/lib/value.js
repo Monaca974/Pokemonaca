@@ -24,6 +24,8 @@ export const CONDITIONS = [
 const COEF = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.coef]));
 
 export const GRADERS = ['PSA', 'PCA', 'CGC', 'CCC', 'BGS', 'Collect Aura', 'SGC', 'CGG', 'AOG', 'Autre'];
+/** Nom affiché d'une société (la clé enregistrée reste courte). */
+export const GRADER_LABEL = { BGS: 'Beckett (BGS)' };
 
 // Échelles de notation de chaque société (d'après leurs sites). k : clé enregistrée, n : valeur, w : mention,
 // l : étiquette spéciale (gold, black, silver). Les mentions spéciales (Pristine, Black Label…) passent avant le 10 simple.

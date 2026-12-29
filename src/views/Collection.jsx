@@ -113,7 +113,7 @@ export default function Collection({ idx, openCard }) {
       <header className="page-head">
         <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
         <h1>Mes cartes</h1>
-        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes {fmtEur(total)}</p>
+        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes <span className="money">{fmtEur(total)}</span></p>
       </header>
 
       <label className="searchbar">
@@ -157,7 +157,7 @@ export default function Collection({ idx, openCard }) {
               <Logo src={g.st?.logo} alt={g.st?.name || g.id} className="coll-logo" fallback={<span className="coll-logo logo-fallback">{g.st?.name || g.id}</span>} />
               <span className="coll-title"><strong>{g.st?.name || g.id}</strong>
                 <small className="muted">{fmtInt(g.rows.length)}{g.st ? `/${fmtInt(totalOf(g.st, idx))}` : ''} cartes · {g.st?.serieName}</small></span>
-              <span className="coll-val">{fmtEur(g.value)}</span>
+              <span className="coll-val money">{fmtEur(g.value)}</span>
               <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
             </button>
           </div>
