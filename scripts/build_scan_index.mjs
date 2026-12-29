@@ -29,7 +29,9 @@ for (const id of files) {
   if (n % 2000 === 0) console.log(n);
 }
 const day = new Date().toISOString().slice(0, 10);
-const file = `index-${day.replace(/-/g, '')}.bin`;
+// nom tiré du contenu : un index refait le même jour n'est pas confondu avec l'ancien resté en cache
+const hash = (await import('node:crypto')).createHash('sha1').update(buf.subarray(0, n * REC)).digest('hex').slice(0, 8);
+const file = `index-${day.replace(/-/g, '')}-${hash}.bin`;
 fs.mkdirSync('public/scan', { recursive: true });
 for (const f of fs.readdirSync('public/scan')) if (/^index-.*\.bin$/.test(f)) fs.unlinkSync(path.join('public/scan', f));
 fs.writeFileSync(path.join('public/scan', file), buf.subarray(0, n * REC));
