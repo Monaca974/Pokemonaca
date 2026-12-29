@@ -32,6 +32,13 @@ const P = {
   cart: 'M3 4h2.5l2.2 10.5h10.6L21 7H6.6M9.5 19.5h.01M17 19.5h.01',
   tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
   copy2: 'M8 8h12v12H8zM4 16V4h12',
+  slab: 'M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 7h14M8 10h8v9H8z',
+  globe: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9s1.2-6.4 3.7-9z',
+  filter: 'M4 5h16l-6 7.5V19l-4 1.5v-8z',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 7h6v10H9z',
+  flash: 'M13 3 5 13h6l-1 8 8-10h-6z',
+  sound: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11',
+  mute: 'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',
 };
 
 export default function Icon({ name, size = 20, stroke = 1.8, fill = false, className = '' }) {

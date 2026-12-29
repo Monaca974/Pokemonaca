@@ -45,6 +45,7 @@ function CardTile({ card, entry, price, intl, sub, onOpen, img, picked, partial,
       {sub ? <div className="tile-sub">{sub}</div> : null}
       {owned ? (() => {
         const o = originTag(entry, qty);
+        if (o.k === 'booster') return null; // l'origine n'est rappelée que pour les cartes achetées
         return <div className={`tile-origin ${o.k}`} title={o.k === 'booster' ? 'Obtenue en booster' : `Prix payé${o.mixed ? ', d\'autres exemplaires viennent de boosters' : ''}`}>
           {o.k === 'booster' ? 'Booster' : `Payé ${o.t}${o.mixed ? ' + booster' : ''}`}</div>;
       })() : null}

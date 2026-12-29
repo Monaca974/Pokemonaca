@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { go, useAsync } from '../lib/hooks.js';
+import { go, useAsync, usePref } from '../lib/hooks.js';
+import { HubHead, OwnedFilter } from './Blocs.jsx';
 import {
   useApp, setSealedQty, updateSealed, saveLot, deleteLot, addCustomSealed, removeSealed,
   uploadSealedPhoto, removeSealedPhoto, sealedPhotoUrl,
@@ -45,10 +46,9 @@ export default function Sealed({ treeState, sub = [] }) {
   const sp = useSP();
   const cat = useAsync(() => getSealedCatalog(), []);
   const [level, arg] = sub;
-  const tab = level ? 'catalog' : 'mine';
-  const setTab = (t) => (t === 'mine' ? go('scelles') : go('scelles', 'catalogue'));
   const [open, setOpen] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [mineOnly, setMineOnly] = usePref('sealedMine', false);
 
   const owned = useMemo(() => Object.values(sealed).filter((e) => e.qty > 0 && !e.del), [sealed]);
   const sum = useMemo(() => owned.reduce((a, e) => {
@@ -60,32 +60,53 @@ export default function Sealed({ treeState, sub = [] }) {
 
   return (
     <div className="page sealed">
-      <header className="page-head"><h1>Scellés</h1></header>
+      {top ? <HubHead tab="scelles" /> : null}
       {top ? (
         <section className={`sealed-sum ${sum.cost ? '' : 'two'}`}>
-          <div><small>Valeur</small><strong className="gold">{fmtEur(sum.value)}</strong></div>
+          <div><small>Valeur</small><strong className="gold money">{fmtEur(sum.value)}</strong></div>
           <div><small>Produits</small><strong>{fmtInt(sum.n)}</strong></div>
           {sum.cost ? (
             <>
-              <div><small>Payé</small><strong>{fmtEur(sum.cost)}</strong></div>
-              <div><small>Plus-value</small><strong className={sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
+              <div><small>Payé</small><strong className="money">{fmtEur(sum.cost)}</strong></div>
+              <div><small>Plus-value</small><strong className={`money ${sum.costed - sum.cost >= 0 ? 'up' : 'down'}`}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
             </>
           ) : null}
         </section>
       ) : null}
-      {top && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
-      {top && sp.at ? <p className="muted small note">Prix Cardmarket du {new Date(sp.at).toLocaleDateString('fr-FR')} (toutes langues), remplacés par le prix de la version française quand il a été relevé.</p> : null}
-
-      <div className="row-between">
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'mine', label: 'Mes scellés' }, { value: 'catalog', label: 'Catalogue' }]} />
-        <button className="btn ghost small" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Autre produit</button>
-      </div>
+      {top && owned.length && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {(loading && !tree) || (tab === 'catalog' && cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
+      {(loading && !tree) || cat.loading ? <Spinner label="Chargement du catalogue" /> : null}
 
-      {tab === 'mine' ? <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} /> : null}
-      {tab === 'catalog' && tree && !cat.loading ? <Catalog tree={tree} catalog={cat.data} sealed={sealed} sp={sp} onOpen={setOpen} level={level} arg={arg} /> : null}
+      {top && owned.length ? (
+        <section className="sealed-mine-top">
+          <div className="row-between"><h2 className="sec">Mes produits</h2>
+            {owned.length > 4 ? <button className="link" onClick={() => go('scelles', 'mes')}>Tout voir ({owned.length} différents) <Icon name="chevron" size={14} /></button> : null}</div>
+          <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} limit={4} />
+        </section>
+      ) : null}
+      {level === 'mes' ? (
+        <>
+          <header className="page-head sub-head">
+            <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
+            <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · <span className="money">{fmtEur(sum.value)}</span></p></div></div>
+          </header>
+          <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} />
+        </>
+      ) : null}
+
+      {top ? (
+        <div className="row-between hub-bar">
+          <h2 className="sec">Blocs</h2>
+          <span className="row-start">
+            <OwnedFilter value={mineOnly} onChange={setMineOnly} />
+            <button className="btn ghost small" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Produit hors catalogue</button>
+          </span>
+        </div>
+      ) : null}
+      {level !== 'mes' && tree && !cat.loading ? <Catalog tree={tree} catalog={cat.data} sealed={sealed} sp={sp} onOpen={setOpen} level={top ? null : level} arg={arg} mineOnly={mineOnly} /> : null}
+
+      {top && sp.at ? <p className="muted small note">Prix Cardmarket du {new Date(sp.at).toLocaleDateString('fr-FR')} (toutes langues), remplacés par le prix de la version française quand il a été relevé.</p> : null}
 
       {open ? <SealedSheet meta={open} idx={idx} sp={sp} onClose={() => setOpen(null)} /> : null}
       {adding ? <AddProduct tree={tree} onClose={() => setAdding(false)} onAdded={(m) => { setAdding(false); setOpen(m); }} /> : null}
@@ -102,41 +123,41 @@ function useCatalogImages(catalog) {
   }, [catalog]);
 }
 
-function Mine({ owned, idx, sp, catalog, onOpen }) {
+function Mine({ owned, idx, sp, catalog, onOpen, limit }) {
   const catImg = useCatalogImages(catalog);
   if (!owned.length) {
     return (
       <section className="empty-home">
         <h2>Aucun scellé pour l'instant</h2>
-        <p className="muted">Ouvre le catalogue, choisis le bloc puis le set, et indique la quantité de chaque produit que tu possèdes.</p>
-        <div className="row-start"><button className="btn primary" onClick={() => go('scelles', 'catalogue')}><Icon name="box" size={18} /> Ouvrir le catalogue</button></div>
+        <p className="muted">Choisis le bloc puis le set, et indique la quantité de chaque produit que tu possèdes.</p>
+        <div className="row-start"><button className="btn primary" onClick={() => go('scelles')}><Icon name="box" size={18} /> Parcourir les blocs</button></div>
       </section>
     );
   }
+  const val = (e) => sealedValue(e, sp.prices[e.p]).value;
+  const row = (e) => {
+    const r = sealedValue(e, sp.prices[e.p]);
+    const st = idx?.[e.s];
+    const photo = sealedPhotoUrl(e) || e.img || catImg[e.p];
+    return (
+      <li key={e.id}>
+        <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n, img: catImg[e.p] || null })}>
+          <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
+          <span className="smain"><strong>{e.n}</strong><small className="muted">{TYPES[e.type]?.label || 'Produit'}{r.src ? ` · ${r.src}` : ''}</small></span>
+          <span className="sqty">×{e.qty}</span>
+          <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
+        </button>
+      </li>
+    );
+  };
+  if (limit) return <ul className="srows">{[...owned].sort((a, b) => val(b) - val(a)).slice(0, limit).map(row)}</ul>;
   return Object.entries(GROUPS).map(([g, label]) => {
-    const items = owned.filter((e) => (TYPES[e.type]?.group || 'petits') === g)
-      .sort((a, b) => sealedValue(b, sp.prices[b.p]).value - sealedValue(a, sp.prices[a.p]).value);
+    const items = owned.filter((e) => (TYPES[e.type]?.group || 'petits') === g).sort((a, b) => val(b) - val(a));
     if (!items.length) return null;
     return (
       <section key={g} className="sealed-group">
         <h2 className="sec">{label}</h2>
-        <ul className="srows">
-          {items.map((e) => {
-            const r = sealedValue(e, sp.prices[e.p]);
-            const st = idx?.[e.s];
-            const photo = sealedPhotoUrl(e) || e.img || catImg[e.p];
-            return (
-              <li key={e.id}>
-                <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n, img: catImg[e.p] || null })}>
-                  <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
-                  <span className="smain"><strong>{e.n}</strong><small className="muted">{TYPES[e.type]?.label || 'Produit'}{r.src ? ` · ${r.src}` : ''}</small></span>
-                  <span className="sqty">×{e.qty}</span>
-                  <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <ul className="srows">{items.map(row)}</ul>
       </section>
     );
   });
@@ -176,7 +197,7 @@ function ProductGrid({ products, sealed, sp, logo, onOpen }) {
   );
 }
 
-function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg }) {
+function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
   const blocs = useCatalogTree(tree, catalog);
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
@@ -222,8 +243,8 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg }) {
     const shown = type === 'all' ? products : products.filter((m) => (TYPES[m.type]?.group || 'petits') === type);
     return (
       <>
-        <header className="set-head">
-          <button className="icon-btn" onClick={() => go('scelles', 'bloc', st.serieId)} aria-label="Retour au bloc"><Icon name="back" /></button>
+        <header className="page-head sub-head">
+          <button className="link-back" onClick={() => go('scelles', 'bloc', st.serieId)}><Icon name="back" size={16} /> {st.serieName}</button>
           <div className="set-title">
             {st.logo ? <Logo src={st.logo} alt={st.name} className="set-logo" fallback={null} /> : null}
             <div><h1>{st.name}</h1><p className="muted">{st.serieName} · {products.length} produits</p></div>
@@ -243,20 +264,21 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg }) {
     if (!b) return <p className="empty">Bloc introuvable.</p>;
     return (
       <>
-        <header className="set-head">
-          <button className="icon-btn" onClick={() => go('scelles', 'catalogue')} aria-label="Retour aux blocs"><Icon name="back" /></button>
-          <div className="set-title"><div><h1>{b.name}</h1><p className="muted">{b.csets.length} sets · produits scellés</p></div></div>
+        <header className="page-head sub-head">
+          <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
+          <div className="set-title"><div><h1>{b.name}</h1><p className="muted">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} · produits scellés</p></div></div>
         </header>
         <div className="sets">
           {[...b.csets].reverse().map((st) => {
-            const o = st.generic ? null : ownedIn(sealed, new Set([st.id]), sp);
+            const o = ownedIn(sealed, new Set([st.id]), sp);
+            if (mineOnly && !o.n) return null;
             const count = productsFor(st, catalog).length;
             return (
               <button key={st.id} className={`set-card ${o?.n ? 'started' : ''}`} onClick={() => go('scelles', 'set', st.id)}>
                 <div className="set-card-logo">{st.generic ? <Icon name="box" size={34} /> : <Logo src={st.logo} alt={st.name} />}</div>
                 <div className="set-card-info">
                   <strong>{st.name}</strong>
-                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold">{fmtEur(o.v)}</b> : null}</span>
+                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold money">{fmtEur(o.v)}</b> : null}</span>
                 </div>
               </button>
             );
@@ -272,13 +294,14 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg }) {
       <div className="blocs">
         {blocs.map((b) => {
           const o = ownedIn(sealed, new Set(b.csets.map((st) => st.id)), sp);
+          if (mineOnly && !o.n) return null;
           return (
             <button key={b.id} className={`bloc ${o.n ? 'started' : ''}`} onClick={() => go('scelles', 'bloc', b.id)}>
               <div className="bloc-logo"><Logo src={b.logo} alt={b.name} /></div>
               <div className="bloc-info">
                 <strong>{b.name}</strong>
-                <span className="muted small">{b.csets.length} sets</span>
-                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
+                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} avec produits</span>
+                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
               </div>
               <Icon name="chevron" size={18} className="muted" />
             </button>

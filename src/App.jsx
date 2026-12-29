@@ -1,7 +1,7 @@
 import Bilan from './views/Bilan.jsx';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useApp, start } from './lib/store.js';
-import { useRoute, useTree, go } from './lib/hooks.js';
+import { useRoute, useTree, go, usePref } from './lib/hooks.js';
 import Home from './views/Home.jsx';
 import { ThemeSync } from './views/Misc.jsx';
 import Dashboard from './views/Dashboard.jsx';
@@ -19,13 +19,16 @@ import { Settings, Login } from './views/Misc.jsx';
 import Sealed from './views/Sealed.jsx';
 import { Lists, PokemonView, CollectionView } from './views/Lists.jsx';
 import Icon from './ui/icons.jsx';
+import { Spinner } from './ui/bits.jsx';
+import { primeAudio } from './lib/recog/feedback.js';
+
+const Scanner = lazy(() => import('./views/Scanner.jsx'));
 
 const TABS = [
   { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'recherche'] },
-  { id: 'blocs', label: 'Blocs', icon: 'blocks', match: ['blocs', 'bloc', 'set', 'etrangeres'] },
-  { id: 'collection', label: 'Collection', icon: 'cards', match: ['collection', 'gradees'] },
-  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon', 'doublons'] },
-  { id: 'scelles', label: 'Scellés', icon: 'box' },
+  { id: 'collection', label: 'Collection', icon: 'cards', match: ['collection', 'blocs', 'bloc', 'set', 'etrangeres', 'gradees', 'mescartes', 'doublons', 'scelles'] },
+  { id: 'scanner', label: 'Scanner', icon: 'scan', center: true },
+  { id: 'listes', label: 'Listes', icon: 'heart', match: ['listes', 'liste', 'pokemon'] },
   { id: 'stats', label: 'Stats', icon: 'chart', match: ['stats', 'bilan'] },
 ];
 
@@ -44,6 +47,7 @@ function SyncDot() {
 
 function Main() {
   const route = useRoute();
+  const [hideMoney] = usePref('hideValue', true);
   const treeState = useTree();
   const [card, setCard] = useState(null);
   // Carte ouverte et liste d'où elle vient (pour passer à la précédente / suivante)
@@ -67,7 +71,7 @@ function Main() {
   const active = page === 'reglages' ? 'reglages' : TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
 
   let view;
-  if (page === 'blocs') view = <Blocs treeState={treeState} />;
+  if (page === 'blocs' || page === 'collection') view = <Blocs treeState={treeState} />;
   else if (page === 'bloc') view = <Serie id={arg} treeState={treeState} />;
   else if (page === 'set') {
     const sid = idx?.[arg]?.parent || arg; // un sous-ensemble s'affiche dans la page de son set
@@ -84,18 +88,19 @@ function Main() {
   else if (page === 'reglages') view = <Settings />;
   else if (page === 'bilan') view = <Bilan idx={idx} openCard={openCard} />;
   else if (page === 'stats') view = <Dashboard idx={idx} openCard={openCard} />;
-  else if (page === 'collection') view = <Collection idx={idx} openCard={openCard} />;
+  else if (page === 'mescartes') view = <Collection idx={idx} openCard={openCard} />;
+  else if (page === 'scanner') view = <Suspense fallback={<Spinner label="Ouverture du scanner" />}><Scanner idx={idx} openCard={openCard} /></Suspense>;
   else view = <Home idx={idx} openCard={openCard} />;
 
   return (
-    <div className="shell">
+    <div className={`shell ${page === 'scanner' ? 'scan-mode' : ''} ${hideMoney ? 'hide-money' : ''}`}>
       <ThemeSync />
       <CompletionWatcher idx={idx} />
-      <UndoToast />
+      {page !== 'scanner' ? <UndoToast /> : null}
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (
-          <button key={t.id} className={`${active === t.id ? 'on' : ''} ${t.desk ? 'desk-only' : ''}`} onClick={() => go(t.id)} aria-current={active === t.id ? 'page' : undefined}>
+          <button key={t.id} className={`${active === t.id ? 'on' : ''} ${t.desk ? 'desk-only' : ''} ${t.center ? 'tab-scan' : ''}`} onClick={() => { if (t.center) primeAudio(); go(t.id); }} aria-current={active === t.id ? 'page' : undefined}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </button>

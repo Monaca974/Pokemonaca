@@ -22,7 +22,7 @@ export default function Home({ idx, openCard }) {
   const prices = useApp((s) => s.prices);
   const sp = useApp((s) => s.sealedPrices.prices);
   const settings = useApp(settingsOf);
-  const [hidden, setHidden] = usePref('hideValue', false);
+  const [hidden, setHidden] = usePref('hideValue', true);
 
   const d = useMemo(() => {
     const sum = summarize(coll, prices, sp);
@@ -53,12 +53,12 @@ export default function Home({ idx, openCard }) {
         </button>
       </section>
 
-      <button className="collection-tile" onClick={() => go('collection')}>
+      <button className="collection-tile" onClick={() => go('mescartes')}>
         <span className="ct-fan" aria-hidden="true">
           {d.top.map(([id, e], i) => <CardImg key={id} src={cardImage(tileOf(id, e), 'low', idx)} alt="" label={e.l} className={`fan f${i}`} />)}
         </span>
         <span className="ct-text">
-          <strong>Ma collection</strong>
+          <strong>Mes cartes</strong>
           <small className="muted">{fmtInt(sum.unique)} cartes différentes dans {fmtInt(d.sets)} extension{d.sets > 1 ? 's' : ''}</small>
         </span>
         <Icon name="chevron" size={20} />
@@ -102,7 +102,7 @@ function SetsInProgress({ idx }) {
   if (!sets.length) return null;
   return (
     <section>
-      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('blocs')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
+      <div className="row-between"><h2 className="sec">Sets en cours</h2><button className="link" onClick={() => go('collection')}>Tous les blocs <Icon name="chevron" size={14} /></button></div>
       <div className="sets home-sets">
         {sets.map(({ st, b, total }) => {
           const done = isComplete(b.unique, total);

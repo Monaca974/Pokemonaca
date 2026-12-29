@@ -10,7 +10,7 @@ import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
 import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
-import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
+import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import Binder from './Binder.jsx';
@@ -36,6 +36,7 @@ export default function SetView({ id, idx, openCard }) {
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
+  const [showOpts, setShowOpts] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
@@ -148,14 +149,14 @@ export default function SetView({ id, idx, openCard }) {
   return (
     <div className="page set-page">
       <header className="slab set-slab">
-        <button className="slab-back" onClick={() => (meta ? go('bloc', meta.serieId) : go('blocs'))} aria-label="Retour au bloc"><Icon name="back" size={20} /></button>
+        <button className="slab-back" onClick={() => (meta ? go('bloc', meta.serieId) : go('collection'))} aria-label="Retour au bloc"><Icon name="back" size={20} /></button>
         <div className="slab-main">
           <Logo src={set?.logo || meta?.logo} alt="" className="set-slab-logo" fallback={null} />
           <h1 className="slab-name">{set?.name || meta?.name || id}</h1>
           <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
         {info ? (
-          <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées"><strong>{pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
+          <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées"><strong>{info.owned && pctDone(info.owned, info.total) === 0 ? '<1' : pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
         ) : null}
       </header>
 
@@ -165,40 +166,48 @@ export default function SetView({ id, idx, openCard }) {
       {info ? (
         <>
           <section className="set-sum">
-            <Progress value={info.owned} max={total} />
             <div className="set-sum-row">
-              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong>{fmtEur(info.value)}</strong></p>
+              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{fmtEur(info.value)}</strong></p>
               <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
+              <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
             </div>
-            <BoosterLine setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
           </section>
 
-          <div className="toolbar-zone">
-            <div className="toolbar-right">
-              {versions.length > 1 && view !== 'binder' ? (
-                <label className="version-filter">
-                  <span className="sr-only">Version</span>
-                  <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Filtrer par version">
-                    <option value="">Version</option>
-                    {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              {view !== 'binder' ? <button className={`btn ghost small sort-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trié par prix, toucher pour trier par numéro' : 'Trié par numéro, toucher pour trier par prix'}>Tri : {sort === 'price' ? 'prix' : 'n°'}</button> : null}
-              <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
-              <button className="btn primary small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
-            </div>
+          <div className="toolbar-zone set-tools">
             {view !== 'binder' ? (
-              <div className="toolbar">
-            <div className="filters">
-              <Segmented small value={filter} onChange={setFilter} options={[
+              <Segmented small value={filter} onChange={setFilter} label="Filtrer les cartes" options={[
                 { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
                 { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
               ]} />
-            </div>
-              </div>
+            ) : <span className="muted small set-tools-note">Vue classeur</span>}
+            <button className={`icon-btn display-btn ${(sort === 'price' || version) && view !== 'binder' ? 'has-opt' : ''}`} onClick={() => setShowOpts(true)} aria-haspopup="dialog"
+              aria-label={`Affichage : ${view === 'grid' ? 'grille' : view === 'list' ? 'liste' : 'classeur'}${sort === 'price' && view !== 'binder' ? ', tri par prix' : ''}${version && view !== 'binder' ? ', une version' : ''}`}>
+              <Icon name={view} size={18} />
+            </button>
+            <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
+            {showOpts ? (
+              <Sheet onClose={() => setShowOpts(false)} title="Affichage">
+                <h2 className="sheet-title">Affichage</h2>
+                <div className="opt-rows">
+                  <div className="opt-row"><span>Vue</span>
+                    <Segmented small label="Vue" value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', label: 'Grille' }, { value: 'list', icon: 'list', label: 'Liste' }, { value: 'binder', icon: 'binder', label: 'Classeur' }]} /></div>
+                  {view !== 'binder' ? (
+                    <div className="opt-row"><span>Tri</span>
+                      <Segmented small label="Tri" value={sort} onChange={setSort} options={[{ value: 'num', label: 'Numéro' }, { value: 'price', label: 'Prix' }]} /></div>
+                  ) : null}
+                  {versions.length > 1 && view !== 'binder' ? (
+                    <label className="opt-row"><span>Version</span>
+                      <select value={version} onChange={(e) => setVersion(e.target.value)}>
+                        <option value="">Toutes les versions</option>
+                        {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+                <div className="row-start"><button className="btn primary" onClick={() => setShowOpts(false)}>OK</button></div>
+              </Sheet>
             ) : null}
           </div>
 
@@ -259,7 +268,7 @@ export default function SetView({ id, idx, openCard }) {
         </>
       ) : null}
 
-      {info && !quick ? <button className={`btn primary fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
+      {info && !quick ? <button className={`btn fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
       {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires comptent comme obtenues en booster, sans prix d'achat.</p></div></Sheet> : null}
       {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} onPick={() => { setCostOpen(false); setPicking(true); }} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}
@@ -405,23 +414,15 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
 }
 
 /** Résumé des boosters sur une ligne ; le détail s'ouvre dans une feuille. */
-function BoosterLine({ setId, info, onOpen }) {
+function BoosterStat({ setId, info, onOpen }) {
   const b = useApp((s) => s.coll.lists[`boost:${setId}`]);
   const n = b && !b.del ? b.n || 0 : 0;
-  const p = b?.p;
-  const spent = p != null ? n * p : null;
-  const gain = spent ? info.boosterValue - spent : null;
+  const spent = b?.p != null ? n * b.p : null;
+  const ratio = spent ? info.boosterValue / spent : null;
   return (
-    <button className="booster-line" onClick={onOpen}>
-      <Icon name="box" size={18} />
-      {n ? (
-        <span>
-          <b>{fmtInt(n)} booster{n > 1 ? 's' : ''}</b>
-          {spent != null ? <> · {fmtEur(spent)} → {fmtEur(info.boosterValue)}</> : <> · prix à saisir</>}
-        </span>
-      ) : <span className="muted">Boosters ouverts : aucun noté</span>}
-      {gain != null ? <em className={`bl-ratio ${gain >= 0 ? 'up' : 'down'}`} title="Valeur des cartes tirées divisée par la dépense">×{String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')}</em> : null}
-      <Icon name="chevron" size={16} />
+    <button className="set-stat" onClick={onOpen} aria-label={n ? `${n} booster${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}, voir le détail` : 'Noter les boosters ouverts'}>
+      <small>Boosters</small>
+      <strong>{n ? fmtInt(n) : '—'}{ratio != null ? <em className={ratio >= 1 ? 'up' : 'down'}> ×{String(+ratio.toFixed(1)).replace('.', ',')}</em> : null}<Icon name="chevron" size={14} /></strong>
     </button>
   );
 }

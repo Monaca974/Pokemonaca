@@ -157,6 +157,13 @@ export function undoDelta(u) {
   return u ? u.ids.reduce((s, id) => s + qtyTotal(S.coll.cards[id]) - qtyTotal(u.prev[id]), 0) : 0;
 }
 export function clearUndo() { if (S.undo) { S = { ...S, undo: null }; emit(); } }
+/** Instantané des cartes avant un ajout groupé (scanner), pour pouvoir l'annuler d'un coup. */
+export function snapshotCards(ids) {
+  return Object.fromEntries([...new Set(ids)].map((id) => [id, S.coll.cards[id] ? structuredClone(S.coll.cards[id]) : null]));
+}
+export function restoreCards(prev) {
+  mutateMany('cards', Object.keys(prev).map((id) => [id, (cur) => (prev[id] ? structuredClone(prev[id]) : { ...cur, q: {}, c: [], a: undefined })]));
+}
 export function undoLast() {
   const u = S.undo; if (!u) return;
   S = { ...S, undo: null };

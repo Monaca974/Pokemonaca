@@ -66,6 +66,8 @@ const LOGOS = {
 function applyExtras(raw, ex) {
   const tree = raw.filter((s) => !HIDDEN_SERIES.includes(s.id)).map((s) => ({
     ...s,
+    // le bloc « Base » prend le logo du Set de Base (TCGdex donne celui de Jungle)
+    ...(s.id === 'base' ? { logo: LOGOS.base1 } : {}),
     sets: s.sets.filter((st) => !ex.hide?.includes(st.id)).map((st) => {
       const o = ex.parents?.[st.id] ? { ...st, parent: ex.parents[st.id] } : st;
       return !o.logo && LOGOS[o.id] ? { ...o, logo: LOGOS[o.id] } : o;
