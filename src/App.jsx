@@ -20,6 +20,7 @@ import Sealed from './views/Sealed.jsx';
 import { Lists, PokemonView, CollectionView } from './views/Lists.jsx';
 import Icon from './ui/icons.jsx';
 import { Spinner } from './ui/bits.jsx';
+import { primeAudio } from './lib/recog/feedback.js';
 
 const Scanner = lazy(() => import('./views/Scanner.jsx'));
 
@@ -98,7 +99,7 @@ function Main() {
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (
-          <button key={t.id} className={`${active === t.id ? 'on' : ''} ${t.desk ? 'desk-only' : ''} ${t.center ? 'tab-scan' : ''}`} onClick={() => go(t.id)} aria-current={active === t.id ? 'page' : undefined}>
+          <button key={t.id} className={`${active === t.id ? 'on' : ''} ${t.desk ? 'desk-only' : ''} ${t.center ? 'tab-scan' : ''}`} onClick={() => { if (t.center) primeAudio(); go(t.id); }} aria-current={active === t.id ? 'page' : undefined}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </button>

@@ -3,6 +3,7 @@ import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, log
 import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
 import { ago, fmtInt } from '../lib/format.js';
+import { soundOn, setSoundOn } from '../lib/recog/feedback.js';
 import Icon from '../ui/icons.jsx';
 import { Segmented } from '../ui/bits.jsx';
 import { usePref } from '../lib/hooks.js';
@@ -27,6 +28,7 @@ export function Settings() {
       <section className="panel">
         <h2 className="sec">Apparence</h2>
         <ThemePicker />
+        <ScanSoundToggle />
       </section>
 
       <section className="panel">
@@ -76,6 +78,17 @@ export function Settings() {
         <p className="muted small">PokeMonaca v0.2. Données des cartes : TCGdex. Prix : Cardmarket.</p>
       </section>
     </div>
+  );
+}
+
+/** Son joué quand le scanner reconnaît une carte (réglage propre à l'appareil). */
+function ScanSoundToggle() {
+  const [on, setOn] = useState(soundOn);
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={on} onChange={(e) => { setSoundOn(e.target.checked); setOn(e.target.checked); }} />
+      <span><strong>Son du scanner</strong><small>Petit son quand une carte est reconnue. L'écran tremble légèrement dans tous les cas.</small></span>
+    </label>
   );
 }
 
