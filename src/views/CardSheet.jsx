@@ -254,7 +254,9 @@ function CardBody({ card, entry, idx, carousel, stale }) {
                   {open ? (
                     <div className="vmore">
                       {manual == null && unit != null ? <p className="muted small">{priceNote(pe, v.key, v.type, settings.priceField)}</p> : null}
-                      {copies.map((c) => (
+                      {copies.map((c) => (editing?.copy?.id === c.id ? (
+                        <CopyForm key={`f${c.id}`} card={card} {...editing} onClose={() => setEditing(null)} />
+                      ) : (
                         <button key={c.id} className="copy" onClick={() => setEditing({ variant: v, copy: c })}>
                           <span>{c.gc ? `${c.gc} ${gradeInfo(c).shown}${gradeInfo(c).w ? ` ${gradeInfo(c).w}` : ''}` : CONDITIONS.find((x) => x.k === c.cond)?.label || 'Exemplaire'}</span>
                           <span className="muted">
@@ -262,10 +264,14 @@ function CardBody({ card, entry, idx, carousel, stale }) {
                           </span>
                           <Icon name="edit" size={16} />
                         </button>
-                      ))}
-                      <button className="btn ghost small" onClick={() => setEditing({ variant: v, copy: { cond: 'NM' } })}>
-                        <Icon name="plus" size={16} /> Détailler un exemplaire
-                      </button>
+                      )))}
+                      {editing && !editing.copy.id && editing.variant.key === v.key ? (
+                        <CopyForm key={`new${v.key}`} card={card} {...editing} onClose={() => setEditing(null)} />
+                      ) : (
+                        <button className="btn ghost small" onClick={() => setEditing({ variant: v, copy: { cond: 'NM' } })}>
+                          <Icon name="plus" size={16} /> Détailler un exemplaire
+                        </button>
+                      )}
                       <label className="field inline">
                         <span>Prix manuel (€)</span>
                         <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="Auto"
@@ -290,9 +296,6 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             <button className="btn ghost small" type="submit" disabled={!customLabel.trim()}><Icon name="plus" size={16} /> Ajouter</button>
           </form>
           )}
-          {editing ? (
-            <CopyForm card={card} {...editing} onClose={() => setEditing(null)} />
-          ) : null}
         </div>
       </div>
       {fr?.h?.filter((x) => x != null).length >= 2 ? <FrChart key={`f${card.id}`} fr={fr} /> : null}
@@ -314,6 +317,8 @@ export function certUrl(gc, n) {
 
 function CopyForm({ card, variant, copy, onClose }) {
   const [c, setC] = useState({ cond: 'NM', ...copy });
+  const formRef = useRef(null);
+  useEffect(() => { formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, []);
   const [graded, setGraded] = useState(!!copy.gc);
   const up = (k) => (e) => setC({ ...c, [k]: e.target.value });
   const gc = c.gc || 'PSA';
@@ -344,7 +349,7 @@ function CopyForm({ card, variant, copy, onClose }) {
     onClose();
   };
   return (
-    <form className="copy-form" onSubmit={save}>
+    <form className="copy-form" onSubmit={save} ref={formRef}>
       <h3 className="sub">{copy.id ? 'Modifier' : 'Nouvel'} exemplaire · {variant.label}</h3>
       <div className="seg small wrap">
         <button type="button" className={!graded ? 'on' : ''} onClick={() => setGraded(false)}>Brute</button>
