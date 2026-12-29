@@ -10,6 +10,7 @@ import { fmtEur, fmtInt } from '../lib/format.js';
 import { useScanList, pushScan, updateScan, removeScan, clearScans, switchScan } from '../lib/scanList.js';
 import { createVoter } from '../lib/recog/vote.js';
 import { beep, haptic, primeAudio, soundOn, setSoundOn } from '../lib/recog/feedback.js';
+import { readSlabLabel } from '../lib/recog/ocr.js';
 import { Logo, Segmented, Stepper, CardImg } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -77,7 +78,7 @@ function useEngine({ videoRef, guideRef, mode, running, onAccept }) {
         if (m.quad || (m.cands[0]?.s || 0) > 0.85) seenSince.current ||= Date.now(); else seenSince.current = 0;
         setLive({ quad, glare: m.glare, best: m.cands[0] || null, ms: m.ms, seen: seenSince.current ? Date.now() - seenSince.current : 0 });
         const acc = voter.current.push(m);
-        if (acc) { seenSince.current = 0; acceptRef.current(acc, m); }
+        if (acc) { seenSince.current = 0; acceptRef.current(acc, m, canvas.current); }
         setTimeout(tick, 30);
       }
     };
@@ -138,7 +139,7 @@ export default function Scanner({ idx, openCard }) {
   const items = useScanList();
   const { cam, toggleTorch } = useCamera(videoRef, true);
 
-  const onAccept = useCallback((acc) => {
+  const onAccept = useCallback((acc, m, frameCanvas) => {
     // Réimpressions : on privilégie les extensions françaises, puis la meilleure ressemblance
     const fr = acc.group.filter((g) => idx?.[setOf(g.id)]?.lang !== 'en');
     const pool = fr.length ? fr : acc.group;
@@ -147,6 +148,14 @@ export default function Scanner({ idx, openCard }) {
     const it = pushScan({ id: pick.id, name: pick.name, alt });
     beep(); haptic();
     setFlash({ k: it.k, id: pick.id, name: pick.name, t: Date.now(), alt: alt.length });
+    // boîtier gradé : étiquette lue au-dessus de la carte
+    if (m?.quad && frameCanvas) {
+      readSlabLabel(frameCanvas, m.quad).then((g) => {
+        if (!g || (!g.gc && !g.gcn)) return;
+        updateScan(it.k, { graded: { gc: g.gc, gk: g.gk, gn: g.gn, gcn: g.gcn }, cond: null });
+        setFlash((f) => (f && f.k === it.k ? { ...f, graded: g } : f));
+      }).catch(() => {});
+    }
   }, [idx]);
 
   const { st, live } = useEngine({ videoRef, guideRef, mode, running: cam.state === 'on', onAccept });
@@ -189,7 +198,7 @@ export default function Scanner({ idx, openCard }) {
         {st.phase === 'error' ? <div className="scan-msg"><strong>Le scanner n'a pas pu se préparer</strong><p>Vérifie la connexion pour le premier lancement, puis réessaie.</p><button className="btn primary" onClick={() => location.reload()}>Réessayer</button></div> : null}
         <div className="scan-hint" aria-live="polite">
           {flash ? (
-            <span className="scan-got"><Icon name="check" size={16} /> {flash.name} · {idx?.[setOf(flash.id)]?.name || ''} {flash.alt ? '· à vérifier' : ''}</span>
+            <span className="scan-got"><Icon name="check" size={16} /> {flash.name} · {idx?.[setOf(flash.id)]?.name || ''}{flash.graded ? ` · ${flash.graded.gc || 'Gradée'} ${flash.graded.gn || ''}` : ''}{flash.alt ? ' · à vérifier' : ''}</span>
           ) : hint ? <span>{hint}</span> : null}
           {live.seen > 2600 && !flash ? <button className="link light" onClick={() => go('recherche')}>Chercher à la main</button> : null}
         </div>

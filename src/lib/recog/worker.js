@@ -54,26 +54,47 @@ function refFeat(c) {
   return { blk, w, col };
 }
 
-function frame({ id, rgba, w, h, guide, mode, among }) {
+function frame({ id, rgba, w, h: hgt, guide, mode, among }) {
   const t = performance.now();
   const px = new Uint8ClampedArray(rgba);
-  const f = Math.max(1, Math.round(Math.max(w, h) / 480));
-  const D = grayDown(px, w, h, f);
+  const f = Math.max(1, Math.round(Math.max(w, hgt) / 480));
+  const D = grayDown(px, w, hgt, f);
   const g = { x: guide.x / f, y: guide.y / f, w: guide.w / f, h: guide.h / f };
   const G = gradients(D.gray, D.w, D.h);
-  const det = detectCard(G, g, mode === 'binder' ? { band: 0.13, maxAng: 7 } : {});
+  const binder = mode === 'binder';
+  const opts = binder ? { band: 0.13, maxAng: 7 } : {};
   const guideQuad = [[guide.x, guide.y], [guide.x + guide.w, guide.y], [guide.x + guide.w, guide.y + guide.h], [guide.x, guide.y + guide.h]];
-  const quad = det?.ok ? det.quad.map(([x, y]) => [x * f, y * f]) : guideQuad;
-  const canon = canonFromQuad(px, w, h, quad);
+  const up = (d) => d.quad.map(([x, y]) => [x * f, y * f]);
+  // hypothèses de bords : bord le plus extérieur, bord le plus intérieur (pochette, carte voisine), cadre de visée
+  const det = detectCard(G, g, opts);
+  const hyps = [];
+  if (det?.ok) hyps.push({ quad: up(det), det });
+  const tryMore = () => {
+    const inner = detectCard(G, g, { ...opts, inner: true });
+    if (inner?.ok && (!det?.ok || inner.quad.some((p, i) => Math.hypot(p[0] - det.quad[i][0], p[1] - det.quad[i][1]) > 2))) hyps.push({ quad: up(inner), det: inner });
+    hyps.push({ quad: guideQuad, det: null });
+  };
+  let best = null;
+  const evalHyp = (h) => {
+    const canon = canonFromQuad(px, w, hgt, h.quad);
+    const res = recognize(canon, IX, { among }).slice(0, 8);
+    return { ...h, canon, res, top: res[0]?.s || 0 };
+  };
+  if (hyps.length) best = evalHyp(hyps[0]);
+  if (!best || best.top < 0.95 || binder) {
+    const start = hyps.length; tryMore();
+    for (const h of hyps.slice(start)) { const r = evalHyp(h); if (!best || r.top > best.top + 0.01) best = r; }
+  }
+  const quad = best.det ? best.quad : null;
+  const canon = best.canon, res = best.res;
   const glare = glareRatio(canon);
-  const res = recognize(canon, IX, { among }).slice(0, 8);
   // cartes à la même illustration que la première (réimpressions) : ressemblance sur tous les blocs > 1
   const f0 = res.length ? refFeat(res[0].c) : null;
   const cands = res.map((x, i) => ({
     i: x.c, id: META.cards[x.c][0], name: META.cards[x.c][1], s: +x.s.toFixed(4),
     twin: i === 0 ? true : scoreOne(f0, IX, x.c, false) > 1.0,
   }));
-  postMessage({ type: 'result', id, quad: det?.ok ? quad : null, cover: det?.cover || 0, glare, cands, ms: Math.round(performance.now() - t) });
+  postMessage({ type: 'result', id, quad, cover: best.det?.cover || 0, glare, cands, ms: Math.round(performance.now() - t) });
 }
 
 onmessage = async (e) => {

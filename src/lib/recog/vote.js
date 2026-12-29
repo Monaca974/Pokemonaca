@@ -1,15 +1,18 @@
 // Décision sur plusieurs images : une carte n'est validée que si elle ressort plusieurs fois de suite.
 
 export const T_STRONG = 1.0, T_WEAK = 0.95, MARGIN = 0.05;
+// carte abîmée, sous plastique ou très inclinée : ressemblance plus faible acceptée si elle se détache nettement
+export const T_LOW = 0.8, MARGIN_LOW = 0.12;
 
 /** Vote d'une image : la carte en tête, ses cartes jumelles (même illustration), ou null si incertain. */
 export function frameVote(r) {
   const c = r?.cands || [];
-  if (!c.length || c[0].s < T_WEAK) return null;
+  if (!c.length || c[0].s < T_LOW) return null;
   const other = c.find((x) => !x.twin);
   const margin = c[0].s - (other ? other.s : 0);
-  if (margin < MARGIN) return null;
-  return { id: c[0].id, s: c[0].s, group: c.filter((x) => x.twin) };
+  if (!((c[0].s >= T_WEAK && margin >= MARGIN) || margin >= MARGIN_LOW)) return null;
+  // score ramené à l'échelle des cartes nettes pour le seuil de décision
+  return { id: c[0].id, s: c[0].s >= T_WEAK ? c[0].s : T_STRONG, group: c.filter((x) => x.twin) };
 }
 
 export function createVoter() {
@@ -23,7 +26,7 @@ export function createVoter() {
       const v = frameVote(r);
       if (locked) {
         if (v && v.group.some((g) => locked.has(g.id))) { clear = 0; return null; }
-        if (++clear >= 2) { locked = null; hist = []; }
+        if (++clear >= 5) { locked = null; hist = []; }
         return null;
       }
       hist = [...hist.slice(-4), v];
