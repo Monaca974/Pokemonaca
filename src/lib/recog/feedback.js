@@ -26,7 +26,7 @@ export function beep() {
 let sw = null;
 export function haptic() {
   try {
-    if (navigator.vibrate) { navigator.vibrate(18); return; }
+    if (navigator.vibrate) { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(18); return; }
     if (!sw) {
       const label = document.createElement('label');
       label.setAttribute('aria-hidden', 'true');

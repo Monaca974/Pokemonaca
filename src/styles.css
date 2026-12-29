@@ -1504,11 +1504,11 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .scan-vars::-webkit-scrollbar { display: none; }
 .scan-vars .chip { white-space: nowrap; flex: none; }
 .scan-row .chip { min-height: 36px; }
-.chip .have { margin-left: 5px; color: #1f8a50; font-weight: 800; }
+.chip .have { margin-left: 5px; color: #176b3d; font-weight: 800; font-size: 11px; }
 .chip.on .have { color: inherit; }
 .chip.ask { border-color: #c27c0e; color: #8a4b00; background: #fff4e0; }
 .ptag { font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 6px; background: var(--surface2); color: var(--muted); border: 1px solid var(--line2); }
-.owned-v { color: #1f8a50; font-weight: 700; }
+.owned-v { color: #176b3d; font-weight: 700; }
 .scan-row.check { border-color: #c27c0e; }
 .scan-row.unknown { border-style: dashed; }
 .scan-row.unknown .scan-thumb img { width: 74px; border-radius: 5px; }
