@@ -10,7 +10,7 @@ import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
 import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
-import { Logo, Progress, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
+import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import Binder from './Binder.jsx';
@@ -166,23 +166,27 @@ export default function SetView({ id, idx, openCard }) {
       {info ? (
         <>
           <section className="set-sum">
-            <Progress value={info.owned} max={total} />
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{fmtEur(info.value)}</strong></p>
               <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
+              <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
             </div>
-            <BoosterLine setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
           </section>
 
-          <div className="toolbar-zone">
-            <div className="toolbar-right">
-              <button className="btn ghost small display-btn" onClick={() => setShowOpts(true)} aria-haspopup="dialog">
-                <Icon name={view} size={16} /> Affichage{sort === 'price' && view !== 'binder' ? ' · prix' : ''}{version && view !== 'binder' ? ' · version' : ''}
-              </button>
-              <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
-            </div>
+          <div className="toolbar-zone set-tools">
+            {view !== 'binder' ? (
+              <Segmented small value={filter} onChange={setFilter} label="Filtrer les cartes" options={[
+                { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
+                { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
+              ]} />
+            ) : <span className="muted small set-tools-note">Vue classeur</span>}
+            <button className={`icon-btn display-btn ${(sort === 'price' || version) && view !== 'binder' ? 'has-opt' : ''}`} onClick={() => setShowOpts(true)} aria-haspopup="dialog"
+              aria-label={`Affichage : ${view === 'grid' ? 'grille' : view === 'list' ? 'liste' : 'classeur'}${sort === 'price' && view !== 'binder' ? ', tri par prix' : ''}${version && view !== 'binder' ? ', une version' : ''}`}>
+              <Icon name={view} size={18} />
+            </button>
+            <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             {showOpts ? (
               <Sheet onClose={() => setShowOpts(false)} title="Affichage">
                 <h2 className="sheet-title">Affichage</h2>
@@ -204,16 +208,6 @@ export default function SetView({ id, idx, openCard }) {
                 </div>
                 <div className="row-start"><button className="btn primary" onClick={() => setShowOpts(false)}>OK</button></div>
               </Sheet>
-            ) : null}
-            {view !== 'binder' ? (
-              <div className="toolbar">
-            <div className="filters">
-              <Segmented small value={filter} onChange={setFilter} options={[
-                { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
-                { value: 'partial', label: 'Incomplètes', title: 'Possédées, mais il manque au moins une version' },
-              ]} />
-            </div>
-              </div>
             ) : null}
           </div>
 
@@ -420,23 +414,15 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
 }
 
 /** Résumé des boosters sur une ligne ; le détail s'ouvre dans une feuille. */
-function BoosterLine({ setId, info, onOpen }) {
+function BoosterStat({ setId, info, onOpen }) {
   const b = useApp((s) => s.coll.lists[`boost:${setId}`]);
   const n = b && !b.del ? b.n || 0 : 0;
-  const p = b?.p;
-  const spent = p != null ? n * p : null;
-  const gain = spent ? info.boosterValue - spent : null;
+  const spent = b?.p != null ? n * b.p : null;
+  const ratio = spent ? info.boosterValue / spent : null;
   return (
-    <button className="booster-line" onClick={onOpen}>
-      <Icon name="box" size={18} />
-      {n ? (
-        <span>
-          <b>{fmtInt(n)} booster{n > 1 ? 's' : ''}</b>
-          {spent != null ? <> · {fmtEur(spent)} → {fmtEur(info.boosterValue)}</> : <> · prix à saisir</>}
-        </span>
-      ) : <span className="muted">Boosters ouverts : aucun noté</span>}
-      {gain != null ? <em className={`bl-ratio ${gain >= 0 ? 'up' : 'down'}`} title="Valeur des cartes tirées divisée par la dépense">×{String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')}</em> : null}
-      <Icon name="chevron" size={16} />
+    <button className="set-stat" onClick={onOpen} aria-label={n ? `${n} booster${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}, voir le détail` : 'Noter les boosters ouverts'}>
+      <small>Boosters</small>
+      <strong>{n ? fmtInt(n) : '—'}{ratio != null ? <em className={ratio >= 1 ? 'up' : 'down'}> ×{String(+ratio.toFixed(1)).replace('.', ',')}</em> : null}<Icon name="chevron" size={14} /></strong>
     </button>
   );
 }
