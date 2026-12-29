@@ -95,7 +95,7 @@ function Main() {
     <div className="shell">
       <ThemeSync />
       <CompletionWatcher idx={idx} />
-      <UndoToast />
+      {page !== 'scanner' ? <UndoToast /> : null}
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (

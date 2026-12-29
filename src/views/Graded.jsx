@@ -104,7 +104,9 @@ export default function Graded({ idx, openCard }) {
       {!all.length ? (
         <section className="panel empty-graded">
           <p><strong>Aucune carte gradée pour l'instant.</strong></p>
-          <p className="muted">Ouvre la fiche d'une carte, touche la version possédée dans « Variantes », puis « Détailler un exemplaire » et choisis « Gradée » : société, note, n° de certificat et valeur.</p>
+          <p className="muted">Le plus simple : scanne le boîtier. Le scanner reconnaît la carte et lit l'étiquette (PSA, CGC, Beckett, PCA, CCC, Collect Aura…) : société, note et n° de certificat sont remplis pour toi.</p>
+          <div className="row-start"><button className="btn primary" onClick={() => go('scanner')}><Icon name="scan" size={18} /> Scanner un boîtier</button></div>
+          <p className="muted small">Tu peux aussi ouvrir la fiche d'une carte, toucher la version possédée, puis « Détailler un exemplaire » et choisir « Gradée ».</p>
         </section>
       ) : (
         <>

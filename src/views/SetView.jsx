@@ -36,6 +36,7 @@ export default function SetView({ id, idx, openCard }) {
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
+  const [showOpts, setShowOpts] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
@@ -177,19 +178,33 @@ export default function SetView({ id, idx, openCard }) {
 
           <div className="toolbar-zone">
             <div className="toolbar-right">
-              {versions.length > 1 && view !== 'binder' ? (
-                <label className="version-filter">
-                  <span className="sr-only">Version</span>
-                  <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Filtrer par version">
-                    <option value="">Version</option>
-                    {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              {view !== 'binder' ? <button className={`btn ghost small sort-btn ${sort === 'price' ? 'on' : ''}`} onClick={() => setSort(sort === 'price' ? 'num' : 'price')} aria-label={sort === 'price' ? 'Trié par prix, toucher pour trier par numéro' : 'Trié par numéro, toucher pour trier par prix'}>Tri : {sort === 'price' ? 'prix' : 'n°'}</button> : null}
-              <Segmented small value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grille' }, { value: 'list', icon: 'list', title: 'Liste' }, { value: 'binder', icon: 'binder', title: 'Classeur' }]} />
-              <button className="btn primary small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
+              <button className="btn ghost small display-btn" onClick={() => setShowOpts(true)} aria-haspopup="dialog">
+                <Icon name={view} size={16} /> Affichage{sort === 'price' && view !== 'binder' ? ' · prix' : ''}{version && view !== 'binder' ? ' · version' : ''}
+              </button>
+              <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             </div>
+            {showOpts ? (
+              <Sheet onClose={() => setShowOpts(false)} title="Affichage">
+                <h2 className="sheet-title">Affichage</h2>
+                <div className="opt-rows">
+                  <div className="opt-row"><span>Vue</span>
+                    <Segmented small label="Vue" value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', label: 'Grille' }, { value: 'list', icon: 'list', label: 'Liste' }, { value: 'binder', icon: 'binder', label: 'Classeur' }]} /></div>
+                  {view !== 'binder' ? (
+                    <div className="opt-row"><span>Tri</span>
+                      <Segmented small label="Tri" value={sort} onChange={setSort} options={[{ value: 'num', label: 'Numéro' }, { value: 'price', label: 'Prix' }]} /></div>
+                  ) : null}
+                  {versions.length > 1 && view !== 'binder' ? (
+                    <label className="opt-row"><span>Version</span>
+                      <select value={version} onChange={(e) => setVersion(e.target.value)}>
+                        <option value="">Toutes les versions</option>
+                        {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+                <div className="row-start"><button className="btn primary" onClick={() => setShowOpts(false)}>OK</button></div>
+              </Sheet>
+            ) : null}
             {view !== 'binder' ? (
               <div className="toolbar">
             <div className="filters">
@@ -259,7 +274,7 @@ export default function SetView({ id, idx, openCard }) {
         </>
       ) : null}
 
-      {info && !quick ? <button className={`btn primary fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
+      {info && !quick ? <button className={`btn fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
       {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires comptent comme obtenues en booster, sans prix d'achat.</p></div></Sheet> : null}
       {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} onPick={() => { setCostOpen(false); setPicking(true); }} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}

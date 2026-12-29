@@ -60,11 +60,11 @@ export function Stepper({ value, onChange, label }) {
   );
 }
 
-export function Segmented({ options, value, onChange, small }) {
+export function Segmented({ options, value, onChange, small, label }) {
   return (
-    <div className={`seg ${small ? 'small' : ''}`} role="tablist">
+    <div className={`seg ${small ? 'small' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="tab" aria-selected={value === o.value}
+        <button key={o.value} type="button" aria-pressed={value === o.value}
           className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)} aria-label={o.title && !o.label ? o.title : undefined} title={o.title || undefined}>
           {o.icon ? <Icon name={o.icon} size={18} /> : null}
           {o.label ? <span>{o.label}</span> : null}

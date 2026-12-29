@@ -81,14 +81,14 @@ export default function Sealed({ treeState, sub = [] }) {
       {top && owned.length ? (
         <section className="sealed-mine-top">
           <div className="row-between"><h2 className="sec">Mes produits</h2>
-            {owned.length > 4 ? <button className="link" onClick={() => go('scelles', 'mes')}>Tout voir ({owned.length}) <Icon name="chevron" size={14} /></button> : null}</div>
+            {owned.length > 4 ? <button className="link" onClick={() => go('scelles', 'mes')}>Tout voir ({owned.length} différents) <Icon name="chevron" size={14} /></button> : null}</div>
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} limit={4} />
         </section>
       ) : null}
       {level === 'mes' ? (
         <>
-          <header className="set-head">
-            <button className="icon-btn" onClick={() => go('scelles')} aria-label="Retour aux scellés"><Icon name="back" /></button>
+          <header className="page-head sub-head">
+            <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
             <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · {fmtEur(sum.value)}</p></div></div>
           </header>
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} />
@@ -243,8 +243,8 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
     const shown = type === 'all' ? products : products.filter((m) => (TYPES[m.type]?.group || 'petits') === type);
     return (
       <>
-        <header className="set-head">
-          <button className="icon-btn" onClick={() => go('scelles', 'bloc', st.serieId)} aria-label="Retour au bloc"><Icon name="back" /></button>
+        <header className="page-head sub-head">
+          <button className="link-back" onClick={() => go('scelles', 'bloc', st.serieId)}><Icon name="back" size={16} /> {st.serieName}</button>
           <div className="set-title">
             {st.logo ? <Logo src={st.logo} alt={st.name} className="set-logo" fallback={null} /> : null}
             <div><h1>{st.name}</h1><p className="muted">{st.serieName} · {products.length} produits</p></div>
@@ -264,9 +264,9 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
     if (!b) return <p className="empty">Bloc introuvable.</p>;
     return (
       <>
-        <header className="set-head">
-          <button className="icon-btn" onClick={() => go('scelles')} aria-label="Retour aux blocs"><Icon name="back" /></button>
-          <div className="set-title"><div><h1>{b.name}</h1><p className="muted">{b.csets.length} sets · produits scellés</p></div></div>
+        <header className="page-head sub-head">
+          <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
+          <div className="set-title"><div><h1>{b.name}</h1><p className="muted">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} · produits scellés</p></div></div>
         </header>
         <div className="sets">
           {[...b.csets].reverse().map((st) => {
@@ -300,7 +300,7 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
               <div className="bloc-logo"><Logo src={b.logo} alt={b.name} /></div>
               <div className="bloc-info">
                 <strong>{b.name}</strong>
-                <span className="muted small">{b.csets.length} sets</span>
+                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''}</span>
                 <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
               </div>
               <Icon name="chevron" size={18} className="muted" />

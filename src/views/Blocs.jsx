@@ -37,10 +37,10 @@ export function HubHead({ tab }) {
 }
 
 /** Filtre « Seulement ce que j'ai », mémorisé séparément pour les cartes et les scellés. */
-export function OwnedFilter({ value, onChange, count }) {
+export function OwnedFilter({ value, onChange }) {
   return (
     <button className={`chip owned-filter ${value ? 'on' : ''}`} onClick={() => onChange(!value)} aria-pressed={value}>
-      <Icon name={value ? 'check' : 'filter'} size={15} /> Seulement ce que j'ai{value && count != null ? <small>{count}</small> : null}
+      <Icon name={value ? 'check' : 'filter'} size={15} /> Seulement ce que j'ai
     </button>
   );
 }
@@ -74,7 +74,7 @@ export function Blocs({ treeState }) {
       </nav>
       <div className="row-between hub-bar">
         <h2 className="sec">Blocs</h2>
-        <OwnedFilter value={mine} onChange={setMine} count={shown.length} />
+        <OwnedFilter value={mine} onChange={setMine} />
       </div>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement du catalogue" /> : null}
@@ -85,7 +85,7 @@ export function Blocs({ treeState }) {
             <div className="bloc-logo"><Logo src={s.logo} alt={s.name} /></div>
             <div className="bloc-info">
               <strong>{s.name}</strong>
-              <span className="muted small">{year(s.releaseDate)} · {main.length} sets</span>
+              <span className="muted small">{year(s.releaseDate)} · {main.length} set{main.length > 1 ? 's' : ''}</span>
               <Progress value={owned} max={total} thin />
               <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · {fmtEur(value)}</b> : null}</span>
             </div>
@@ -105,9 +105,9 @@ export function Serie({ id, treeState }) {
   const sets = serie ? serie.sets.filter((st) => !st.parent && (!mine || bySet[st.id])).reverse() : [];
   return (
     <div className="page">
-      <header className="set-head">
-        <button className="icon-btn" onClick={() => go('collection')} aria-label="Retour aux blocs"><Icon name="back" /></button>
-        <div className="set-title"><div><h1>{serie?.name || 'Bloc'}</h1><p className="muted">{serie ? `${year(serie.releaseDate)} · ${sets.length} sets` : ''}</p></div></div>
+      <header className="page-head sub-head">
+        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
+        <div className="set-title"><div><h1>{serie?.name || 'Bloc'}</h1><p className="muted">{serie ? `${year(serie.releaseDate)} · ${sets.length} set${sets.length > 1 ? 's' : ''}` : ''}</p></div></div>
       </header>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement" /> : null}

@@ -304,8 +304,8 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
   const shown = rows.filter((r) => (filter === 'owned' ? qtyOf(r.e) : filter === 'missing' ? !qtyOf(r.e) : true));
   return (
     <div className="page">
-      <header className="set-head">
-        <button className="icon-btn" onClick={() => go('listes')} aria-label="Retour aux listes"><Icon name="back" /></button>
+      <header className="page-head sub-head">
+        <button className="link-back" onClick={() => go('listes')}><Icon name="back" size={16} /> Listes</button>
         <div className="set-title"><div><h1>{title}</h1>{sub ? <p className="muted">{sub}</p> : null}</div></div>
       </header>
       {list ? (

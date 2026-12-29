@@ -22,7 +22,7 @@ export default function Home({ idx, openCard }) {
   const prices = useApp((s) => s.prices);
   const sp = useApp((s) => s.sealedPrices.prices);
   const settings = useApp(settingsOf);
-  const [hidden, setHidden] = usePref('hideValue', false);
+  const [hidden, setHidden] = usePref('hideValue', true);
 
   const d = useMemo(() => {
     const sum = summarize(coll, prices, sp);
@@ -58,7 +58,7 @@ export default function Home({ idx, openCard }) {
           {d.top.map(([id, e], i) => <CardImg key={id} src={cardImage(tileOf(id, e), 'low', idx)} alt="" label={e.l} className={`fan f${i}`} />)}
         </span>
         <span className="ct-text">
-          <strong>Ma collection</strong>
+          <strong>Mes cartes</strong>
           <small className="muted">{fmtInt(sum.unique)} cartes différentes dans {fmtInt(d.sets)} extension{d.sets > 1 ? 's' : ''}</small>
         </span>
         <Icon name="chevron" size={20} />

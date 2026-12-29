@@ -64,6 +64,33 @@ export function parseLabel(text, redish = 0) {
   return { gc: gc || '', gk, gn, gcn, word, text: text.trim() };
 }
 
+/** Zone au-dessus de la carte (non redressée), pour juger vite s'il y a une étiquette. null si hors image. */
+export function labelBox(quad, W, H) {
+  const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), top = Math.min(ys[0], ys[1]), h = Math.max(...ys) - top;
+  const L = Math.max(0, x0 - 0.05 * (x1 - x0)), R = Math.min(W, x1 + 0.05 * (x1 - x0));
+  const T = Math.max(0, top - 0.42 * h), B = top - 0.02 * h;
+  if (B - T < 0.12 * h || R - L < 40) return null;
+  return { L: Math.round(L), T: Math.round(T), w: Math.round(R - L), h: Math.round(B - T) };
+}
+
+/** Ressemble-t-elle à une étiquette ? (texte contrasté sur fond uni, clair ou foncé). */
+export function labelStats(d, w, h) {
+  let bright = 0, dark = 0, red = 0, edges = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (l > 165) bright++; else if (l < 70) dark++;
+      if (r > 140 && r > g * 1.6 && r > b * 1.6) red++;
+      if (x > 0) { const j = i - 4; if (Math.abs(l - (0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2])) > 55) edges++; }
+    }
+  }
+  const n = w * h;
+  const st = { bright: bright / n, dark: dark / n, red: red / n, edges: edges / n };
+  st.ok = st.edges > 0.003 && st.edges < 0.35 && (st.bright > 0.2 || st.dark > 0.2 || st.red > 0.04);
+  return st;
+}
+
 export const LW = 720, LH = 360; // étiquette redressée
 
 /** Coins de la zone d'étiquette (au-dessus de la carte, dans le même plan que la carte, donc redressée avec elle). */
@@ -100,6 +127,12 @@ export function labelImage(rgba, w, h, quad, invert = false) {
  */
 export async function readSlabLabel(canvas, quad) {
   const cx = canvas.getContext('2d', { willReadFrequently: true });
+  // zone au-dessus de la carte : ressemble-t-elle à une étiquette ? (évite de charger la lecture pour une carte nue)
+  const box = labelBox(quad, canvas.width, canvas.height);
+  if (box) {
+    const raw = cx.getImageData(box.L, box.T, box.w, box.h);
+    if (!labelStats(raw.data, box.w, box.h).ok) return null;
+  }
   const frame = cx.getImageData(0, 0, canvas.width, canvas.height);
   const first = labelImage(frame.data, canvas.width, canvas.height, quad, false);
   if (!first) return null;
@@ -119,6 +152,7 @@ export async function readSlabLabel(canvas, quad) {
       if (best && best.gc && best.gn && best.gcn) return best;
     }
   }
-  return best;
+  // une étiquette est visible mais illisible : on le signale pour proposer « Gradée ? »
+  return best || { maybe: true };
 }
 const score = (r) => (r.gc ? 2 : 0) + (r.gn ? 2 : 0) + (r.gcn ? 1 : 0);

@@ -26,10 +26,44 @@ export function pushScan({ id, name, alt = [], graded = null }) {
   return items[0];
 }
 export function updateScan(k, patch) { items = items.map((x) => (x.k === k ? { ...x, ...patch } : x)); save(); }
-export function removeScan(k) { items = items.filter((x) => x.k !== k); save(); }
-export function clearScans(keys) { items = keys ? items.filter((x) => !keys.includes(x.k)) : []; save(); }
+/** Retire une ligne ; renvoie de quoi l'annuler. */
+export function removeScan(k) {
+  const i = items.findIndex((x) => x.k === k);
+  if (i < 0) return null;
+  const it = items[i];
+  items = items.filter((x) => x.k !== k); save();
+  return { items: [it], at: i };
+}
+export function clearScans(keys) {
+  const gone = keys ? items.filter((x) => keys.includes(x.k)) : items;
+  items = keys ? items.filter((x) => !keys.includes(x.k)) : []; save();
+  return { items: gone, at: 0 };
+}
+/** Remet des lignes retirées (annulation). */
+export function restoreScans(r) {
+  if (!r?.items?.length) return;
+  const keys = new Set(items.map((x) => x.k));
+  const back = r.items.filter((x) => !keys.has(x.k));
+  items = [...items.slice(0, r.at), ...back, ...items.slice(r.at)]; save();
+}
+/** Le même boîtier (société + n° de certificat) est-il déjà dans la liste ? */
+export function findSlab(gc, gcn, except) {
+  if (!gcn) return null;
+  return items.find((x) => x.k !== except && x.graded?.gcn === gcn && (!gc || !x.graded.gc || x.graded.gc === gc)) || null;
+}
+/** Carte non reconnue : une ligne avec la photo, à chercher à la main. */
+export function pushUnknown(thumb) {
+  items = [{ k: uid(), id: null, name: 'Carte non reconnue', unknown: true, thumb, alt: [], qty: 1, vk: null, cond: null, bp: '', graded: null, t: Date.now() }, ...items];
+  save();
+  return items[0];
+}
+/** Remplace une ligne (carte non reconnue ou mauvaise carte) par la carte choisie. */
+export function setScanCard(k, { id, name }) {
+  items = items.map((x) => (x.k === k ? { ...x, id, name, unknown: false, thumb: null, vk: null, alt: [], checked: true } : x));
+  save();
+}
 /** Remplace la carte d'une ligne par une des autres possibilités. */
 export function switchScan(k, alt) {
-  items = items.map((x) => (x.k === k ? { ...x, id: alt.id, name: alt.name, vk: null, alt: [{ id: x.id, name: x.name }, ...x.alt.filter((a) => a.id !== alt.id)] } : x));
+  items = items.map((x) => (x.k === k ? { ...x, id: alt.id, name: alt.name, vk: null, checked: true, alt: [{ id: x.id, name: x.name }, ...x.alt.filter((a) => a.id !== alt.id)] } : x));
   save();
 }
