@@ -217,6 +217,8 @@ const defaultVariant = (vs) => vs.find((v) => v.type !== 'reverse') || vs[0];
 function Tray({ items, idx, openCard, open, setOpen, flashKey }) {
   const [busy, setBusy] = useState(null);
   const [done, setDone] = useState(null);
+  const [bump, setBump] = useState(false);
+  useEffect(() => { if (!flashKey) return undefined; setBump(true); const t = setTimeout(() => setBump(false), 400); return () => clearTimeout(t); }, [flashKey]);
   const count = items.reduce((n, x) => n + x.qty, 0);
   const addAll = async () => {
     setBusy({ n: 0, total: items.length }); const ok = []; let cards = 0;
@@ -240,7 +242,7 @@ function Tray({ items, idx, openCard, open, setOpen, flashKey }) {
     if (ok.length === items.length) setOpen(false);
   };
   return (
-    <section className={`scan-tray ${open ? 'open' : ''} ${flashKey ? 'bump' : ''}`} key={flashKey ? 'b' + flashKey : 'tray'}>
+    <section className={`scan-tray ${open ? 'open' : ''} ${bump ? 'bump' : ''}`}>
       <div className="tray-head">
         <button className="tray-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="tray-grip" aria-hidden="true" />

@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v5';
+const V = 'pm-v6';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
@@ -42,6 +42,8 @@ self.addEventListener('fetch', (e) => {
   if (['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'].includes(url.hostname)) return e.respondWith(cacheFirst(req, IMG));
   if (url.hostname.endsWith('gstatic.com') || url.hostname === 'fonts.googleapis.com') return e.respondWith(cacheFirst(req, FONT));
   if (url.origin !== location.origin) return;
+  // Index du scanner : géré par le scanner lui-même (téléchargé une fois, remplacé quand il change)
+  if (url.pathname === '/scan/meta.json' || /^\/scan\/index-/.test(url.pathname)) return;
   // Données de l'app (surnoms, promos, compléments…) : la version du serveur d'abord, la copie locale hors ligne
   if (url.pathname.startsWith('/data/')) return e.respondWith(networkFirst(req, SHELL));
   if (req.mode === 'navigate') {
