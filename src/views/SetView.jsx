@@ -148,7 +148,7 @@ export default function SetView({ id, idx, openCard }) {
   return (
     <div className="page set-page">
       <header className="slab set-slab">
-        <button className="slab-back" onClick={() => (meta ? go('bloc', meta.serieId) : go('blocs'))} aria-label="Retour au bloc"><Icon name="back" size={20} /></button>
+        <button className="slab-back" onClick={() => (meta ? go('bloc', meta.serieId) : go('collection'))} aria-label="Retour au bloc"><Icon name="back" size={20} /></button>
         <div className="slab-main">
           <Logo src={set?.logo || meta?.logo} alt="" className="set-slab-logo" fallback={null} />
           <h1 className="slab-name">{set?.name || meta?.name || id}</h1>

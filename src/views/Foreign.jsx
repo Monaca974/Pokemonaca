@@ -17,7 +17,7 @@ export default function Foreign({ idx, openCard }) {
   return (
     <div className="page foreign">
       <header className="page-head">
-        <button className="link-back" onClick={() => go('blocs')}><Icon name="back" size={16} /> Blocs</button>
+        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
         <h1>Cartes étrangères</h1>
         <p className="muted">Cartes spéciales jamais sorties en français. Elles se cochent et se valorisent comme les autres.</p>
       </header>

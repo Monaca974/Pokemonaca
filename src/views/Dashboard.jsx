@@ -58,7 +58,7 @@ export default function Dashboard({ idx, openCard }) {
         <div className="split">
           <div className="split-bar"><i style={{ width: `${cardsShare}%` }} /><b /></div>
           <div className="split-legend">
-            <button onClick={() => go('blocs')}><i className="dot cards" /> Cartes <strong>{fmtEur(sum.cardsValue)}</strong></button>
+            <button onClick={() => go('collection')}><i className="dot cards" /> Cartes <strong>{fmtEur(sum.cardsValue)}</strong></button>
             <button onClick={() => go('scelles')}><i className="dot sealed" /> Scellés <strong>{fmtEur(sum.sealedValue)}</strong></button>
           </div>
         </div>
@@ -100,7 +100,7 @@ export default function Dashboard({ idx, openCard }) {
           <h2>Commence ta collection</h2>
           <p className="muted">Ouvre un set et touche une carte pour l'ajouter, ou utilise la saisie rapide par numéros au retour d'un booster.</p>
           <div className="row-start">
-            <button className="btn primary" onClick={() => go('blocs')}><Icon name="blocks" size={18} /> Parcourir les blocs</button>
+            <button className="btn primary" onClick={() => go('collection')}><Icon name="blocks" size={18} /> Parcourir les blocs</button>
             <button className="btn ghost" onClick={() => go('recherche')}><Icon name="search" size={18} /> Rechercher une carte</button>
           </div>
         </section>

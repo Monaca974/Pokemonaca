@@ -11,7 +11,6 @@ import { fmtEur, fmtInt, norm, year } from '../lib/format.js';
 import { Logo, Segmented, CardImg } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
-import { GradedEntry } from './Graded.jsx';
 import { totalOf } from './Blocs.jsx';
 
 const SORTS = [
@@ -112,11 +111,10 @@ export default function Collection({ idx, openCard }) {
   return (
     <div className="page collection-page">
       <header className="page-head">
-        <h1>Ma collection</h1>
+        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
+        <h1>Mes cartes</h1>
         <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes {fmtEur(total)}</p>
       </header>
-
-      <GradedEntry />
 
       <label className="searchbar">
         <Icon name="search" />

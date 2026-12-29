@@ -1390,3 +1390,30 @@ button.slab-stage { width: 100%; border: 0; cursor: pointer; perspective: 1400px
 .hint-cell { display: grid; gap: 4px; align-content: start; }
 .sealed-sum.two { grid-template-columns: repeat(2, 1fr); }
 
+
+/* Onglet Collection : sous-menus et raccourcis */
+.hub-head { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.hub-head .seg { justify-self: end; }
+.hub-shortcuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.hub-shortcuts button { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line2);
+  box-shadow: var(--shade); font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.hub-shortcuts button .ic { color: var(--red); }
+.hub-shortcuts button:active { transform: scale(.97); }
+.hub-bar { align-items: center; }
+.hub-bar .sec { margin: 0; }
+.owned-filter { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 13px; }
+.owned-filter.on { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.owned-filter.on small { color: inherit; }
+.sealed-mine-top { display: grid; gap: 8px; }
+.sealed-mine-top .sec { margin: 0; }
+@media (max-width: 420px) { .hub-head h1 { font-size: 30px; } }
+
+/* Bouton Scanner au centre de la barre d'onglets */
+.tabbar > button.tab-scan .ic { width: 26px; height: 26px; padding: 9px; box-sizing: content-box; border-radius: 50%; background: var(--red-fill); color: #fff;
+  margin: -20px 0 -3px; box-shadow: 0 4px 12px -3px rgba(196, 30, 47, .55), 0 0 0 4px var(--label); }
+.tabbar > button.tab-scan { color: var(--ink); }
+.tabbar > button.tab-scan.on .ic { color: #fff; filter: none; }
+.tabbar > button.tab-scan.on::before { display: none; }
+@media (min-width: 900px) {
+  .tabbar > button.tab-scan .ic { width: 18px; height: 18px; padding: 3px; margin-top: 0; box-shadow: none; border-radius: 7px; }
+}

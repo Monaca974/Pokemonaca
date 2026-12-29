@@ -97,7 +97,7 @@ export default function Graded({ idx, openCard }) {
   return (
     <div className="page graded">
       <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Ma collection</button>
+        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
         <h1>Cartes gradées</h1>
       </header>
 
