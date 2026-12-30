@@ -45,6 +45,24 @@ function SyncDot() {
   return <span className={`syncdot ${sync.state}`} title={label} aria-label={label} />;
 }
 
+/** Pastille visible seulement en cas de souci : hors ligne, synchro en erreur. Touche-la pour les détails. */
+function NetChip() {
+  const sync = useApp((s) => s.sync);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  const off = !online || sync.state === 'offline';
+  if (!off && sync.state !== 'error') return null;
+  return (
+    <button className={`net-chip ${off ? 'off' : 'err'}`} onClick={() => go('reglages')} role="status">
+      <i />{off ? 'Hors ligne · tes ajouts partiront au retour du réseau' : 'Synchro en erreur · nouvel essai en cours'}
+    </button>
+  );
+}
+
 function Main() {
   const route = useRoute();
   const [hideMoney] = usePref('hideValue', true);
@@ -97,6 +115,7 @@ function Main() {
       <ThemeSync />
       <CompletionWatcher idx={idx} />
       {page !== 'scanner' ? <UndoToast /> : null}
+      <NetChip />
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (

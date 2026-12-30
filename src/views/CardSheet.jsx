@@ -80,6 +80,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
         {logo && abbr ? <small>{abbr}</small> : null}
+        {(() => { const n = Object.values(entry?.q || {}).reduce((s, x) => s + (x > 0 ? x : 0), 0); return <span className={`own-tag ${n ? 'have' : ''}`}>{n ? `✓ ${n}` : 'pas encore'}</span>; })()}
       </div>
     </div>
   );
@@ -170,7 +171,7 @@ function PriceStat({ pe, variants, settings }) {
   const lo = Math.min(...ps.map((x) => x.u)), hi = Math.max(...ps.map((x) => x.u));
   return (
     <div className="span2 price-stat">
-      <small>Prix {base.v.label.toLowerCase()}</small>
+      <small>Prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} · {base.v.label.toLowerCase()}</small>
       <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? 'TL' : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
       {ps.length > 1 && hi > lo ? <small className="muted">{ps.length} versions, de {fmtEur(lo)} à {fmtEur(hi)}</small> : null}
     </div>
@@ -547,13 +548,14 @@ function FrChart({ fr }) {
       return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
     }).filter((p) => p.v != null || vals.length);
   }, [fr]);
-  const H = 110, pl = 6, pr = 6, pt = 10, pb = 18;
+  const H = 120, pl = 6, pr = 6, pt = 14, pb = 18;
   const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const kept = pts.filter((p) => p.v != null && !p.out).map((p) => p.v);
   const vmin = Math.min(...vals), vmax = Math.max(...vals);
   if (vmax - vmin < Math.max(0.05, vmin * 0.03)) {
     return (
       <section className="fr-chart flat">
-        <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+        <h3 className="sub fr-title">Plus bas prix FR, 30 jours</h3>
         <p className="muted small">Stable à {fmtEur(vmax)} sur {vals.length} relevé{vals.length > 1 ? 's' : ''} (plus bas prix des annonces françaises Mint / Near Mint).</p>
       </section>
     );
@@ -562,7 +564,8 @@ function FrChart({ fr }) {
   const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
   const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
   let d = '', pen = false;
-  for (const p of pts) { if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  for (const p of pts) { if (p.v == null || p.out) continue; d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  const kmin = Math.min(...(kept.length ? kept : vals)), kmax = Math.max(...(kept.length ? kept : vals));
   const hp = hover != null ? pts[hover] : null;
   const fmtD = (dt) => dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   const move = (e) => {
@@ -572,8 +575,8 @@ function FrChart({ fr }) {
   };
   return (
     <section className="fr-chart">
-      <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
-      <p className="muted small fr-sub">Plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour · de {fmtEur(Math.min(...vals))} à {fmtEur(Math.max(...vals))}</p>
+      <h3 className="sub fr-title">Plus bas prix FR, 30 jours</h3>
+      <p className="muted small fr-sub">Annonces françaises Mint / Near Mint, un relevé par jour (différent du prix tendance de la ligne de version)</p>
       <div className="chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
         <svg width={w} height={H} role="img" aria-label={`Prix FR : ${vals.length} relevés, de ${fmtEur(Math.min(...vals))} à ${fmtEur(Math.max(...vals))}`}>
           <path d={d} className="ln worth" />
@@ -581,6 +584,8 @@ function FrChart({ fr }) {
           {hp && hp.v != null ? (
             <g><line x1={x(hp.i)} x2={x(hp.i)} y1={pt} y2={H - pb} className="cross" /><circle cx={x(hp.i)} cy={y(hp.v)} r="4" className="dot worth" /></g>
           ) : null}
+          <text x={w - pr} y={y(kmax) - 4} className="axis val" textAnchor="end">{fmtEur(kmax)}</text>
+          <text x={w - pr} y={y(kmin) + 12} className="axis val" textAnchor="end">{fmtEur(kmin)}</text>
           <text x={pl} y={H - 4} className="axis">{fmtD(pts[0].date)}</text>
           <text x={w - pr} y={H - 4} className="axis" textAnchor="end">{fmtD(pts[pts.length - 1].date)}</text>
         </svg>

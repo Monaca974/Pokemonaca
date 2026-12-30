@@ -100,7 +100,7 @@ export default function Bilan({ idx, openCard }) {
         </tbody>
         <tfoot><KpiRow title="Total" spent={sum.cost} value={sum.costedValue} gain={totalGain} /></tfoot>
       </table>
-      <p className="bilan-note small muted">Les {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters (sans prix d'achat) valent <strong>{money(sum.boosterValue)}</strong> : elles ne comptent pas dans la plus-value. Valeur totale de la collection : <strong>{money(sum.total)}</strong>.</p>
+      <p className="bilan-note small muted">Les {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} sans prix d'achat (boosters, cadeaux…) valent <strong>{money(sum.boosterValue)}</strong> : elles ne comptent pas dans la plus-value. Valeur totale de la collection : <strong>{money(sum.total)}</strong>.</p>
       <section className="panel">
         <h2 className="sec">Boosters ouverts <small className="muted">dépense à part</small></h2>
         {!B.boosters.length ? (
@@ -159,7 +159,12 @@ export default function Bilan({ idx, openCard }) {
 
       <section className="panel">
         <h2 className="sec">Par bloc et par set</h2>
-        {!B.blocs.length ? <p className="muted small">Rien à afficher pour l'instant.</p> : B.blocs.map((b) => <BlocRow key={b.key} b={b} />)}
+        {!B.blocs.length ? <p className="muted small">Rien à afficher pour l'instant.</p> : (
+          <>
+            <div className="bl-row bl-cols" aria-hidden="true"><span className="bl-name" /><span className="bl-num">dépensé</span><span className="bl-num">plus-value</span><span className="bl-num">sans prix d'achat</span></div>
+            {B.blocs.map((b) => <BlocRow key={b.key} b={b} />)}
+          </>
+        )}
       </section>
     </div>
   );
@@ -186,7 +191,7 @@ function BlocRow({ b }) {
         <span className="bl-name"><Icon name="chevron" size={14} className={`chev ${open ? 'open' : ''}`} /> {b.name}</span>
         <span className="bl-num"><small>dépensé</small>{money(b.cost)}</span>
         <span className="bl-num"><small>plus-value</small><b className={gain >= 0 ? 'up' : 'down'}>{b.cost || b.costedValue ? signed(gain) : '—'}</b></span>
-        <span className="bl-num"><small>tirées en booster</small><b className="gold">{money(b.boosterValue)}</b></span>
+        <span className="bl-num"><small>sans prix d'achat</small><b className="gold">{money(b.boosterValue)}</b></span>
       </button>
       {open ? (
         <ul className="bilan-rows sub">
@@ -198,7 +203,7 @@ function BlocRow({ b }) {
                   <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${money(s.boosterSpent)}` : ''}</small> : null}</span>
                   <span className="bl-num"><small>dépensé</small>{money(s.cost)}</span>
                   <span className="bl-num"><small>plus-value</small><b className={g >= 0 ? 'up' : 'down'}>{s.cost || s.costedValue ? signed(g) : '—'}</b></span>
-                  <span className="bl-num"><small>tirées en booster</small><b className="gold">{money(s.boosterValue)}</b></span>
+                  <span className="bl-num"><small>sans prix d'achat</small><b className="gold">{money(s.boosterValue)}</b></span>
                 </button>
               </li>
             );

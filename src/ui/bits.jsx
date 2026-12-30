@@ -1,5 +1,6 @@
 import { usePref } from '../lib/hooks.js';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './icons.jsx';
 import { englishFallback } from '../lib/tcgdex.js';
 
@@ -108,7 +109,8 @@ export function Sheet({ onClose, children, title, wide, head }) {
     if (d.dy > 110) { el.style.transform = 'translateY(100%)'; setTimeout(onClose, 180); }
     else el.style.transform = '';
   };
-  return (
+  // toujours au-dessus de tout (barres collantes, barre du bas, onglets) : rendue à la racine du document
+  return createPortal(
     <div className="sheet-wrap" onClick={onClose}>
       <div ref={ref} className={`sheet ${wide ? 'wide' : ''} ${head ? 'has-head' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}
         onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
@@ -120,7 +122,8 @@ export function Sheet({ onClose, children, title, wide, head }) {
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -156,7 +159,7 @@ export function VariantPips({ entry }) {
 export function EyeToggle({ className = '' }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
-    <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} aria-pressed={hidden}>
+    <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
       <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
     </button>
   );
@@ -192,13 +195,14 @@ export function PageSlab({ title, meta, cell, cellSub, back }) {
 }
 
 /** Explication montrée la première fois qu'un repère apparaît (TL, FR estimé, bonus…), puis plus jamais. */
-export function FirstTip({ id, children }) {
+export function FirstTip({ id, after, children }) {
   const [seen, setSeen] = usePref(`tip.${id}`, false);
-  if (seen) return null;
+  const [prevSeen] = usePref(`tip.${after || '_'}`, !after);
+  if (seen || !prevSeen) return null; // une seule bulle à la fois
   return (
     <aside className="first-tip" role="note">
       <span>{children}</span>
-      <button className="btn small ghost" onClick={() => setSeen(true)}>Compris</button>
+      <button className="icon-btn small" onClick={() => setSeen(true)} aria-label="J'ai compris, ne plus afficher"><Icon name="close" size={16} /></button>
     </aside>
   );
 }

@@ -299,8 +299,8 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly, onAd
               <div className="bloc-logo"><Logo src={b.logo} alt={b.name} /></div>
               <div className="bloc-info">
                 <strong>{b.name}</strong>
-                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} avec produits</span>
-                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{money(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
+                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} au catalogue</span>
+                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{money(o.v)}</b></> : <span className="muted">aucun possédé</span>}</span>
               </div>
               <Icon name="chevron" size={18} className="muted" />
             </button>

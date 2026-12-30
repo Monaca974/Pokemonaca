@@ -1175,7 +1175,7 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .cs-grade small { font-size: 11px; color: var(--muted); }
 .cs-body { display: grid; justify-items: center; gap: 14px; padding: 20px 8px 16px; }
 .cs-body .logo { max-height: 80px; max-width: 80%; object-fit: contain; }
-.cs-stamp { padding: 4px 14px; border: 3px solid var(--red); border-radius: 6px; color: var(--red); font: 700 22px var(--f-num); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-6deg); animation: cel-stamp .38s .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cs-stamp { padding: 4px 14px; border: 3px solid var(--red); border-radius: 6px; color: var(--red); font: 700 22px var(--f-num); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-6deg); animation: cel-stamp .38s .35s cubic-bezier(.16, 1, .3, 1) both; }
 .cs-line { text-align: center; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 .cs-line b { color: var(--ink); }
 .cs-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1758,3 +1758,92 @@ body:has(.undo-toast) .set-dock { transform: translateY(-62px); }
 .check-panel .scan-thumb img, .check-panel .scan-thumb .cimg { width: 100%; height: 100%; object-fit: cover; }
 .cp-own { line-height: 1.2; }
 .cp-price small { font: 600 12px var(--f-ui); }
+/* Pas de mot seul en fin de paragraphe */
+p, .slab-meta, small { text-wrap: pretty; }
+h1, h2, h3, .slab-name { text-wrap: balance; }
+/* Bandeau sans contenu (Blocs) : pas de vide dessous */
+.lsec-flush:not(:has(.lsec-body)) { margin-bottom: 6px; }
+.lsec-flush:not(:has(.lsec-body)) .lsec-head { margin-bottom: 0; }
+/* une feuille ouverte masque la barre du bas du set */
+body:has(.sheet-wrap) .set-dock { display: none; }
+/* Une seule langue de couleurs : vert ✓ = déjà à toi ; blanc = nouvelle pour ta collection ; ambre = à vérifier */
+.scan-hint .scan-got, .scan-hint .scan-got.check { background: rgba(20, 24, 31, .9); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+.scan-hint .scan-got.owned, .scan-hint .scan-got.check.owned { box-shadow: inset 0 0 0 2px #3ddc84; }
+.scan-got .sg-badge.fresh { background: #fff; color: #14181f; }
+.scan-got .sg-badge.have { background: #3ddc84; color: #06301a; }
+.badge-v.fresh { background: var(--label); color: var(--ink); border-color: var(--ink); }
+.badge-v.have { background: #176b3d; color: #fff; border-color: #176b3d; }
+.cp-own { color: var(--ink); }
+.cp-own.have { color: #176b3d; }
+/* Hors ligne / erreur de synchro : pastille en haut, visible sur iPhone */
+.net-chip { position: fixed; z-index: 45; top: calc(env(safe-area-inset-top) + 6px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  padding: 7px 14px; border-radius: 999px; border: 0; background: #14181f; color: #fff; font: 600 13px var(--f-ui); box-shadow: 0 6px 18px rgba(0, 0, 0, .3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.net-chip i { width: 8px; height: 8px; border-radius: 50%; background: #ffb547; flex: none; }
+.net-chip.err i { background: #ff6b6b; }
+.first-tip { padding: 6px 6px 6px 12px; gap: 8px; margin: 2px 0 8px; font-size: 13px; }
+.first-tip .icon-btn { width: 36px; height: 36px; flex: none; }
+/* Accueil : la recherche d'abord, la valeur en une ligne d'étiquette */
+.home2 .home-search { margin-top: 4px; }
+.value-line { grid-template-columns: 1fr auto; margin: 2px 0 14px; }
+.value-line .slab-main { text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 10px 14px 9px; font: inherit; }
+.vl-value { font: 700 26px/1.05 var(--f-num); color: var(--ink); }
+.vl-value.masked { color: var(--faint); letter-spacing: .04em; }
+.vl-sub { display: inline-flex; align-items: center; gap: 4px; }
+.vl-tools { display: flex; align-items: center; gap: 6px; padding: 0 10px; border-left: 1px solid var(--line); }
+.vl-tools .eye-btn, .vl-tools .hero-gear { position: static; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
+.page-jump select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); font: 700 14px var(--f-num); }
+.icon-btn:disabled, .icon-btn[disabled] { opacity: .35; cursor: default; }
+/* Séance classeur : plein écran, la version ajoutée en haut, le dernier ajout et Annuler en bas */
+@media (max-width: 699px) {
+  body.entry-session .tabbar { display: none; }
+  body.entry-session .set-dock { bottom: 0; padding-bottom: calc(8px + var(--safe-b)); }
+  body.entry-session .undo-toast { display: none; }
+}
+body.entry-session .set-dock.entering { transform: none; }
+.session-bar { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #fff4dc; border: 1px solid #e0a31a; }
+.session-bar b { font-size: 14px; white-space: nowrap; }
+.session-ver { flex: 1; min-width: 0; }
+.session-ver select { width: 100%; min-height: 40px; border-radius: 8px; border: 1px solid #e0a31a; background: #fff; color: #14181f; font: 600 14px var(--f-ui); padding: 0 8px; }
+:root[data-theme='dark'] .session-bar { background: rgba(224, 163, 26, .14); }
+.set-dock .dock-msg b { display: block; }
+/* Scanner : le choix du mode au-dessus de la liste, sous le pouce */
+.scan-modes { display: flex; justify-content: center; padding: 10px 14px 2px; }
+.scan-modes .seg { width: 100%; max-width: 420px; display: flex; }
+.scan-modes .seg button { flex: 1; justify-content: center; min-height: 44px; }
+.check-panel { flex-direction: column; align-items: stretch; padding-top: 0; }
+.check-panel .cp-main { display: flex; align-items: center; gap: 10px; }
+.scan-modes { flex-direction: column; align-items: center; gap: 6px; }
+.scan-modes .first-tip { width: 100%; max-width: 420px; margin: 0; }
+.pring-fill.thin { stroke-linecap: butt; }
+.set-stat-cta { font-style: normal; color: var(--red); font: 700 15px var(--f-ui); }
+.keypad .kp-del { grid-column: auto; }
+.keypad button:last-child { grid-column: 1 / -1; font: 600 14px var(--f-ui); }
+.btn.primary:disabled { background: var(--surface3); color: var(--muted); border-color: var(--line2); box-shadow: none; }
+/* Bilan : une seule ligne d'en-têtes */
+.bl-cols { font: 600 11.5px var(--f-ui); color: var(--muted); padding-top: 0; padding-bottom: 4px; border: 0; background: none; }
+.bloc-bilan .bl-num small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* Ligne de chiffres du set : même ligne de départ */
+.set-page .set-sum-row { align-items: flex-start; }
+.set-page .set-sum-row .btn { align-self: center; }
+/* Scellés : liste des blocs pleine largeur */
+.lsec-flush .lsec-body > .blocs, .lsec .blocs { width: 100%; justify-self: stretch; }
+/* En-tête de fiche : possession dans la case de droite */
+.card-slab .own-tag { margin-top: 3px; padding: 1px 7px; border-radius: 999px; font: 700 11.5px var(--f-num); background: var(--surface2); color: var(--muted); border: 1px solid var(--line2); white-space: nowrap; }
+.card-slab .own-tag.have { background: #176b3d; color: #fff; border-color: #176b3d; }
+.search-head { gap: 8px; flex-wrap: wrap; }
+.fr-chart .axis { fill: var(--muted); font: 600 11px var(--f-num); }
+.fr-chart .axis.val { fill: var(--ink); }
+/* Liste du scanner compacte : le message de reconnaissance reste visible au-dessus */
+.scan-modes { padding: 8px 14px 0; }
+.scan-modes .seg button { min-height: 38px; font-size: 14px; }
+.check-panel .cp-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; }
+.check-panel .scan-thumb { width: 52px; height: 72px; }
+.check-panel .cp-main { padding-top: 6px; }
+.cp-info strong { font-size: 15px; }
+.cp-own { font-size: 14px; }
+.cp-price { font-size: 15px; }
+.scan-tray:not(.open) .tray-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-tray:not(.open) .tray-head strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.scan-tray:not(.open) .tray-toggle { min-width: 0; }
+.scan-hint { top: min(calc(45% + min(29%, calc(36vw / 0.716)) + 14px), calc(100% - var(--tray-h, 120px) - 92px)); }
+.tray-head .tray-toggle { flex: 1; min-width: 0; }

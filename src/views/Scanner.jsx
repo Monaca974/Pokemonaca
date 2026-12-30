@@ -1,6 +1,6 @@
 // Scanner de cartes : caméra, reconnaissance en continu, liste à valider avant l'ajout à la collection.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, getApp, settingsOf, addQty, saveCopy, snapshotCards, restoreCards, clearUndo } from '../lib/store.js';
+import { useApp, getApp, settingsOf, addQty, saveCopy, snapshotCards, restoreCards, clearUndo, setWish, priceFromDetail } from '../lib/store.js';
 import { useAsync, usePref, go } from '../lib/hooks.js';
 import { getCard, cardImage } from '../lib/tcgdex.js';
 import { variantsOf } from '../lib/variants.js';
@@ -11,7 +11,7 @@ import { useScanList, pushScan, updateScan, removeScan, clearScans, switchScan, 
 import { createVoter } from '../lib/recog/vote.js';
 import { beep, haptic, primeAudio, soundOn, setSoundOn } from '../lib/recog/feedback.js';
 import { readSlabLabel } from '../lib/recog/ocr.js';
-import { Logo, Segmented, Stepper, CardImg, Sheet, Spinner } from '../ui/bits.jsx';
+import { Logo, Segmented, Stepper, CardImg, Sheet, Spinner, FirstTip } from '../ui/bits.jsx';
 import { useCardIndex, searchIndex } from './Search.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -185,7 +185,7 @@ function useCardFacts(id, vk) {
   const settings = useApp(settingsOf);
   const vs = useMemo(() => (d ? variantsOf(d) : []), [d]);
   const v = vs.find((x) => x.key === vk) || defaultVariant(vs);
-  const pe = pe0 || (d ? compactPrice(d, vs) : null);
+  const pe = d ? { ...compactPrice(d, vs), ...(pe0?.fr ? { fr: pe0.fr } : {}) } : pe0;
   const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
   const src = v && unit ? priceSource(pe, v.key, v.type, settings.priceField) : null;
   const ownedV = v ? entry?.q?.[v.key] || 0 : 0;
@@ -274,7 +274,7 @@ export default function Scanner({ idx, openCard }) {
     // boîtier gradé : étiquette lue au-dessus de la carte, sur cette image puis jusqu'à 2 suivantes
     // (contour détecté, ou à défaut celui qui a servi à reconnaître la carte : à travers le plastique, souvent le cadre)
     const q = m?.quad || m?.used;
-    if (q && frameCanvas) {
+    if (q && frameCanvas && modeRef.current !== 'binder') { // pas de boîtier dans une poche de classeur
       const job = { k: it.k, id: pick.id, name: pick.name, merged, qty: it.qty, tries: 1, busy: true, seen: false };
       labelJob.current = job;
       readSlabLabel(frameCanvas, q).then((g) => {
@@ -316,12 +316,34 @@ export default function Scanner({ idx, openCard }) {
   const gone = useRef(0);
   useEffect(() => {
     if (!flash) return;
-    const other = flash.id && live.best && live.best.id !== flash.id && live.best.s > 0.95;
-    if ((!live.quad && (live.best?.s || 0) < 0.85) || other) { if (++gone.current >= 2) setFlash(null); } else gone.current = 0;
+    // le message ne vaut que pour la carte qui est devant la caméra : dès qu'elle n'y est plus (ou qu'une autre arrive), il s'efface
+    if (flash.again || flash.unknown) return; // message avec un bouton : il reste le temps d'y toucher
+    const still = live.best && live.best.id === flash.id && live.best.s > 0.9;
+    if (!still) { if (++gone.current >= 3) setFlash(null); } else gone.current = 0;
   }, [live, flash]);
   useEffect(() => { if (!flash) return undefined; gone.current = 0; const t = setTimeout(() => setFlash(null), flash.again || flash.unknown || flash.check ? 4500 : 2600); return () => clearTimeout(t); }, [flash?.t]);
 
   const close = () => { if (history.length > 1) history.back(); else go('accueil'); };
+  // hauteur de la liste du bas : le message de reconnaissance se place toujours au-dessus
+  const pageRef = useRef(null);
+  useEffect(() => {
+    const pg = pageRef.current; if (!pg) return undefined;
+    const ro = new ResizeObserver(() => { const t = pg.querySelector('.scan-tray'); if (t) pg.style.setProperty('--tray-h', `${t.offsetHeight}px`); });
+    const t = pg.querySelector('.scan-tray'); if (t) ro.observe(t);
+    const mo = new MutationObserver(() => { const n = pg.querySelector('.scan-tray'); if (n) { ro.disconnect(); ro.observe(n); } });
+    mo.observe(pg, { childList: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, []);
+  // choix du mode, à portée du pouce (au-dessus de la liste)
+  const modes = (
+    <div className="scan-modes">
+      <Segmented value={mode} onChange={(m) => { setMode(m); setFlash(null); }} label="Mode de scan" options={[
+        { value: 'card', label: 'Ajouter', title: 'Les cartes reconnues vont dans la liste à valider' },
+        { value: 'binder', label: 'Classeur', title: 'Une poche de classeur à la fois' },
+        { value: 'check', label: 'Vérifier', title: 'Je l\'ai ? Combien ? Rien n\'est ajouté' },
+      ]} />
+    </div>
+  );
   const camErr = cam.state === 'error' || st.phase === 'error';
   let hint = 'Place la carte dans le cadre';
   if (st.phase === 'loading') hint = st.total ? `Téléchargement des empreintes ${Math.round(100 * st.got / st.total)} %` : 'Préparation du scanner…';
@@ -333,7 +355,7 @@ export default function Scanner({ idx, openCard }) {
   const shownHint = useSteady(hint, 1500);
 
   return (
-    <div className={`scanner-page ${open ? 'tray-open' : ''}`}>
+    <div ref={pageRef} className={`scanner-page ${open ? 'tray-open' : ''}`}>
       <div className={`scan-view ${flash ? 'got' : ''} ${paused ? 'paused' : ''}`} onClick={primeAudio}>
         <video ref={videoRef} playsInline muted autoPlay />
         {!camErr ? (
@@ -346,7 +368,6 @@ export default function Scanner({ idx, openCard }) {
         ) : null}
         <header className="scan-top">
           <button className="scan-btn" onClick={close} aria-label="Fermer le scanner"><Icon name="close" size={22} /></button>
-          <Segmented small value={mode} onChange={(m) => { setMode(m); setFlash(null); }} label="Mode de scan" options={[{ value: 'card', label: 'Ajouter' }, { value: 'binder', label: 'Classeur' }, { value: 'check', label: 'Vérifier' }]} />
           <span className="scan-tools">
             {cam.hasTorch ? <button className={`scan-btn ${cam.torch ? 'on' : ''}`} onClick={toggleTorch} aria-label="Lampe" aria-pressed={cam.torch}><Icon name="flash" size={20} /></button> : null}
             <button className={`scan-btn ${sound ? 'on' : ''}`} onClick={() => { primeAudio(); setSoundOn(!sound); setSound(!sound); }} aria-label={sound ? 'Couper le son' : 'Activer le son'} aria-pressed={sound}>
@@ -354,8 +375,7 @@ export default function Scanner({ idx, openCard }) {
             </button>
           </span>
         </header>
-        {mode === 'binder' && !camErr ? <p className="scan-sub"><span>Une poche à la fois : cadre bien la carte, sans les voisines</span></p> : null}
-        {mode === 'check' && !camErr ? <p className="scan-sub"><span>Vérifier : je l'ai ? combien ? Rien n'est ajouté</span></p> : null}
+        {!camErr ? <p className="scan-sub"><span>{mode === 'binder' ? 'Classeur : une poche à la fois, sans les voisines' : mode === 'check' ? 'Vérifier : je l\'ai ? combien ? Rien n\'est ajouté' : 'Ajouter : les cartes reconnues vont dans la liste à valider'}</span></p> : null}
         {cam.state === 'error' ? (
           <div className="scan-msg">
             <Icon name="scan" size={34} />
@@ -380,9 +400,9 @@ export default function Scanner({ idx, openCard }) {
         ) : null}
       </div>
       {mode === 'check'
-        ? <CheckPanel last={last?.check ? last : null} idx={idx} openCard={openCard} onSearch={() => setSearch({ check: true })}
+        ? <CheckPanel modes={modes} last={last?.check ? last : null} idx={idx} openCard={openCard} onSearch={() => setSearch({ check: true })}
           onAdd={(l) => { pushScan({ id: l.id, name: l.name }); say(`${l.name} mise dans la liste à valider`); }} />
-        : <Tray items={items} idx={idx} openCard={openCard} open={open} setOpen={setOpen} flashKey={flash?.t} say={say} last={last?.check ? null : last}
+        : <Tray modes={modes} items={items} idx={idx} openCard={openCard} open={open} setOpen={setOpen} flashKey={flash?.t} say={say} last={last?.check ? null : last}
           onSearch={(k) => setSearch({ k })} />}
       {toast ? (
         <div className="scan-toast" role="status" aria-live="polite" key={toast.t}>
@@ -454,7 +474,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
       <span className={`scan-got check ${o?.have ? 'owned' : ''}`}>
         <span className="sg-name">{flash.name}</span>
         <span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span>
-        <b className={`sg-badge ${o && !o.have ? 'new' : ''} ${o ? '' : 'wait'}`}>{o ? o.text : '…'}</b>
+        <b className={`sg-badge ${o ? (o.have ? 'have' : 'fresh') : 'wait'}`}>{o ? (o.have ? '✓ ' : '') + o.text : '…'}</b>
         <span className="sg-price">{price}</span>
         {flash.alt ? <span className="sg-check">même illustration ailleurs : vérifie l'extension</span> : null}
       </span>
@@ -467,7 +487,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
       <span className="sg-name">{flash.name}</span>
       <span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span>
       {flash.graded ? <b className="sg-badge">{GRADER_LABEL[flash.graded.gc] || flash.graded.gc || 'Gradée'} {flash.graded.gn || ''}</b> : null}
-      <b className={`sg-badge ${st?.fresh ? 'new' : ''} ${st ? '' : 'wait'}`}>{st ? st.text : '…'}{flash.merged ? ` · ${flash.qty} dans la liste` : ''}</b>
+      <b className={`sg-badge ${st ? (st.fresh ? 'fresh' : 'have') : 'wait'}`}>{st ? st.text : '…'}{flash.merged ? ` · ${flash.qty} dans la liste` : ''}</b>
       {!flash.graded ? <span className="sg-price">{price}</span> : null}
       {flash.maybe ? <span className="sg-check">Boîtier détecté, étiquette illisible</span> : null}
       {flash.alt ? <span className="sg-check">à vérifier</span> : null}
@@ -484,20 +504,24 @@ function LastResult({ last, idx }) {
       <span className="muted">Dernière :</span> <b>{last.name}</b>
       <span className="muted"> · {idx?.[setOf(last.id)]?.name || ''}</span>
       {last.graded ? <span className="badge-v"> {GRADER_LABEL[last.graded.gc] || last.graded.gc} {last.graded.gn || ''}</span>
-        : st ? <span className={`badge-v ${st.fresh ? 'new' : ''}`}> {st.text}</span> : null}
+        : st ? <span className={`badge-v ${st.fresh ? 'fresh' : 'have'}`}> {st.text}</span> : null}
       {f.unit && !last.graded ? <span> · {fmtEur(f.unit)} {SRC_TAG[f.src] || ''}</span> : null}
     </span>
   );
 }
 
 /** Mode Vérifier : la dernière carte vue, en grand, avec sa fiche à portée de pouce. Rien n'entre dans la liste. */
-function CheckPanel({ last, idx, openCard, onSearch, onAdd }) {
+function CheckPanel({ modes, last, idx, openCard, onSearch, onAdd }) {
   const f = useCardFacts(last?.id || null, null);
   const o = last ? ownLine(f) : null;
   const sid = last ? setOf(last.id) : null;
   const card = last ? (f.d || { id: last.id, name: last.name, localId: localOf(last.id), s: sid }) : null;
+  const wl = useApp((s) => (last ? s.coll.lists[`wish:${last.id}`] : null));
+  const wished = wl && !wl.del;
   return (
     <section className="scan-tray check-panel" aria-label="Résultat de la vérification" aria-live="polite">
+      {modes}
+      <div className="cp-main">
       {last ? (
         <div className="cp-row">
           <button className="scan-thumb" onClick={() => openCard(card, [card])} aria-label={`Ouvrir la fiche de ${last.name}`}>
@@ -511,7 +535,10 @@ function CheckPanel({ last, idx, openCard, onSearch, onAdd }) {
           </div>
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>
-            <button className="btn ghost small" onClick={() => onAdd(last)}><Icon name="plus" size={16} /> Liste</button>
+            <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} disabled={!f.d} aria-pressed={!!wished}
+              onClick={() => { setWish(f.d, f.vs[0], !wished); if (!wished) priceFromDetail(f.d); }}>
+              <Icon name="heart" size={16} fill={!!wished} /> {wished ? 'Souhaitée' : 'Wishlist'}
+            </button>
           </div>
         </div>
       ) : (
@@ -521,6 +548,7 @@ function CheckPanel({ last, idx, openCard, onSearch, onAdd }) {
         </div>
       )}
       <button className="icon-btn tray-search" onClick={onSearch} aria-label="Chercher une carte à la main"><Icon name="search" size={20} /></button>
+      </div>
     </section>
   );
 }
@@ -566,7 +594,7 @@ function SearchSheet({ idx, replacing, check, onClose, onPick }) {
   );
 }
 
-function Tray({ items, idx, openCard, open, setOpen, flashKey, say, onSearch, last }) {
+function Tray({ modes, items, idx, openCard, open, setOpen, flashKey, say, onSearch, last }) {
   const [busy, setBusy] = useState(null);
   const [done, setDone] = useState(null); // { text, undo }
   const [bump, setBump] = useState(false);
@@ -644,6 +672,7 @@ function Tray({ items, idx, openCard, open, setOpen, flashKey, say, onSearch, la
 
   return (
     <section className={`scan-tray ${open ? 'open' : ''} ${bump ? 'bump' : ''}`} aria-label="Cartes à valider">
+      {open ? null : modes}
       <div className="tray-head">
         <button className="tray-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="tray-grip" aria-hidden="true" />
@@ -735,7 +764,7 @@ function ScanRow({ it, idx, openCard, onRemove }) {
           </span>
           <span className="scan-meta">
             {it.graded ? <SlabTag g={it.graded} /> : <><b className="price-v">{price}</b>{f.src ? <span className="ptag" title={SRC_TITLE[f.src]}>{SRC_TAG[f.src]}</span> : null}</>}
-            {status ? <span className={`badge-v ${status.fresh ? 'new' : ''}`}>{status.text}</span> : null}
+            {status ? <span className={`badge-v ${status.fresh ? 'fresh' : 'have'}`}>{status.text}</span> : null}
             {!expanded && v && vs.length > 1 ? <span className="muted v-now">{shortVariant(v.label)}</span> : null}
             {it.maybeGraded && !it.graded ? <span className="badge-v ask">Gradée ?</span> : null}
           </span>

@@ -1,11 +1,12 @@
 // Accueil : valeur de la collection (masquable), accès à « Ma collection », recherches de carte et d'extension, derniers ajouts.
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { go, usePref, money, MASK } from '../lib/hooks.js';
 import { useApp, settingsOf } from '../lib/store.js';
-import { summarize, qtyOf } from '../lib/value.js';
-import { cardImage } from '../lib/tcgdex.js';
+import { summarize, qtyOf, compactPrice, unitPrice, priceSource } from '../lib/value.js';
+import { cardImage, getCard } from '../lib/tcgdex.js';
+import { variantsOf } from '../lib/variants.js';
 import { fmtEur, fmtInt, norm, year } from '../lib/format.js';
-import { Logo, Progress, Spinner, CardImg } from '../ui/bits.jsx';
+import { Logo, Progress, Spinner, CardImg, Segmented } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import Icon from '../ui/icons.jsx';
@@ -37,20 +38,20 @@ export default function Home({ idx, openCard }) {
 
   return (
     <div className="page home2">
-      <section className="hero home-hero">
-        <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
-        <button className="hero-main" onClick={() => go('stats')} aria-label="Voir les statistiques">
-          <span className="eyebrow">Valeur estimée de la collection</span>
-          <span className={`hero-value ${hidden ? 'masked' : ''}`}>{hidden ? MASK : fmtEur(sum.total)}</span>
-          <span className="muted small hero-split">
-            {hidden ? <>{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` et ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''}</>
-              : <>dont cartes {fmtEur(sum.cardsValue)}{sum.sealedCount ? ` · scellés ${fmtEur(sum.sealedValue)}` : ''}</>}
-          </span>
-          <span className="hero-link">Voir les stats <Icon name="chevron" size={13} /></span>
+      <HomeSearch idx={idx} openCard={openCard} />
+
+      <section className="slab value-line" aria-label="Valeur de la collection">
+        <button className="slab-main" onClick={() => go('stats')} aria-label="Valeur de la collection, voir les statistiques">
+          <span className="slab-meta"><span>Valeur de la collection</span></span>
+          <span className={`vl-value ${hidden ? 'masked' : ''}`}>{hidden ? MASK : fmtEur(sum.total)}</span>
+          <span className="vl-sub muted small">{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` · ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''} · Stats <Icon name="chevron" size={12} /></span>
         </button>
-        <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher la valeur' : 'Masquer la valeur'} aria-pressed={hidden}>
-          <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
-        </button>
+        <div className="vl-tools">
+          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
+            <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
+          </button>
+          <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
+        </div>
       </section>
 
       <button className="collection-tile" onClick={() => go('mescartes')}>
@@ -64,7 +65,8 @@ export default function Home({ idx, openCard }) {
         <Icon name="chevron" size={20} />
       </button>
 
-      <HomeSearch idx={idx} openCard={openCard} />
+      <SetsInProgress idx={idx} />
+
 
       {d.recent.length ? (
         <section>
@@ -78,8 +80,6 @@ export default function Home({ idx, openCard }) {
       ) : (
         <p className="empty">Ta collection est vide : cherche une carte ou une extension pour commencer.</p>
       )}
-
-      <SetsInProgress idx={idx} />
     </div>
   );
 }
@@ -122,6 +122,33 @@ function SetsInProgress({ idx }) {
   );
 }
 
+/** Prix FR (ou toutes langues) des premiers résultats : en boutique, la réponse à « combien ? » sans ouvrir la fiche. */
+function useResultPrices(rows) {
+  const settings = useApp(settingsOf);
+  const prices = useApp((s) => s.prices);
+  const [m, setM] = useState({});
+  const key = rows.map((r) => r.c.id).join(',');
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      for (const r of rows) {
+        if (stop) return;
+        if (m[r.c.id]) continue;
+        const d = await getCard(r.c.id).catch(() => null);
+        if (!d || stop) continue;
+        const vs = variantsOf(d);
+        const pe = { ...compactPrice(d, vs), ...(prices[r.c.id]?.fr ? { fr: prices[r.c.id].fr } : {}) };
+        const v = vs[0];
+        const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
+        setM((x) => ({ ...x, [r.c.id]: { unit, intl: unit != null && priceSource(pe, v.key, v.type, settings.priceField) === 'cm' } }));
+      }
+    })();
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, settings.priceField]);
+  return m;
+}
+
 /** Une seule recherche : extensions (par nom, sigle ou bloc) puis cartes. Touche « / » sur ordinateur. */
 export function HomeSearch({ idx, openCard }) {
   const [q, setQ] = useState('');
@@ -131,6 +158,9 @@ export function HomeSearch({ idx, openCard }) {
   const cards = useApp((s) => s.coll.cards);
   const bySet = useBySet(idx);
   const results = useMemo(() => searchIndex(all.index, dq, 60, all.data), [all.index, dq, all.data]);
+  const [own, setOwn] = useState('all');
+  const shownRes = useMemo(() => results.filter((r) => (own === 'have' ? qtyOf(cards[r.c.id]) : own === 'miss' ? !qtyOf(cards[r.c.id]) : true)), [results, own, cards]);
+  const rp = useResultPrices(shownRes.slice(0, 24));
   const sets = useMemo(() => {
     const toks = queryTokens(dq);
     if (!toks.length || !idx) return [];
@@ -172,10 +202,15 @@ export function HomeSearch({ idx, openCard }) {
             </>
           ) : null}
           {!all.index ? <Spinner label="Chargement du catalogue" /> : null}
-          {all.index && !results.length && !sets.length ? <p className="empty">Aucune carte ni extension trouvée.</p> : null}
-          {results.length ? <h3 className="sub">{results.length >= 60 ? 'Cartes : 60+, précise ta recherche' : `Cartes : ${results.length}`}</h3> : null}
+          {all.index && !results.length && !sets.length ? <p className="empty">Aucune carte ni extension trouvée. Essaie le nom français (« Dracaufeu »), un numéro (« 158 »), ou scanne la carte en mode Vérifier.</p> : null}
+          {results.length ? (
+            <div className="row-between search-head">
+              <h3 className="sub">{results.length >= 60 ? 'Cartes : 60+' : `Cartes : ${results.length}`}</h3>
+              <Segmented small value={own} onChange={setOwn} label="Filtrer les résultats" options={[{ value: 'all', label: 'Toutes' }, { value: 'have', label: 'À moi' }, { value: 'miss', label: 'Manquantes' }]} />
+            </div>
+          ) : null}
           <div className="tiles">
-            {results.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} onOpen={(c) => openCard(c, results.map((x) => x.c))} />)}
+            {shownRes.map((r) => <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name} img={cardImage(r.c, 'low', idx)} price={rp[r.c.id]?.unit} intl={rp[r.c.id]?.intl} onOpen={(c) => openCard(c, shownRes.map((x) => x.c))} />)}
           </div>
         </>
       ) : null}

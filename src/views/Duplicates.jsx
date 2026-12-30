@@ -56,7 +56,7 @@ export default function Duplicates({ idx, openCard }) {
                     <button key={`${r.id}-${r.vk}`} className="pocket filled" onClick={() => openCard({ ...tile(r), _where: `Doublons : page ${i + 1}, case ${k + 1}` }, list)}
                       aria-label={`${r.e.n}, ${r.extra} en trop, page ${i + 1}, case ${k + 1}`}>
                       <CardImg src={cardImage(tile(r), 'low', idx)} alt="" label={`${r.e.n}\n${r.e.l}`} />
-                      <span className="dup-count">×{r.extra}</span>
+                      <span className="dup-count" title="Exemplaires en trop">+{r.extra}</span>
                       {vl && !/^normale?\b/i.test(vl) ? <span className="dup-var">{vl}</span> : null}
                     </button>
                   );

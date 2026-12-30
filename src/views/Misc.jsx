@@ -6,7 +6,7 @@ import { ago, fmtInt } from '../lib/format.js';
 import { soundOn, setSoundOn } from '../lib/recog/feedback.js';
 import Icon from '../ui/icons.jsx';
 import { Segmented, LabelSection, PageSlab } from '../ui/bits.jsx';
-import { usePref } from '../lib/hooks.js';
+import { usePref, go } from '../lib/hooks.js';
 
 const FIELD_HELP = {
   trend: 'Médiane des 7 derniers jours. Suit le marché sans les annonces isolées.',
@@ -23,7 +23,7 @@ export function Settings() {
   const [cleared, setCleared] = useState(false);
   return (
     <div className="page settings">
-      <PageSlab title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(n)} fiches</span></>} cell="v0.2" cellSub="PokeMonaca" />
+      <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(n)} fiches</span></>} cell="v0.2" cellSub="PokeMonaca" />
 
       <LabelSection title="Apparence" meta="Thème et son du scanner">
         <ThemePicker />

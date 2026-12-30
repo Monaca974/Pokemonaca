@@ -54,7 +54,7 @@ export default function Dashboard({ idx, openCard }) {
       <header className="page-head"><h1>Stats</h1></header>
       <section className="hero">
         <span className="hero-tools">
-          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /></button>
+          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /></button>
           <button className="icon-btn" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
         </span>
         <p className="eyebrow">Valeur estimée de la collection</p>
@@ -89,7 +89,7 @@ export default function Dashboard({ idx, openCard }) {
             {sum.cost ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
         </section>
         <span className="gain-foot small">
-          <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters · {money(sum.boosterValue)}</span>
+          <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} sans prix d'achat (boosters, cadeaux…) · {money(sum.boosterValue)}</span>
           {d.boost.n ? <span className="muted">{fmtInt(d.boost.n)} booster{d.boost.n > 1 ? 's' : ''} ouvert{d.boost.n > 1 ? 's' : ''}{d.boost.spent ? ` · ${money(d.boost.spent)}` : ''}</span> : null}
           <span className="gold">Voir le bilan <Icon name="chevron" size={14} /></span>
         </span>

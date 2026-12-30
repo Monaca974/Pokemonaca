@@ -125,12 +125,12 @@ export default function Collection({ idx, openCard }) {
       <div className="toolbar">
         <div className="filters">
           <select className="version-select" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Cartes affichées">
-            <option value="all">Toutes</option>
-            <option value="partial">Incomplètes</option>
+            <option value="all">Toutes mes cartes</option>
+            <option value="partial">Incomplètes (version manquante)</option>
           </select>
           {versions.length > 1 ? (
             <select className="version-select" value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version possédée">
-              <option value="">Version</option>
+              <option value="">Toutes les versions</option>
               {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </select>
           ) : null}

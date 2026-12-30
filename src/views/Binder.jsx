@@ -126,7 +126,12 @@ export default function Binder({ setId, rows, idx, onOpen }) {
       </div>
       <div className="binder-nav">
         <button className="icon-btn" disabled={cur <= 0} onClick={() => goPage(cur - 1)} aria-label="Page précédente"><Icon name="back" size={18} /></button>
-        <span className="muted small">Page {Math.min(cur + 1, pages.length)} / {pages.length}</span>
+        <label className="page-jump">
+          <span className="sr-only">Aller à la page</span>
+          <select value={Math.min(cur, pages.length - 1)} onChange={(e) => goPage(+e.target.value)} aria-label="Aller à la page">
+            {pages.map((pg, i) => <option key={i} value={i}>Page {i + 1} / {pages.length}{pg.items[0] ? ` · n° ${pg.items[0].t.localId}` : ''}</option>)}
+          </select>
+        </label>
         <button className="icon-btn" disabled={cur >= pages.length - 1} onClick={() => goPage(cur + 1)} aria-label="Page suivante"><Icon name="chevron" size={18} /></button>
       </div>
       {sections.length > 1 ? (

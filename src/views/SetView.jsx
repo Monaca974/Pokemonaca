@@ -5,7 +5,7 @@ import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat, isBonus } from '../lib/order.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice } from '../lib/store.js';
+import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
@@ -27,7 +27,7 @@ function ProgressRing({ value, max, children }) {
     <span className="pring" role="img" aria-label={`${value} cartes sur ${max}`}>
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <circle className="pring-track" cx="32" cy="32" r={r} />
-        <circle className="pring-fill" cx="32" cy="32" r={r} strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 32 32)" />
+        {f > 0 ? <circle className={`pring-fill ${f < 0.03 ? 'thin' : ''}`} cx="32" cy="32" r={r} strokeDasharray={`${Math.max(c * f, 2)} ${c}`} transform="rotate(-90 32 32)" /> : null}
       </svg>
       <span className="pring-val">{children}</span>
     </span>
@@ -64,7 +64,13 @@ export default function SetView({ id, idx, openCard }) {
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
-  const [entering, setEntering] = useState(false); // mode saisie : un toucher sur une carte = +1
+  const [entering, setEntering] = useState(false); // séance classeur : un toucher sur une carte = +1
+  const [lastAdd, setLastAdd] = useState(null);   // dernier ajout de la séance (affiché dans la barre du bas)
+  useEffect(() => {
+    document.body.classList.toggle('entry-session', entering);
+    if (!entering) setLastAdd(null);
+    return () => document.body.classList.remove('entry-session');
+  }, [entering]);
   const [showOpts, setShowOpts] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -172,6 +178,7 @@ export default function SetView({ id, idx, openCard }) {
     if (!r.d || !r.vars?.length) return;
     const v = (version && r.vars.find((x) => versionCat(x).id === version)) || r.vars[0];
     addQty(r.d, v, 1);
+    setLastAdd({ name: r.c.name, label: v.label, n: getApp().coll.cards[r.c.id]?.q?.[v.key] || 1, t: Date.now() });
   };
 
   const togglePick = (r) => {
@@ -213,7 +220,18 @@ export default function SetView({ id, idx, openCard }) {
           </section>
 
           <div className={`toolbar-zone set-tools ${mini ? 'stuck' : ''}`}>
-            {mini ? (
+            {entering ? (
+              <div className="session-bar">
+                <b>Séance</b>
+                <label className="session-ver"><span className="sr-only">Version ajoutée</span>
+                  <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version ajoutée à chaque toucher">
+                    <option value="">Version de base</option>
+                    {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                  </select>
+                </label>
+                <button className="btn small primary" onClick={() => setEntering(false)}>Terminer</button>
+              </div>
+            ) : mini ? (
               <div className="sticky-id" aria-hidden="true">
                 <b>{set?.abbreviation?.official || ''}</b><span>{set?.name || meta?.name}</span>
                 <span className="sticky-count">{fmtInt(info.owned)}/{fmtInt(info.total)}</span>
@@ -227,7 +245,7 @@ export default function SetView({ id, idx, openCard }) {
             ) : <span className="muted small set-tools-note">Vue classeur</span>}
             <button className={`icon-btn display-btn ${(sort === 'price' || version) && view !== 'binder' ? 'has-opt' : ''}`} onClick={() => setShowOpts(true)} aria-haspopup="dialog"
               aria-label={`Affichage : ${view === 'grid' ? 'grille' : view === 'list' ? 'liste' : 'classeur'}${sort === 'price' && view !== 'binder' ? ', tri par prix' : ''}${version && view !== 'binder' ? ', une version' : ''}`}>
-              <Icon name={view} size={18} />
+              <Icon name="sliders" size={18} />
             </button>
             <button className={`btn small quick-inline ${entering ? 'on-entry' : 'ghost'}`} onClick={() => setEntering(!entering)} aria-pressed={entering}><Icon name="tap" size={16} /> {entering ? 'Mode saisie : actif' : 'Mode saisie'}</button>
             <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
@@ -255,8 +273,8 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
-          {info.rows.some((r) => r.intl) ? <FirstTip id="tl"><b className="intl-mark">TL</b> sur une carte : pas de prix FR connu, c'est le prix Cardmarket toutes langues.</FirstTip> : null}
-          {info.bonus ? <FirstTip id="bonus">Les cartes <b>Bonus</b> de ce set sont à part : elles ne comptent ni dans le %, ni dans le master set, ni dans le coût pour compléter.</FirstTip> : null}
+          {info.rows.some((r) => r.intl) ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR : prix Cardmarket toutes langues.</FirstTip> : null}
+          {info.bonus ? <FirstTip id="bonus" after={info.rows.some((r) => r.intl) ? 'tl' : undefined}>Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -301,11 +319,11 @@ export default function SetView({ id, idx, openCard }) {
                         </span>
                         <span className="row-price">
                           <strong>{r.unit != null ? fmtEur(r.unit) : r.d ? '—' : '…'}{r.intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>
-                          {r.q ? <small className="gold">{fmtEur(r.value)}</small> : null}
+                          {r.q > 1 ? <small className="gold">×{r.q} = {fmtEur(r.value)}</small> : null}
                         </span>
                       </button>
-                      {r.vars?.[0] ? (
-                        <button className="row-plus icon-btn" onClick={() => addQty(r.d, r.vars[0], 1)} aria-label={`Ajouter ${r.c.name}`}><Icon name="plus" /></button>
+                      {entering && r.vars?.[0] ? (
+                        <button className="row-plus icon-btn" onClick={() => addOne(r)} aria-label={`Ajouter ${r.c.name}`}><Icon name="plus" /></button>
                       ) : null}
                     </li>
                   ))}
@@ -319,10 +337,12 @@ export default function SetView({ id, idx, openCard }) {
       {info && !quick ? (
         <div className={`set-dock ${entering ? 'entering' : ''}`}>
           {entering ? (
-            <>
-              <span className="dock-msg"><b>Mode saisie</b> touche une carte : +1{version ? ` (${versions.find((x) => x.value === version)?.label || 'version filtrée'})` : ''} · appui long : fiche</span>
-              <button className="btn small primary" onClick={() => setEntering(false)}>Terminer</button>
-            </>
+            lastAdd ? (
+              <>
+                <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total</span>
+                <button className="btn small ghost" onClick={() => { undoLast(); setLastAdd(null); }}><Icon name="back" size={16} /> Annuler</button>
+              </>
+            ) : <span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span>
           ) : (
             <>
               <button className="btn small ghost" onClick={() => setEntering(true)}><Icon name="tap" size={18} /> Mode saisie</button>
@@ -403,9 +423,9 @@ function QuickAdd({ groups, details, idx, onClose }) {
         <textarea ref={taRef} rows={2} value={text} onChange={(e) => { setText(e.target.value); setDone(null); }}
           placeholder="1 12 45-48 101" inputMode="none" aria-label="Numéros des cartes" />
         <div className="keypad" role="group" aria-label="Pavé numérique">
-          {['7', '8', '9', '4', '5', '6', '1', '2', '3', ' ', '0', '-', '⌫'].map((k) => (
+          {['7', '8', '9', '4', '5', '6', '1', '2', '3', ' ', '0', '⌫', '-'].map((k) => (
             <button key={k} type="button" className={k === ' ' ? 'kp-space' : k === '⌫' ? 'kp-del' : ''} onClick={() => key(k)}
-              aria-label={k === ' ' ? 'Espace (carte suivante)' : k === '⌫' ? 'Effacer' : k === '-' ? 'Tiret (plage)' : k}>{k === ' ' ? 'suivante' : k}</button>
+              aria-label={k === ' ' ? 'Espace, carte suivante' : k === '⌫' ? 'Effacer' : k === '-' ? 'Tiret, pour une plage' : k}>{k === ' ' ? 'espace' : k === '-' ? 'à (–)' : k}</button>
           ))}
         </div>
         <Segmented small value={type} onChange={setType} label="Version à ajouter" options={[{ value: 'base', label: 'Version de base' }, ...kinds]} />
@@ -504,7 +524,7 @@ function BoosterStat({ setId, info, onOpen }) {
   return (
     <button className="set-stat" onClick={onOpen} aria-label={n ? `${n} booster${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}, voir le détail` : 'Noter les boosters ouverts'}>
       <small>Boosters</small>
-      <strong>{n ? <>{fmtInt(n)} <em className="muted">ouvert{n > 1 ? 's' : ''}</em></> : <em className="muted">aucun</em>}<Icon name="chevron" size={14} /></strong>
+      <strong>{n ? <>{fmtInt(n)} <em className="muted">ouvert{n > 1 ? 's' : ''}</em></> : <em className="set-stat-cta">Noter</em>}<Icon name="chevron" size={14} /></strong>
     </button>
   );
 }
