@@ -1,7 +1,7 @@
 import { bonusCount } from '../lib/order.js';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { go, usePref, money } from '../lib/hooks.js';
+import { go, usePref, money, moneyHidden } from '../lib/hooks.js';
 import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
 import { summarize, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
@@ -84,9 +84,9 @@ export default function Dashboard({ idx, openCard }) {
         <section className="gain">
           <div><small>Dépensé</small><strong className="money">{money(sum.cost)}</strong></div>
           <div><small>Ces achats valent</small><strong className="money">{money(sum.costedValue)}</strong></div>
-          <div><small>Plus-value</small><strong className={`money ${sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}`}>
+          <div><small>Plus-value</small><strong className={`money ${moneyHidden() ? '' : sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}`}>
             {money(sum.costedValue - sum.cost, true)}
-            {sum.cost ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
+            {sum.cost && !moneyHidden() ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
         </section>
         <span className="gain-foot small">
           <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} sans prix d'achat (boosters, cadeaux…) · {money(sum.boosterValue)}</span>

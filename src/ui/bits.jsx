@@ -30,7 +30,8 @@ export function CardImg({ src, alt, label, className = '', eager = false, fallba
       </div>
     );
   }
-  return (
+  const en = !!src && cur !== src && cur === englishFallback(src); // image de la carte anglaise (pas d'image FR)
+  const img = (
     <img className={`cimg ${className}`} src={cur} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
       onError={() => {
         const en = englishFallback(cur);
@@ -40,6 +41,7 @@ export function CardImg({ src, alt, label, className = '', eager = false, fallba
         else setFailed(true);
       }} />
   );
+  return en ? <span className="cimg-en">{img}<i className="en-tag" title="Pas d'image française : image de la carte anglaise">image EN</i></span> : img;
 }
 
 export function Logo({ src, alt, className = '', fallback }) {

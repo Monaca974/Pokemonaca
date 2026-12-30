@@ -366,7 +366,9 @@ const frQueue = new Set();
 // cartes dont le prix FR a été demandé au serveur pendant cette visite (avec ou sans résultat)
 const frTried = new Set();
 /** Demande le prix FR des cartes affichées qui n'en ont encore aucun (une seule fois par visite). */
+let frPrio = new Set(); // cartes de l'écran affiché : demandées avant les autres
 export function ensureFrPrices(ids) {
+  frPrio = new Set(ids);
   const need = ids.filter((id) => !S.prices[id]?.fr && !frTried.has(id));
   if (need.length) refreshFrPrices(need);
 }
@@ -382,7 +384,8 @@ export async function refreshFrPrices(only) {
     while (frQueue.size) {
       total = Math.max(total, done + frQueue.size);
       setS({ frJob: { done, total } });
-      const batch = [...frQueue].slice(0, 12);
+      const all = [...frQueue];
+      const batch = [...all.filter((id) => frPrio.has(id)), ...all.filter((id) => !frPrio.has(id))].slice(0, 12);
       const r = await api('/api/fr-prices', { ids: batch });
       const got = Object.entries(r?.fr || {});
       if (got.length) {

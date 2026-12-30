@@ -736,7 +736,7 @@ textarea { padding: 10px 12px; resize: vertical; font-family: var(--f-num); lett
 .slab-grade small { font: 600 11px var(--f-num); color: var(--muted); }
 
 /* Accueil */
-.hero, .home-hero { background: var(--label); border: 1px solid var(--line2); border-radius: 6px; box-shadow: inset 0 5px 0 var(--red), 0 1px 0 var(--plastic-hi), 0 10px 24px -14px rgba(20, 24, 31, .4); }
+.hero, .home-hero { background: var(--label); border: 1px solid var(--line2); border-radius: 6px; box-shadow: 0 1px 0 var(--plastic-hi), 0 10px 24px -14px rgba(20, 24, 31, .4); }
 .hero::before { display: none; }
 .hero-value { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--ink); font: 700 clamp(44px, 12vw, 64px)/1 var(--f-num); letter-spacing: -.01em; }
 .hero-value.masked { color: var(--faint); }
@@ -1996,7 +1996,7 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .card-slab .slab-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-slab .slab-meta { flex-wrap: nowrap; min-width: 0; }
 /* Bandeau en sombre : le rouge de l'étiquette, pas un rose */
-:root[data-theme='dark'] .slab { box-shadow: inset 0 4px 0 var(--red-fill), 0 1px 0 var(--plastic-hi), 0 6px 16px -10px rgba(0, 0, 0, .5); }
+:root[data-theme='dark'] .slab:not(.lsec-head) { box-shadow: inset 0 4px 0 var(--red-fill), 0 1px 0 var(--plastic-hi), 0 6px 16px -10px rgba(0, 0, 0, .5); }
 :root[data-theme='dark'] .cs-label { border-top-color: var(--red-fill); }
 .col-new { display: flex; gap: 8px; margin-top: 6px; }
 .col-new input { flex: 1; min-width: 0; min-height: 44px; }
@@ -2008,3 +2008,45 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .mini-load-wrap { display: inline-grid; gap: 4px; }
 /* Origine d'une carte achetée : sur deux lignes si besoin, jamais tronquée */
 .tile-origin { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+
+/* Critique 11 — détecteur */
+/* Sombre : l'option choisie d'un sélecteur se voit (fond clair + liseré) */
+:root[data-theme='dark'] .seg button.on { background: #3a404a; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+/* Sombre : le « ×2 » des tuiles possédées lisible sur sa pastille blanche */
+:root[data-theme='dark'] .own-badge b { color: #136c3c; }
+/* Téléphone : cibles à 44 px, y compris les modes du scanner */
+@media (pointer: coarse) {
+  .scan-modes .seg button { min-height: 44px; }
+  .split-legend button, .bars button { min-height: 44px; }
+  .link-back { min-height: 44px; padding-right: 8px; }
+  .info-btn::after { inset: -14px; }
+}
+/* Scanner : pas de halo rouge sur fond noir */
+.scan .btn.primary, .scan-msg .btn.primary { box-shadow: 0 1px 0 rgba(255,255,255,.2) inset, 0 2px 6px -2px rgba(0, 0, 0, .6); }
+.set-dock { transition: transform .22s ease, opacity .22s ease; }
+.set-dock.away { transform: translateY(calc(100% + var(--tab-h) + var(--safe-b))); opacity: 0; pointer-events: none; }
+@media (min-width: 900px) { .set-dock.away { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .set-dock { transition: none; } }
+.dock-pager .dock-end { flex: none; max-width: none; }
+/* Scanner hors ligne : la pastille passe sous le rappel du mode au lieu de le couvrir */
+.scan-mode:has(.scan-sub) .net-chip { top: calc(env(safe-area-inset-top) + 98px); }
+.mini-load-txt { font: 600 13px var(--f-num); white-space: nowrap; }
+/* Progression des prix FR : une pastille flottante, sans décaler la grille */
+.fr-prog { position: fixed; z-index: 23; left: 50%; transform: translateX(-50%); bottom: calc(var(--tab-h) + var(--safe-b) + 74px); margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(20, 24, 31, .86); color: #fff; font: 600 13px var(--f-num); pointer-events: none; }
+@media (min-width: 900px) { .fr-prog { bottom: 86px; } }
+/* Fiche : nom du set sur deux lignes au besoin (360 px) */
+.card-slab .slab-meta > span:first-child { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; }
+/* Créer une liste : pleine largeur, sans cadre dans le cadre */
+.lsec-body .copy-form { width: 100%; justify-self: stretch; border: 0; padding: 0; background: none; }
+/* Ajouter des cartes à une liste */
+.list-adder { display: grid; gap: 10px; margin-bottom: 16px; }
+.adder-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adder-row { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 10px; min-height: 56px; background: var(--surface); border: 1px solid var(--line2); border-radius: 10px; text-align: left; color: var(--ink); }
+.adder-row .thumb { width: 44px; height: 61px; border-radius: 4px; }
+.adder-row .row-main { display: grid; min-width: 0; }
+.adder-row .row-main strong, .adder-row .row-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adder-mark { display: inline-flex; align-items: center; gap: 4px; font: 700 13px var(--f-ui); color: var(--muted); white-space: nowrap; }
+.adder-mark.on { color: var(--ok); }
+.adder-row.on { border-color: color-mix(in srgb, var(--ok) 50%, var(--line2)); }
+.cimg-en { display: contents; }
+.en-tag { position: absolute; left: 6px; bottom: 6px; z-index: 2; padding: 1px 6px; border-radius: 4px; background: rgba(20, 24, 31, .82); color: #fff; font: 700 10.5px var(--f-num); font-style: normal; letter-spacing: .02em; pointer-events: none; }

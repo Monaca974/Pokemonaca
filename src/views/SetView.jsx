@@ -4,12 +4,13 @@ import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat, isBonus } from '../lib/order.js';
+import { setIdOf } from '../lib/tcgdexCore.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp, notePrice, bestPrice, clearUndo, ensureFrPrices, frChecked, snapshotCards, restoreCards } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
-import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
+import { fmtEur, fmtInt, cmpLocal, year, pctDone, pctLabel } from '../lib/format.js';
 import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper, FirstTip } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
@@ -90,7 +91,25 @@ export default function SetView({ id, idx, openCard }) {
   useEffect(() => {
     document.body.classList.toggle('entry-session', entering);
     if (!entering) { setLastAdd(null); stack.current = []; setSessN(0); }
-    return () => document.body.classList.remove('entry-session');
+    // Échap ferme la séance (ordinateur)
+    const esc = (e) => { if (e.key === 'Escape' && entering && !document.querySelector('.sheet')) setEntering(false); };
+    window.addEventListener('keydown', esc);
+    return () => { document.body.classList.remove('entry-session'); window.removeEventListener('keydown', esc); };
+  }, [entering]);
+  // barre Mode saisie / Saisie rapide : se cache quand on descend dans la grille, revient dès qu'on remonte
+  const [dockAway, setDockAway] = useState(false);
+  useEffect(() => {
+    if (entering) { setDockAway(false); return undefined; }
+    let last = window.scrollY, acc = 0;
+    const on = () => {
+      const y = window.scrollY, d = y - last; last = y;
+      acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+      if (y < 80) setDockAway(false);
+      else if (acc > 24) setDockAway(true);
+      else if (acc < -12) setDockAway(false);
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
   }, [entering]);
   const [showOpts, setShowOpts] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
@@ -188,6 +207,17 @@ export default function SetView({ id, idx, openCard }) {
       masterReady: loaded.length === core.length,
     };
   }, [set, details, cards, prices, live, settings, frJob]);
+  // astuce du set : choisie une fois pour la visite (elle ne change pas pendant qu'on la lit), une seule à la fois
+  const tipRef = useRef(null);
+  const tipSeen = (id) => { try { return JSON.parse(localStorage.getItem(`pm.pref.tip.${id}`) || 'false'); } catch { return false; } };
+  const tipNow = (() => {
+    if (tipRef.current && !tipSeen(tipRef.current)) return tipRef.current;
+    if (tipRef.current) return null; // fermée : la suivante viendra à la prochaine visite
+    if (!info) return null;
+    const cand = [info.rows.some((r) => r.intl === true) && 'tl', info.bonus && 'bonus', info.rows.some((r) => r.partial) && 'incompletes'].filter(Boolean).find((id) => !tipSeen(id));
+    if (cand) tipRef.current = cand;
+    return cand || null;
+  })();
 
   // Versions présentes dans le set (filtre, séance et saisie rapide partagent la même liste)
   const { versions, baseLabel } = useMemo(() => {
@@ -242,7 +272,7 @@ export default function SetView({ id, idx, openCard }) {
   const finishSession = () => {
     const n = stack.current.length;
     setEntering(false);
-    if (n) toast(`Séance terminée : +${n} carte${n > 1 ? 's' : ''} · ${set?.name || 'set'} à ${pctDone(info.owned, info.total)} %`);
+    if (n) toast(`Séance terminée : +${n} carte${n > 1 ? 's' : ''} · ${set?.name || 'set'} à ${pctLabel(info.owned, info.total)} %`);
   };
   const undoOne = () => {
     const x = stack.current.pop();
@@ -272,7 +302,7 @@ export default function SetView({ id, idx, openCard }) {
         </div>
         {info ? (
           <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées">
-            <ProgressRing value={info.owned} max={info.total}><strong>{info.owned && pctDone(info.owned, info.total) === 0 ? '<1' : pctDone(info.owned, info.total)} %</strong></ProgressRing>
+            <ProgressRing value={info.owned} max={info.total}><strong>{pctLabel(info.owned, info.total)} %</strong></ProgressRing>
             <small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
         ) : null}
       </header>
@@ -302,7 +332,7 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><RevealMoney v={info.value} /></p>
-              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted">… / …</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted mini-load-txt">{fmtInt(info.rows.filter((r) => r.vars).length)}/{fmtInt(info.rows.length)} cartes lues</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
@@ -362,9 +392,10 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
-          {info.rows.some((r) => r.intl === true) ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
-          {info.bonus ? <FirstTip id="bonus" after={info.rows.some((r) => r.intl === true) ? 'tl' : undefined}>Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
-          {info.rows.some((r) => r.partial) ? <FirstTip id="incompletes" after={info.bonus ? 'bonus' : info.rows.some((r) => r.intl === true) ? 'tl' : undefined}><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
+          {frJob && frJob.total > 12 && info.rows.some((r) => r.intl === 'wait') ? <p className="fr-prog" role="status">Prix FR : {fmtInt(frJob.done)}/{fmtInt(frJob.total)}</p> : null}
+          {tipNow === 'tl' ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
+          {tipNow === 'bonus' ? <FirstTip id="bonus">Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
+          {tipNow === 'incompletes' ? <FirstTip id="incompletes"><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -426,7 +457,7 @@ export default function SetView({ id, idx, openCard }) {
       ) : null}
 
       {info && !quick ? (
-        <div className={`set-dock ${entering ? 'entering' : ''}`}>
+        <div className={`set-dock ${entering ? 'entering' : ''} ${dockAway && !entering ? 'away' : ''}`}>
           {entering && view === 'binder' ? (
             <div className="dock-pager">
               <button className="icon-btn" disabled={bpage <= 0} onClick={() => setBpage(bpage - 1)} aria-label="Page précédente"><Icon name="back" size={20} /></button>
@@ -435,6 +466,7 @@ export default function SetView({ id, idx, openCard }) {
                   <small key={lastAdd.t}>{lastAdd.name} +1 · séance +{sessN} · <button className="link dock-undo" onClick={undoOne}>Annuler</button></small>
                 )) : <small>touche une poche : +1</small>}</span>
               <button className="icon-btn" disabled={bpage >= bpages - 1} onClick={() => setBpage(bpage + 1)} aria-label="Page suivante"><Icon name="chevron" size={20} /></button>
+              <button className="btn small primary dock-end" onClick={finishSession}>{sessN ? 'Terminer' : 'Fermer'}</button>
             </div>
           ) : entering ? (
             lastAdd ? (
@@ -443,7 +475,7 @@ export default function SetView({ id, idx, openCard }) {
                 <button className="btn small ghost" onClick={undoOne} disabled={!stack.current.length}><Icon name="back" size={16} /> Annuler</button>
                 <button className="btn small primary" onClick={finishSession}>Terminer</button>
               </>
-            ) : <span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span>
+            ) : <><span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span><button className="btn small primary" onClick={finishSession}>Fermer</button></>
           ) : (
             <>
               <button className="btn small ghost" onClick={() => setEntering(true)}><Icon name="tap" size={18} /> Mode saisie</button>
@@ -540,7 +572,7 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
         {found.length ? (
           <div className="quick-preview">
             {found.map((c, i) => (
-              <span key={c.id + i} className="qp"><CardImg src={cardImage(c, 'low', idx)} alt="" label={c.localId} /><small>{c.localId} {c.name}</small><small className={qtyOf(getApp().coll.cards[c.id]) ? 'have-line' : 'muted'}>{qtyOf(getApp().coll.cards[c.id]) ? `✓ ${qtyOf(getApp().coll.cards[c.id])}` : 'manquante'}</small></span>
+              <span key={c.id + i} className="qp"><CardImg src={cardImage(c, 'low', idx)} alt="" label={c.localId} /><small>{displayNum(setIdOf(c.id), c.localId)} {c.name}</small><small className={qtyOf(getApp().coll.cards[c.id]) ? 'have-line' : 'muted'}>{qtyOf(getApp().coll.cards[c.id]) ? `✓ ${qtyOf(getApp().coll.cards[c.id])}` : 'manquante'}</small></span>
             ))}
           </div>
         ) : null}

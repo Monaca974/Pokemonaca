@@ -60,6 +60,6 @@ export function usePref(key, def) {
 
 // Montants de la collection (totaux, dépenses) : masqués par le bouton œil, dans toute l'app.
 // Les prix carte par carte et les listes d'achat restent visibles. App se redessine au changement.
-export const MASK = '••• €';
+export const MASK = '•••\u00a0€'; // espace insécable : « ••• » et « € » jamais séparés
 export const moneyHidden = () => { try { const v = localStorage.getItem('pm.pref.hideValue'); return v == null ? true : JSON.parse(v); } catch { return true; } };
 export const money = (v, sign = false) => (moneyHidden() ? MASK : `${sign && v >= 0 ? '+' : ''}${fmtEur(v)}`);

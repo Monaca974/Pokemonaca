@@ -509,7 +509,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
     return (
       <span className="scan-got unknown">
         <span className="sg-name">Carte non reconnue</span>
-        <span className="sg-set">{flash.listed ? 'Photo gardée dans la liste' : 'Elle n\'est peut-être pas encore dans le scanner'}</span>
+        <span className="sg-set">{flash.listed ? 'Photo gardée dans la liste' : 'Incline-la pour éviter les reflets (boîtier, holo), ou cherche-la'}</span>
         <button className="sg-act" onClick={onSearch}><Icon name="search" size={15} /> Chercher à la main</button>
       </span>
     );
@@ -607,8 +607,9 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>
             <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} disabled={!f.d} aria-pressed={!!wished}
+              title={!f.d && f.offline ? 'Hors ligne : la fiche de cette carte n\u2019est pas sur le téléphone' : undefined}
               onClick={() => { setWish(f.d, f.vs[0], !wished); if (!wished) priceFromDetail(f.d); }}>
-              <Icon name="heart" size={16} fill={!!wished} /> {wished ? 'Souhaitée' : 'Wishlist'}
+              <Icon name="heart" size={16} fill={!!wished} /> {wished ? 'Souhaitée' : !f.d && f.offline ? 'Wishlist · réseau' : 'Wishlist'}
             </button>
           </div>
         </div>

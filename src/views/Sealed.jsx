@@ -24,7 +24,7 @@ function useCatalogTree(tree, catalog) {
       const sets = s.sets.filter((st) => !st.parent).map((st) => ({ ...st, serieId: s.id, serieName: s.name }))
         .filter((st) => productsFor(st, catalog).length);
       const g = catalog?.generic?.[s.id]?.length
-        ? [{ id: genericSetId(s.id), name: 'Coffrets et collections hors extension', serieId: s.id, serieName: s.name, generic: true, logo: null }]
+        ? [{ id: genericSetId(s.id), name: 'Coffrets et collections hors set', serieId: s.id, serieName: s.name, generic: true, logo: null }]
         : [];
       return { ...s, csets: [...sets, ...g] };
     }).filter((s) => s.csets.length);
@@ -128,7 +128,7 @@ function Mine({ owned, idx, sp, catalog, onOpen, limit }) {
           <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
           <span className="smain"><strong>{e.n}</strong><small className="muted">{TYPES[e.type]?.label || 'Produit'}{r.src ? ` · ${r.src}` : ''}</small></span>
           <span className="sqty">×{e.qty}</span>
-          <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
+          <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}{r.unit && r.src === 'Cardmarket' ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
         </button>
       </li>
     );

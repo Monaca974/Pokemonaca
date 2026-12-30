@@ -8,6 +8,8 @@ export const fmtEurShort = (n) => (n == null ? '—' : sp(n >= 1000 ? eur0.forma
 export const fmtInt = (n) => sp(int.format(n || 0));
 /** Avancement en % : arrondi vers le bas, 100 % seulement quand tout est là. */
 export const pctDone = (n, total) => (total ? Math.floor((n / total) * 100) : 0);
+/** Pourcentage à afficher : « <1 » quand on a au moins une carte mais moins de 1 %. */
+export const pctLabel = (n, total) => (n > 0 && total && pctDone(n, total) === 0 ? '<1' : String(pctDone(n, total)));
 // moins de 10 % : une décimale, pour ne jamais afficher « +0 % » sur une hausse
 export const fmtPct = (x) => {
   if (x == null) return '';

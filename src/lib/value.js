@@ -161,7 +161,7 @@ function cmUnit(pe, vk, type, k) {
   if (type === 'reverse') price = foil || main;
   else if (type === 'holo' && pe.n && !own) price = foil || (main && pe.r?.hn ? main * pe.r.hn : main);
   else price = main || foil;
-  if (price && isFirstEd(vk) && (pe.e?.[vk] || foreign)) {
+  if (price && isFirstEd(vk) && !own) { // 1re édition sans prix propre : prix illimité × écart 1re édition
     const h = type === 'holo' ? 'h' : 'n';
     price *= pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
   }
@@ -201,6 +201,9 @@ export function unitPrice(pe, vk, type, field = 'trend') {
   }
   return price ? +price.toFixed(2) : null;
 }
+
+/** Vrai quand le prix d'une 1re édition est estimé (pas de produit Cardmarket propre). */
+export const firstEdEstimated = (pe, vk) => !!pe && isFirstEd(vk) && !(pe.v && pe.v[vk] && !foreignProduct(pe.v[vk].p, pe.b?.p));
 
 /** Origine du prix d'une variante : 'fr' (cartes françaises), 'fr~' (FR + écart de variante), 'cm' (toutes langues). */
 export function priceSource(pe, vk, type, field = 'trend') {

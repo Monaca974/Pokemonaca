@@ -5,7 +5,7 @@ import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
+import { firstEdEstimated, compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
 import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, createCollection, setForSale, addPaidCopy, setNicknames, notePrice, bestPrice } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
@@ -250,7 +250,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
                     <button className="vname" onClick={() => setOpenVk(open ? null : v.key)} aria-expanded={open}>
                       <i className={`pip ${v.type}`} />
                       <span>{v.label}</span>
-                      <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? SRC[priceSource(pe, v.key, v.type, settings.priceField)] || '' : ''}</em>
+                      <em>{unit != null ? fmtEur(unit) : 'Prix inconnu'}{manual != null ? ' · manuel' : unit != null ? `${SRC[priceSource(pe, v.key, v.type, settings.priceField)] || ''}${firstEdEstimated(pe, v.key) ? ', estimé (écart 1re édition)' : ''}` : ''}</em>
                       <Icon name="chevron" size={16} className={`chev ${open ? 'open' : ''}`} />
                     </button>
                     <Stepper value={q} onChange={(n) => {

@@ -3,6 +3,11 @@ import { CardImg } from './bits.jsx';
 import { fmtEurShort } from '../lib/format.js';
 import Icon from './icons.jsx';
 import { paidOf } from '../lib/value.js';
+import { displayNum } from '../lib/order.js';
+import { setIdOf } from '../lib/tcgdexCore.js';
+
+// numéro affiché partout pareil : « CC 029 » pour une carte de sous-set, jamais « 029 » seul
+const numOf = (card) => { const l = String(card.localId ?? ''); return /^[A-Z]{2,3} /.test(l) || !card.id ? l : displayNum(setIdOf(card.id), l); };
 
 /** Étiquette d'origine : « Booster » si aucun prix d'achat saisi, sinon le total payé. */
 function originTag(entry, qty) {
@@ -21,9 +26,10 @@ function CardTile({ card, entry, price, intl, sub, onOpen, onLong, entryMode, im
   const up = () => clearTimeout(press.current);
   const qty = Object.values(entry?.q || {}).reduce((s, n) => s + (n > 0 ? n : 0), 0);
   const owned = qty > 0;
+  const num = numOf(card);
   return (
     <button className={`tile ${owned ? 'owned' : 'missing'} ${picked ? 'picked' : ''} ${entryMode ? 'entry' : ''}`} onClick={() => { if (long.current) { long.current = false; return; } onOpen(card); }}
-      onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={entryMode && onLong ? (e) => { e.preventDefault(); } : undefined} aria-label={`${entryMode ? 'Ajouter 1 exemplaire : ' : ''}${card.name} n° ${card.localId}${owned ? `, ${qty} possédée(s)${partial ? (versions ? `, ${versions[0]} version(s) sur ${versions[1]}` : ', version manquante') : ''}` : ', manquante'}`}>
+      onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={entryMode && onLong ? (e) => { e.preventDefault(); } : undefined} aria-label={`${entryMode ? 'Ajouter 1 exemplaire : ' : ''}${card.name} n° ${num}${owned ? `, ${qty} possédée(s)${partial ? (versions ? `, ${versions[0]} version(s) sur ${versions[1]}` : ', version manquante') : ''}` : ', manquante'}`}>
       <div className="tile-art">
         <CardImg src={img} alt="" label={`${card.name}\n${card.localId}`} />
         {owned ? (
@@ -46,7 +52,7 @@ function CardTile({ card, entry, price, intl, sub, onOpen, onLong, entryMode, im
         ) : null}
       </div>
       <div className="tile-cap">
-        <span className="num">{card.localId}</span>
+        <span className="num">{num}</span>
         <span className="nm">{card.name}</span>
       </div>
       {sub ? <div className="tile-sub">{sub}</div> : null}

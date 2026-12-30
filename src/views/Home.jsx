@@ -38,6 +38,7 @@ export default function Home({ idx, openCard }) {
 
   return (
     <div className="page home2">
+      <h1 className="sr-only">PokeMonaca, accueil</h1>
       <HomeSearch idx={idx} openCard={openCard} />
 
       <section className="slab value-line" aria-label="Valeur de la collection">

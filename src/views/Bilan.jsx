@@ -142,7 +142,7 @@ export default function Bilan({ idx, openCard }) {
                         <button className="var-row" onClick={() => openCard(tileOf(d))}>
                           <CardImg src={cardImage(tileOf(d), 'low', idx)} alt="" label={d.e.l} className="thumb" />
                           <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {money(d.paid)} · vaut {money(d.value)}</small></span>
-                          <span className="row-price"><strong className={d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
+                          <span className="row-price"><strong className={moneyHidden() ? '' : d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
                         </button>
                       </li>
                     ))}
@@ -174,7 +174,7 @@ function KpiRow({ title, spent, value, gain, sub }) {
       <th scope="row">{title}{sub ? <small className="muted">{sub}</small> : null}</th>
       <td>{empty ? '—' : money(spent)}</td>
       <td>{empty ? '—' : money(value)}</td>
-      <td className={empty || !gain ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
+      <td className={empty || !gain || moneyHidden() ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
     </tr>
   );
 }
@@ -187,7 +187,7 @@ function BlocRow({ b }) {
       <button className="bl-row head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="bl-name"><Icon name="chevron" size={14} className={`chev ${open ? 'open' : ''}`} /> {b.name}</span>
         <span className="bl-num"><small>dépensé</small>{money(b.cost)}</span>
-        <span className="bl-num"><small>plus-value</small>{b.cost || b.costedValue ? <b className={gain >= 0 ? 'up' : 'down'}>{signed(gain)}</b> : <b className="muted">—</b>}</span>
+        <span className="bl-num"><small>plus-value</small>{b.cost || b.costedValue ? <b className={moneyHidden() ? '' : gain >= 0 ? 'up' : 'down'}>{signed(gain)}</b> : <b className="muted">—</b>}</span>
         <span className="bl-num"><small>sans prix</small><b className="gold">{money(b.boosterValue)}</b></span>
       </button>
       {open ? (
@@ -199,7 +199,7 @@ function BlocRow({ b }) {
                 <button className="bl-row" onClick={() => go('set', s.id)}>
                   <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${money(s.boosterSpent)}` : ''}</small> : null}</span>
                   <span className="bl-num"><small>dépensé</small>{money(s.cost)}</span>
-                  <span className="bl-num"><small>plus-value</small>{s.cost || s.costedValue ? <b className={g >= 0 ? 'up' : 'down'}>{signed(g)}</b> : <b className="muted">—</b>}</span>
+                  <span className="bl-num"><small>plus-value</small>{s.cost || s.costedValue ? <b className={moneyHidden() ? '' : g >= 0 ? 'up' : 'down'}>{signed(g)}</b> : <b className="muted">—</b>}</span>
                   <span className="bl-num"><small>sans prix</small><b className="gold">{money(s.boosterValue)}</b></span>
                 </button>
               </li>
@@ -225,7 +225,7 @@ function useWidth() {
 
 /** Dépensé et valeur des achats au fil du temps (relevé chaque nuit). */
 function ProfitChart({ live }) {
-  const { data } = useAsync(() => fetchHistory().catch(() => []), []);
+  const { data, loading } = useAsync(() => fetchHistory().catch(() => []), []);
   const [ref, w] = useWidth();
   const [hover, setHover] = useState(null);
   const pts = useMemo(() => {
@@ -252,8 +252,8 @@ function ProfitChart({ live }) {
     <section className="panel chart-panel">
       <h2 className="sec">Rentabilité dans le temps</h2>
       {pts.length >= 2 && !flat ? <div className="legend small"><span><i className="sw spent" /> Dépensé</span><span><i className="sw worth" /> Valeur de ces achats</span></div> : null}
-      <div className={`chart ${pts.length < 2 || flat ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        {pts.length < 2 || flat ? (
+      <div className={`chart ${!loading && (pts.length < 2 || flat) ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)} style={loading && !data ? { minHeight: H } : undefined}>
+        {loading && !data ? <span className="sr-only">Chargement de l'historique</span> : pts.length < 2 || flat ? (
           <p className="muted small chart-empty">{pts.length < 2 ? "Aujourd'hui" : `Depuis le ${new Date(pts[0].d).toLocaleDateString('fr-FR')}, rien n'a bougé`} : {money(live.cost)} dépensés pour des achats qui valent {money(live.costedValue)}. La courbe apparaîtra quand les valeurs bougeront.</p>
         ) : (
           <svg width={w} height={H} role="img" aria-label={`Dépensé ${money(live.cost)}, valeur de ces achats ${money(live.costedValue)}`}>
