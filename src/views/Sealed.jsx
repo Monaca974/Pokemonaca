@@ -61,17 +61,7 @@ export default function Sealed({ treeState, sub = [] }) {
 
   return (
     <div className="page sealed">
-      {top ? <HubHead tab="scelles" /> : null}
-      {top ? (
-        <header className="slab sealed-slab">
-          <div className="slab-main">
-            <span className="slab-name">Mes scellés</span>
-            <span className="slab-meta"><span>{fmtInt(sum.n)} produit{sum.n > 1 ? 's' : ''}</span><span>{fmtInt(owned.length)} différent{owned.length > 1 ? 's' : ''}</span>{sum.unpriced ? <span>{sum.unpriced} sans prix</span> : null}</span>
-          </div>
-          {sum.cost ? <div className="slab-grade"><strong className={sum.costed - sum.cost >= 0 ? 'up' : 'down'}>{money(sum.costed - sum.cost, true)}</strong><small>plus-value</small></div> : null}
-          <div className="slab-grade"><strong>{money(sum.value)}</strong><small>valeur</small></div>
-        </header>
-      ) : null}
+      {top ? <HubHead tab="scelles" meta={<><span>{fmtInt(sum.n)} produit{sum.n > 1 ? 's' : ''}</span><span>{fmtInt(owned.length)} différent{owned.length > 1 ? 's' : ''}</span>{sum.cost ? <span>plus-value {money(sum.costed - sum.cost, true)}</span> : null}</>} cell={money(sum.value)} cellSub="valeur" /> : null}
       {top && owned.length && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}

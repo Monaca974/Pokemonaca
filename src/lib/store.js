@@ -636,3 +636,26 @@ export function bestPrice(id, d) {
   const fr = S.prices[id]?.fr;
   return fr ? { ...best, fr } : best;
 }
+
+// ---------- Sets possédés gardés hors ligne ----------
+// Une fois par jour, en tâche de fond : le détail de chaque carte des sets où tu as au moins une carte,
+// et leurs petites images (le service worker les garde en cache). En boutique sans réseau, tout répond.
+export async function keepOwnedSetsOffline({ cardImage, getSet }) {
+  try {
+    if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+    const k = 'pm.offline.at';
+    if (Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
+    const sets = [...new Set(Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean))];
+    for (const sid of sets) {
+      const st = await getSet(sid).catch(() => null);
+      if (!st?.cards) continue;
+      await pool(st.cards, 3, async (c) => {
+        if (navigator.onLine === false) return;
+        await getCard(c.id).catch(() => null);
+        const src = cardImage({ ...c, s: sid }, 'low');
+        if (src) await fetch(src, { mode: 'no-cors' }).catch(() => null);
+      });
+    }
+    localStorage.setItem(k, String(Date.now()));
+  } catch { /* on réessaiera au prochain lancement */ }
+}

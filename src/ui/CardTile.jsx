@@ -38,6 +38,7 @@ function CardTile({ card, entry, price, intl, sub, onOpen, onLong, entryMode, im
 
         {bonus ? <span className="bonus-tag on-art" title="Hors pourcentage du set">Bonus</span> : null}
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
+        {price != null && price > 0 && price < 0.5 ? <span className="price low" title="Moins de 0,50 €">&lt;0,50 €</span> : null}
         {price != null && price >= 0.5 ? (
           <span className={`price ${price >= 20 ? 'hot' : ''} ${intl ? 'intl' : ''}`} title={intl ? 'Pas de prix FR : prix Cardmarket toutes langues' : undefined}>
             {fmtEurShort(price)}{intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}

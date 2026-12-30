@@ -117,12 +117,6 @@ export default function Dashboard({ idx, openCard }) {
               {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
             </HScroll>
           </section>
-          <section>
-            <h2 className="sec">Ajoutées récemment</h2>
-            <HScroll>
-              {d.recent.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
-            </HScroll>
-          </section>
           <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />
           <Repartition sum={sum} idx={idx} />
           <section>

@@ -1873,3 +1873,26 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .hub-slab { margin-bottom: 10px; }
 .hub-slab + .seg { display: flex; width: 100%; margin-bottom: 14px; }
 .hub-slab + .seg button { flex: 1; justify-content: center; min-height: 44px; }
+
+/* Scanner : le bandeau hors ligne ne cache jamais le ✕ ni le son */
+.scan-mode .net-chip { top: calc(env(safe-area-inset-top) + 62px); pointer-events: none; font-size: 12px; padding: 5px 12px; }
+/* Vérifier : la réponse « je l'ai ? » d'abord, lisible à bout de bras */
+.cp-band { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 10px 12px; border-radius: 10px; font-size: 17px; background: var(--surface2); color: var(--ink); border: 1px solid var(--line2); }
+.cp-band b { font-weight: 800; }
+.cp-band small { margin-left: auto; font: 600 11.5px var(--f-ui); color: var(--muted); }
+.cp-band.have { background: #176b3d; border-color: #176b3d; color: #fff; }
+.cp-band.have small { color: rgba(255, 255, 255, .8); }
+.cp-band.miss { background: var(--label); border: 2px solid var(--ink); }
+.cp-band.stale { opacity: .55; }
+.cp-price { font: 700 22px var(--f-num); }
+.cp-info strong { font-size: 14px; }
+.dock-pager { gap: 16px; }
+.dock-undo { font: 700 13px var(--f-ui); color: var(--red); padding: 6px 2px; min-height: 32px; }
+.offline-set { display: grid; gap: 12px; padding: 12px 0; } .offline-set > p { margin: 0; }
+.mini-load { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--surface3); overflow: hidden; vertical-align: middle; }
+.mini-load i { display: block; height: 100%; background: var(--muted); transition: width .3s; }
+
+.slab-meta > span + span::before { content: '·'; margin-right: 10px; color: var(--faint); }
+.slab-meta { gap: 0 8px; }
+.tile .price.low { opacity: .75; font-weight: 600; }
+.cp-body { flex: 1; min-width: 0; display: grid; gap: 4px; }

@@ -1,6 +1,7 @@
 import Bilan from './views/Bilan.jsx';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useApp, start } from './lib/store.js';
+import { useApp, start, keepOwnedSetsOffline } from './lib/store.js';
+import { getSet as getSetX, cardImage as cardImageX } from './lib/tcgdex.js';
 import { useRoute, useTree, go, usePref } from './lib/hooks.js';
 import Home from './views/Home.jsx';
 import { ThemeSync } from './views/Misc.jsx';
@@ -35,6 +36,12 @@ const TABS = [
 export default function App() {
   const key = useApp((s) => s.key);
   useEffect(() => { if (key != null) start(); }, [key]);
+  // sets possédés gardés hors ligne, quand l'app est calme (une fois par jour)
+  useEffect(() => {
+    if (key == null) return undefined;
+    const t = setTimeout(() => keepOwnedSetsOffline({ getSet: getSetX, cardImage: cardImageX }), 15000);
+    return () => clearTimeout(t);
+  }, [key]);
   if (key == null) return <Login />;
   return <Main />;
 }

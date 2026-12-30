@@ -19,12 +19,13 @@ export function Settings() {
   const sync = useApp((s) => s.sync);
   const job = useApp((s) => s.priceJob);
   const n = useApp((s) => Object.keys(s.coll.cards).length);
+  const nOwned = useApp((s) => Object.values(s.coll.cards).filter((e) => Object.values(e.q || {}).some((x) => x > 0)).length);
   const hasPw = useApp((s) => !!s.key);
   const [cleared, setCleared] = useState(false);
   const [tipsReset, setTipsReset] = useState(false);
   return (
     <div className="page settings">
-      <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(n)} fiches</span></>} cell="v0.2" cellSub="PokeMonaca" />
+      <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(nOwned)} cartes différentes</span></>} cell="v0.2" cellSub="PokeMonaca" />
 
       <LabelSection title="Apparence" meta="Thème et son du scanner">
         <ThemePicker />
@@ -57,7 +58,7 @@ export function Settings() {
         <p className="small">
           <Icon name="cloud" size={16} /> {sync.state === 'syncing' ? 'Synchronisation…' : sync.state === 'offline' ? 'Hors ligne : tes modifications seront envoyées au retour du réseau.' : sync.state === 'error' ? `Synchro impossible : ${sync.error}. Tes modifications restent sur cet appareil, nouvel essai dans 30 s.` : `Synchronisé ${ago(sync.at)}`}
         </p>
-        <p className="muted small">{fmtInt(n)} fiches de cartes enregistrées.</p>
+        <p className="muted small">{fmtInt(nOwned)} cartes différentes dans ta collection{n > nOwned ? ` (+ ${fmtInt(n - nOwned)} fiches gardées pour la wishlist ou l'historique)` : ''}.</p>
         <div className="row-start">
           <button className="btn ghost" onClick={() => syncNow()}><Icon name="cloud" size={18} /> Synchroniser</button>
           <button className="btn ghost" disabled={!!job} onClick={() => refreshPrices({ force: true })}>

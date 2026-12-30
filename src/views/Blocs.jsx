@@ -27,11 +27,12 @@ export function useBySet(idx) {
 export const totalOf = (st, idx) => (st.cardCount?.total || 0) - bonusCount(st.id) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
 
 /** En-tête commun de l'onglet Collection : sous-menus Cartes et Scellés. */
-export function HubHead({ tab }) {
+export function HubHead({ tab, meta, cell, cellSub }) {
   return (
     <>
       <header className="slab page-slab hub-slab">
-        <div className="slab-main"><h1 className="slab-name">Collection</h1><p className="slab-meta">{tab === 'cartes' ? 'Cartes, par bloc et par set' : 'Produits scellés, par bloc et par set'}</p></div>
+        <div className="slab-main"><h1 className="slab-name">Collection</h1><p className="slab-meta">{meta || (tab === 'cartes' ? 'Cartes, par bloc et par set' : 'Produits scellés, par bloc et par set')}</p></div>
+        {cell != null ? <div className="slab-grade"><strong>{cell}</strong>{cellSub ? <small>{cellSub}</small> : null}</div> : null}
       </header>
       <Segmented value={tab} onChange={(t) => go(t === 'cartes' ? 'collection' : 'scelles')} label="Cartes ou scellés"
         options={[{ value: 'cartes', label: 'Cartes', icon: 'cards' }, { value: 'scelles', label: 'Scellés', icon: 'box' }]} />

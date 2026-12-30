@@ -5,7 +5,7 @@ import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat, isBonus } from '../lib/order.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp, notePrice, bestPrice } from '../lib/store.js';
+import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp, notePrice, bestPrice, clearUndo } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
@@ -31,6 +31,21 @@ function ProgressRing({ value, max, children }) {
       </svg>
       <span className="pring-val">{children}</span>
     </span>
+  );
+}
+
+// Versions courantes d'abord ; tampons de magasins et exclusivités regroupés à part (toujours choisissables)
+const COMMON_V = /^(normale?|reverse|holo|1re|sans ombre|illimit|copyright|©|édition|cosmos|poké ?ball|master ?ball|énergie)/i;
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Options d'un sélecteur de versions, groupées. */
+export function VersionOptions({ list }) {
+  const common = list.filter((v) => COMMON_V.test(v.label) && !/gamestop|eb games|target|walmart|staff|prerelease|stamp|tampon|snowflake|together|best buy|pokémon center/i.test(v.label));
+  const special = list.filter((v) => !common.includes(v));
+  return (
+    <>
+      {common.map((v) => <option key={v.value} value={v.value}>{cap(v.label)}</option>)}
+      {special.length ? <optgroup label="Tampons et exclusivités">{special.map((v) => <option key={v.value} value={v.value}>{cap(v.label)}</option>)}</optgroup> : null}
+    </>
   );
 }
 
@@ -159,8 +174,17 @@ export default function SetView({ id, idx, openCard }) {
     return { versions: [...m.entries()].map(([value, label]) => ({ value, label })), baseLabel: bases.size === 1 ? [...bases][0] : null };
   }, [info]);
 
+  // séance : la liste filtrée est figée (une carte ajoutée ne disparaît pas sous le doigt)
+  const frozen = useRef(null);
+  useEffect(() => { if (!entering) frozen.current = null; }, [entering]);
   const shown = useMemo(() => {
     if (!info) return [];
+    const sig = `${filter}|${version}|${sort}`;
+    if (entering && frozen.current?.sig === sig) {
+      const byId = new Map(info.rows.map((x) => [x.c.id, x]));
+      const rows = frozen.current.ids.map((id) => byId.get(id)).filter(Boolean);
+      return rows.length ? [{ g: groups[0], rows }] : [];
+    }
     let r = info.rows;
     const has = (x, own) => (x.vars || []).some((v) => versionCat(v).id === version && (own == null || (x.e?.q?.[v.key] > 0) === own));
     if (version) {
@@ -171,8 +195,9 @@ export default function SetView({ id, idx, openCard }) {
     }
     if (filter === 'partial') r = r.filter((x) => x.partial);
     const rows = [...r].sort((a, b) => (sort === 'price' ? (b.unit || 0) - (a.unit || 0) : cmpOrder(a.key, b.key)));
+    if (entering) frozen.current = { sig, ids: rows.map((x) => x.c.id) };
     return rows.length ? [{ g: groups[0], rows }] : [];
-  }, [info, filter, version, sort, groups]);
+  }, [info, filter, version, sort, groups, entering]);
 
   const meta = idx?.[id];
   const total = info ? info.total : 0;
@@ -181,6 +206,7 @@ export default function SetView({ id, idx, openCard }) {
   const addOne = (r) => {
     if (!r.d || !r.vars?.length) return;
     const v = (version && r.vars.find((x) => versionCat(x).id === version)) || r.vars[0];
+    clearUndo(); // chaque toucher a son propre Annuler
     addQty(r.d, v, 1);
     setLastAdd({ name: r.c.name, label: v.label, n: getApp().coll.cards[r.c.id]?.q?.[v.key] || 1, t: Date.now() });
   };
@@ -208,7 +234,21 @@ export default function SetView({ id, idx, openCard }) {
         ) : null}
       </header>
 
-      {error ? <ErrorBox error={error} onRetry={reload} /> : null}
+      {error && (error.offline || navigator.onLine === false) ? (
+        <section className="offline-set">
+          <p><b>Ce set n'est pas encore gardé hors ligne.</b> Il le sera au prochain passage en Wi-Fi, comme tous les sets où tu as des cartes.</p>
+          {(() => {
+            const mine = Object.entries(cards).filter(([, e]) => e.s === id && qtyOf(e) > 0);
+            return mine.length ? (
+              <>
+                <h2 className="sec">Tes cartes de ce set ({mine.length})</h2>
+                <div className="tiles">{mine.map(([cid, e]) => { const t = { id: cid, name: e.n, localId: e.l, image: e.img, s: e.s }; return <CardTile key={cid} card={t} entry={e} img={cardImage(t, 'low', idx)} onOpen={() => openCard(t)} />; })}</div>
+              </>
+            ) : <p className="muted small">Tu n'as aucune carte de ce set pour l'instant.</p>;
+          })()}
+          <button className="btn ghost small" onClick={reload}><Icon name="refresh" size={16} /> Réessayer</button>
+        </section>
+      ) : error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !set ? <Spinner label="Chargement du set" /> : null}
 
       {info ? (
@@ -216,7 +256,7 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{money(info.value)}</strong></p>
-              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <small className="muted">calcul {fmtInt(info.rows.filter((r) => r.vars).length)}/{fmtInt(info.rows.length)}</small>}</strong>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
@@ -229,8 +269,8 @@ export default function SetView({ id, idx, openCard }) {
                 <b>{set?.abbreviation?.official || 'Séance'}</b>
                 <label className="session-ver"><span className="sr-only">Version ajoutée</span>
                   <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version ajoutée à chaque toucher">
-                    <option value="">{baseLabel ? `${baseLabel} (base)` : 'Version de base'}</option>
-                    {versions.filter((v) => !baseLabel || v.label !== baseLabel).map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                    <option value="">{baseLabel || 'Version de base'}</option>
+                    <VersionOptions list={versions.filter((v) => !baseLabel || v.label !== baseLabel)} />
                   </select>
                 </label>
                 <button className="btn small primary" onClick={() => setEntering(false)}>Terminer</button>
@@ -267,7 +307,7 @@ export default function SetView({ id, idx, openCard }) {
                     <label className="opt-row"><span>Version</span>
                       <select value={version} onChange={(e) => setVersion(e.target.value)}>
                         <option value="">Toutes les versions</option>
-                        {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                        <VersionOptions list={versions} />
                       </select>
                     </label>
                   ) : null}
@@ -344,15 +384,17 @@ export default function SetView({ id, idx, openCard }) {
           {entering && view === 'binder' ? (
             <div className="dock-pager">
               <button className="icon-btn" disabled={bpage <= 0} onClick={() => setBpage(bpage - 1)} aria-label="Page précédente"><Icon name="back" size={20} /></button>
-              <span><b>Page {bpage + 1} / {bpages}</b>{lastAdd ? <small key={lastAdd.t}>{lastAdd.name} +1 · {lastAdd.n} au total</small> : <small>touche une poche : +1</small>}</span>
-              {lastAdd ? <button className="btn small ghost" onClick={() => { undoLast(); setLastAdd(null); }} aria-label={`Annuler l'ajout de ${lastAdd.name}`}><Icon name="back" size={16} /> Annuler</button> : null}
+              <span><b>Page {bpage + 1} / {bpages}</b>
+                {lastAdd ? (lastAdd.undone ? <small key={lastAdd.t}>{lastAdd.name} retirée</small> : (
+                  <small key={lastAdd.t}>{lastAdd.name} +1 · {lastAdd.n} au total · <button className="link dock-undo" onClick={() => { undoLast(); setLastAdd({ ...lastAdd, undone: true, t: Date.now() }); }}>Annuler</button></small>
+                )) : <small>touche une poche : +1</small>}</span>
               <button className="icon-btn" disabled={bpage >= bpages - 1} onClick={() => setBpage(bpage + 1)} aria-label="Page suivante"><Icon name="chevron" size={20} /></button>
             </div>
           ) : entering ? (
             lastAdd ? (
               <>
-                <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total</span>
-                <button className="btn small ghost" onClick={() => { undoLast(); setLastAdd(null); }}><Icon name="back" size={16} /> Annuler</button>
+                <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}>{lastAdd.undone ? <><b>{lastAdd.name} retirée</b>{lastAdd.label}</> : <><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total</>}</span>
+                <button className="btn small ghost" onClick={() => { undoLast(); setLastAdd({ ...lastAdd, undone: true, t: Date.now() }); }} disabled={lastAdd.undone}><Icon name="back" size={16} /> Annuler</button>
               </>
             ) : <span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span>
           ) : (
@@ -438,8 +480,8 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
         <label className="field">
           <span>Version ajoutée</span>
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="base">{baseLabel ? `${baseLabel} (base)` : 'Version de base'}</option>
-            {kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+            <option value="base">{baseLabel || 'Version de base'}</option>
+            <VersionOptions list={kinds} />
           </select>
         </label>
         {found.length ? (

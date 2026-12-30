@@ -80,7 +80,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
         {logo && abbr ? <small>{abbr}</small> : null}
-        {(() => { const n = Object.values(entry?.q || {}).reduce((s, x) => s + (x > 0 ? x : 0), 0); return <span className={`own-tag ${n ? 'have' : ''}`}>{n ? `✓ ${n}` : 'pas encore'}</span>; })()}
+        {(() => { const n = Object.values(entry?.q || {}).reduce((s, x) => s + (x > 0 ? x : 0), 0); return <span className={`own-tag ${n ? 'have' : ''}`}>{n ? `✓ ${n}` : 'manquante'}</span>; })()}
       </div>
     </div>
   );
@@ -220,7 +220,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           </p>
           <div className="owned-sum">
             {total ? <div><small>Possédées</small><strong>{total}</strong></div> : <PriceStat pe={pe} variants={baseVariants} settings={settings} />}
-            {total ? <div><small>Valeur · {PRICE_FIELDS[settings.priceField].short.toLowerCase()}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas encore</strong></div>}
+            {total ? <div><small>Valeur · {PRICE_FIELDS[settings.priceField].short.toLowerCase()}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas dans ta collection</strong></div>}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>

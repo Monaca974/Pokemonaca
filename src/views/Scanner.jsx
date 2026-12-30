@@ -180,7 +180,7 @@ export function shortVariant(label) {
 
 /** Possession et prix d'une carte pour une version donnée. */
 function useCardFacts(id, vk) {
-  const { data: d0 } = useAsync(() => (id ? getCard(id) : Promise.resolve(null)), [id]);
+  const { data: d0, error: err } = useAsync(() => (id ? getCard(id) : Promise.resolve(null)), [id]);
   // jamais les infos de la carte d'avant sous le nom de la nouvelle : rien tant que le bon détail n'est pas là
   const d = d0 && d0.id === id ? d0 : null;
   useEffect(() => { if (d) notePrice(d); }, [d]);
@@ -194,6 +194,14 @@ function useCardFacts(id, vk) {
   const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
   const src = v && unit ? priceSource(pe, v.key, v.type, settings.priceField) : null;
   const ownedV = v ? entry?.q?.[v.key] || 0 : 0;
+  // hors ligne, sans le détail de la carte : la collection locale sait quand même si tu l'as
+  const offline = !d && !!id && (!!err || (typeof navigator !== 'undefined' && navigator.onLine === false));
+  if (offline) {
+    const pe1 = getApp().prices[id];
+    const k = Object.keys(entry?.q || {}).find((x) => entry.q[x] > 0);
+    const u1 = pe1 && k ? unitPrice(pe1, k, entry?.vt?.[k] || 'normal', settings.priceField) : pe1?.b?.t ?? null;
+    return { d: null, vs: [], v: null, unit: u1, src: u1 != null ? priceSource(pe1, k || 'normal', entry?.vt?.[k] || 'normal', settings.priceField) : null, ownedV: 0, ownedAll: qtyOf(entry), entry, offline: true };
+  }
   return { d, vs, v, unit, src, ownedV: d ? ownedV : 0, ownedAll: d ? qtyOf(entry) : 0, entry };
 }
 const SRC_TAG = { fr: 'FR', 'fr~': 'FR estimé', cm: 'TL' };
@@ -201,6 +209,7 @@ const SRC_TITLE = { fr: 'Prix des cartes françaises', 'fr~': 'Prix français aj
 
 /** Statut de possession d'une version : nouveauté mise en avant, déjà possédée en neutre. */
 function statusOf(f, graded) {
+  if (f.offline) return f.ownedAll ? { text: `Déjà ✓${f.ownedAll}`, fresh: false } : { text: 'Nouvelle', fresh: true };
   if (!f.d) return null;
   if (graded) return { text: 'Nouveau boîtier', fresh: true };
   if (f.ownedV) return { text: `Déjà ✓${f.ownedV}`, fresh: false };
@@ -336,7 +345,9 @@ export default function Scanner({ idx, openCard }) {
     // le message ne vaut que pour la carte qui est devant la caméra : dès qu'elle n'y est plus (ou qu'une autre arrive), il s'efface
     if (flash.again || flash.unknown) return; // message avec un bouton : il reste le temps d'y toucher
     const still = live.best && live.best.id === flash.id && live.best.s > 0.9;
-    if (!still) { if (++gone.current >= 3) setFlash(null); } else gone.current = 0;
+    const empty = !live.quad && (live.best?.s || 0) < 0.6; // plus rien dans le cadre : on efface tout de suite
+    if (empty) setFlash(null);
+    else if (!still) { if (++gone.current >= 3) setFlash(null); } else gone.current = 0;
   }, [live, flash]);
   useEffect(() => { if (!flash) return undefined; gone.current = 0; const t = setTimeout(() => setFlash(null), flash.again || flash.unknown || flash.check ? 4500 : 2600); return () => clearTimeout(t); }, [flash?.t]);
 
@@ -369,7 +380,7 @@ export default function Scanner({ idx, openCard }) {
   else if (!live.quad && ((live.best?.s || 0) > 0.8 && live.seen > 1200 || live.part > 1500)) hint = 'Recule un peu : la carte dépasse du cadre';
   else if (live.seen > 2600) hint = 'Carte pas encore reconnue : rapproche-toi, ou change l\'angle';
   else if (live.quad) hint = 'Ne bouge plus…';
-  const shownHint = useSteady(hint, 1500);
+  const shownHint = useSteady(hint, 1200, 'Place la carte dans le cadre');
 
   return (
     <div ref={pageRef} className={`scanner-page ${open ? 'tray-open' : ''}`}>
@@ -442,13 +453,13 @@ export default function Scanner({ idx, openCard }) {
 }
 
 /** Valeur qui ne change pas plus d'une fois toutes les `ms` millisecondes (consignes lisibles). */
-function useSteady(value, ms) {
+function useSteady(value, ms, immediate) {
   const [shown, setShown] = useState(value);
   const at = useRef(0);
   useEffect(() => {
     if (value === shown) return undefined;
     const wait = Math.max(0, ms - (Date.now() - at.current));
-    const t = setTimeout(() => { setShown(value); at.current = Date.now(); }, value == null ? 0 : wait);
+    const t = setTimeout(() => { setShown(value); at.current = Date.now(); }, value == null || value === immediate ? 0 : wait);
     return () => clearTimeout(t);
   }, [value, shown, ms]);
   return shown;
@@ -456,6 +467,7 @@ function useSteady(value, ms) {
 
 /** Possession, dite comme une réponse : « Tu l'as ✓2 », « Pas dans ta collection »… */
 function ownLine(f) {
+  if (f.offline) return f.ownedAll ? { text: `Tu l'as ✓${f.ownedAll}`, have: true } : { text: 'Pas dans ta collection', have: false };
   if (!f.d) return null;
   if (f.ownedV) return { text: `Tu l'as ✓${f.ownedV}${f.ownedAll > f.ownedV ? ` (+${f.ownedAll - f.ownedV} autre version)` : ''}`, have: true };
   if (f.ownedAll) return { text: `Autre version ✓${f.ownedAll}, pas celle-ci`, have: false };
@@ -484,7 +496,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
       </span>
     );
   }
-  const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}` : f.d ? 'sans prix' : '…';
+  const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}` : f.d ? 'sans prix' : f.offline ? 'prix indisponible hors ligne' : '…';
   if (flash.check) {
     const o = ownLine(f);
     return (
@@ -541,7 +553,11 @@ function CheckPanel({ modes, last, stale, idx, openCard, onSearch }) {
     <section className="scan-tray check-panel" aria-label="Résultat de la vérification" aria-live="polite">
       {modes}
       <div className="cp-main">
-      {last ? (
+      {last ? (<div className="cp-body">
+        <div className={`cp-band ${o ? (o.have ? 'have' : 'miss') : 'wait'} ${stale ? 'stale' : ''}`} role="status">
+          {o ? (o.have ? <Icon name="check" size={20} /> : <Icon name="close" size={18} />) : null}
+          <b>{o ? o.text : 'Lecture…'}</b>{f.offline ? <small>hors ligne · d'après ta collection</small> : null}
+        </div>
         <div className={`cp-row ${stale ? 'stale' : ''}`}>
           <button className="scan-thumb" onClick={() => openCard(card, [card])} aria-label={`Ouvrir la fiche de ${last.name}`}>
             <CardImg src={cardImage(card, 'low', idx)} alt="" label={card.localId} />
@@ -550,8 +566,7 @@ function CheckPanel({ modes, last, stale, idx, openCard, onSearch }) {
             {stale ? <small className="cp-prev">Carte précédente · il y a {Math.max(1, Math.round((Date.now() - last.t) / 1000))} s</small> : null}
             <strong>{last.name}</strong>
             <small className="muted">{idx?.[sid]?.name || ''} · {displayNum(sid, localOf(last.id))}</small>
-            <span className={`cp-own ${o?.have ? 'have' : ''}`}>{o ? o.text : '…'}</span>
-            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : '…'}</span>
+            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
           </div>
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>
@@ -561,7 +576,7 @@ function CheckPanel({ modes, last, stale, idx, openCard, onSearch }) {
             </button>
           </div>
         </div>
-      ) : (
+      </div>) : (
         <div className="cp-empty">
           <strong>Mode Vérifier</strong>
           <small className="muted">Montre une carte : tu sais tout de suite si tu l'as et son prix FR. Rien n'est ajouté.</small>
