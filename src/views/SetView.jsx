@@ -534,7 +534,6 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
   const key = (k) => {
     if (k === '⌫') setText((t) => t.slice(0, -1));
     else setText((t) => (k === ' ' && (!t || t.endsWith(' ')) ? t : t + k));
-    setDone(null);
   };
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
@@ -542,17 +541,24 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
 
   const apply = async () => {
     setBusy(true);
-    let n = 0;
-    for (const c of found) {
-      const d = details[c.id] || (await getCard(c.id).catch(() => null));
-      if (!d) continue;
+    // 1) toutes les fiches d'abord (en parallèle), 2) puis tous les ajouts d'un coup : un seul lot, une seule annulation
+    const ds = await Promise.all(found.map((c) => (details[c.id] ? details[c.id] : getCard(c.id).catch(() => null))));
+    const plan = [];
+    found.forEach((c, i) => {
+      const d = ds[i];
+      if (!d) return;
       const vars = variantsOf(d);
       const v = type === 'base' ? vars[0] : vars.find((x) => versionCat(x).id === type);
-      if (!v) continue; // cette version n'existe pas pour la carte
-      addQty(d, v, 1); n++;
-    }
-    setBusy(false); setDone({ n, skipped: found.length - n }); setText('');
+      if (v) plan.push({ d, v }); // sinon : cette version n'existe pas pour la carte
+    });
+    const before = snapshotCards([...new Set(plan.map((x) => x.d.id))]);
+    for (const { d, v } of plan) addQty(d, v, 1);
+    clearUndo(); // pas de message global par-dessus le pavé : l'annulation est dans la feuille
+    setBusy(false);
+    setDone({ n: plan.length, cards: new Set(plan.map((x) => x.d.id)).size, skipped: found.length - plan.length, before });
+    setText('');
   };
+  const undoBatch = () => { if (done?.before) restoreCards(done.before); clearUndo(); setDone({ ...done, undone: true, before: null }); };
 
   return (
     <Sheet onClose={onClose} title="Saisie rapide">
@@ -562,7 +568,7 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
         {groups.length > 1 ? (
           <Segmented small value={gid} onChange={(v) => { setGid(v); setDone(null); }} options={groups.map((g, i) => ({ value: g.id, label: i ? g.name.replace(groups[0].name, '').trim() || g.name : 'Set principal' }))} />
         ) : null}
-        <textarea ref={taRef} rows={2} value={text} onChange={(e) => { setText(e.target.value); setDone(null); }}
+        <textarea ref={taRef} rows={2} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="1 12 45-48 101" inputMode="none" aria-label="Numéros des cartes" />
         {found.length ? (
           <div className="quick-preview">
@@ -572,7 +578,14 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
           </div>
         ) : null}
         {unknown.length ? <p className="warn">Numéros introuvables dans ce set : {unknown.join(', ')}</p> : null}
-        {done ? <p className="ok"><Icon name="check" size={16} /> {done.n} carte{done.n > 1 ? 's' : ''} ajoutée{done.n > 1 ? 's' : ''}{done.skipped ? ` · ${done.skipped} sans cette variante` : ''}.</p> : null}
+        {done ? (
+          <div className={`quick-done ${done.undone ? 'undone' : ''}`} role="status">
+            {done.undone
+              ? <span>Lot annulé : {done.n} exemplaire{done.n > 1 ? 's' : ''} retiré{done.n > 1 ? 's' : ''}.</span>
+              : <span><Icon name="check" size={16} /> {done.n} exemplaire{done.n > 1 ? 's' : ''} ajouté{done.n > 1 ? 's' : ''}{done.cards !== done.n ? ` (${done.cards} cartes)` : ''}{done.skipped ? ` · ${done.skipped} sans cette version` : ''}</span>}
+            {!done.undone && done.before ? <button className="btn small ghost" onClick={undoBatch}><Icon name="undo" size={16} /> Annuler</button> : null}
+          </div>
+        ) : null}
         <label className="field">
           <span>Version ajoutée</span>
           <select value={type} onChange={(e) => setType(e.target.value)}>

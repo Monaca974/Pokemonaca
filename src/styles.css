@@ -2130,5 +2130,10 @@ body:has(.net-chip) .page { padding-top: 40px; }
 /* « FR… » pendant la vérification : du texte, pas un bouton */
 .intl-mark.wait { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 0 0 3px; font-style: italic; letter-spacing: 0; }
 /* Toast d'annulation : jamais sur le pied de la Saisie rapide ; bouton à 44 px */
-body:has(.quick-foot) .undo-toast { bottom: calc(var(--safe-b) + 92px); }
+body:has(.quick-foot) .undo-toast { display: none; } /* la Saisie rapide a son propre Annuler */
 .undo-toast button { min-height: 44px; }
+
+.quick-done { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); color: var(--ink); font-weight: 600; }
+.quick-done span { display: inline-flex; align-items: center; gap: 6px; }
+.quick-done.undone { background: var(--surface2); color: var(--muted); }
+.quick-done .btn { flex: none; }
