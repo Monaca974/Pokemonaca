@@ -190,7 +190,8 @@ function useCardFacts(id, vk) {
   const settings = useApp(settingsOf);
   const vs = useMemo(() => (d ? variantsOf(d) : []), [d]);
   const v = vs.find((x) => x.key === vk) || defaultVariant(vs);
-  const pe = d ? bestPrice(id, d) : null;
+  const ready = useApp((s) => (id ? !!s.live?.[id] || !!s.prices[id] : false));
+  const pe = d && ready ? bestPrice(id, d) : null;
   const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
   const src = v && unit ? priceSource(pe, v.key, v.type, settings.priceField) : null;
   const ownedV = v ? entry?.q?.[v.key] || 0 : 0;
@@ -281,14 +282,15 @@ export default function Scanner({ idx, openCard }) {
     // Vérifier : réponse à « je l'ai ? », rien n'entre dans la liste
     if (modeRef.current === 'check') {
       beep(); haptic();
-      const info = { id: pick.id, name: pick.name, alt: alt.length, check: true, t: Date.now() };
-      setFlash(info); setLast(info);
       const q0 = m?.quad || m?.used;
-      if (q0 && frameCanvas) readSlabLabel(frameCanvas, q0).then((g) => {
-        if (!g?.gc) return;
-        setFlash((f) => (f && f.t === info.t ? { ...f, graded: g } : f));
-        setLast((l) => (l && l.t === info.t ? { ...l, graded: g } : l));
-      }).catch(() => {});
+      const info = { id: pick.id, name: pick.name, alt: alt.length, check: true, t: Date.now(), lp: !!(q0 && frameCanvas) };
+      setFlash(info); setLast(info);
+      if (info.lp) {
+        // tant que l'étiquette n'est pas lue, pas de réponse (un boîtier n'est pas la carte brute) ; 1,5 s au plus
+        const done = (patch) => { setFlash((f) => (f && f.t === info.t ? { ...f, lp: false, ...patch } : f)); setLast((l) => (l && l.t === info.t ? { ...l, lp: false, ...patch } : l)); };
+        const to = setTimeout(() => done({}), 1500);
+        readSlabLabel(frameCanvas, q0).then((g) => { clearTimeout(to); done(g?.gc ? { graded: g } : g?.maybe ? { unreadable: true } : {}); }).catch(() => { clearTimeout(to); done({}); });
+      }
       return;
     }
     // même carte revenue tout de suite : on ne compte pas un 2e exemplaire sans le demander
@@ -517,7 +519,8 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
   }
   const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}` : f.d ? 'sans prix' : f.offline ? 'prix indisponible hors ligne' : '…';
   if (flash.check) {
-    const o = ownLine(f, flash.graded);
+    const o = flash.lp ? null : ownLine(f, flash.graded);
+    if (flash.lp) return <span className="scan-got check slim"><Icon name="scan" size={16} /><span className="sg-name">{flash.name}</span><span className="sg-set">lecture de l'étiquette…</span></span>;
     if (o) return <span className={`scan-got check slim ${o.have ? 'owned' : ''}`}><Icon name={o.have ? 'check' : 'scan'} size={16} /><span className="sg-name">{flash.name}</span><span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span></span>;
     return (
       <span className={`scan-got check ${o?.have ? 'owned' : ''}`}>
@@ -564,7 +567,7 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
   const [, tick] = useState(0);
   useEffect(() => { if (!stale) return undefined; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [stale]);
   const f = useCardFacts(last?.id || null, null);
-  const o = last ? ownLine(f, last.graded) : null;
+  const o = last && !last.lp ? ownLine(f, last.graded) : null;
   const sid = last ? setOf(last.id) : null;
   const card = last ? (f.d || { id: last.id, name: last.name, localId: localOf(last.id), s: sid }) : null;
   const wl = useApp((s) => (last ? s.coll.lists[`wish:${last.id}`] : null));
@@ -580,8 +583,8 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
           <div className="cp-band prev" role="status"><small>Carte précédente · il y a {Math.max(1, Math.round((Date.now() - last.t) / 1000))} s</small><b>{o ? o.text : '…'}</b></div>
         ) : (
           <div className={`cp-band ${o ? (o.have ? 'have' : o.part ? 'part' : 'miss') : 'wait'}`} role="status">
-            {o ? (o.have ? <Icon name="check" size={20} /> : <Icon name="close" size={18} />) : null}
-            <b>{o ? o.text : 'Lecture…'}</b>{f.offline ? <small>hors ligne · d'après ta collection</small> : null}
+            {o?.have ? <Icon name="check" size={20} /> : null}
+            <b>{o ? o.text : last.lp ? 'Lecture de l\'étiquette…' : 'Lecture…'}</b>{last.unreadable && o ? <small>étiquette illisible : réponse pour la carte brute</small> : f.offline ? <small>hors ligne · d'après ta collection</small> : null}
           </div>
         )}
         <div className={`cp-row ${stale ? 'stale' : ''}`}>
@@ -591,8 +594,8 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
           <div className="cp-info">
             <strong>{last.name}</strong>
             <small className="muted">{idx?.[sid]?.name || ''} · {displayNum(sid, localOf(last.id))}</small>
-            {last.graded?.gc ? <SlabTag g={last.graded} /> : null}
-            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{last.graded?.gc ? ' · prix carte brute' : f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
+            {last.graded?.gc ? <span className="cp-slab"><SlabTag g={last.graded} /><small className="muted">prix de la carte brute</small></span> : null}
+            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{!last.graded?.gc && f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
           </div>
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>

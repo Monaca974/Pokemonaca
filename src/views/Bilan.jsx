@@ -112,7 +112,7 @@ export default function Bilan({ idx, openCard }) {
               <tbody>
                 {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
                   <tr key={s.id}>
-                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${money(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
+                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
                     <td>{s.boosterSpent != null ? money(s.boosterSpent) : '—'}</td>
                     <td>{money(s.boosterValue)}</td>
                   </tr>
@@ -140,7 +140,7 @@ export default function Bilan({ idx, openCard }) {
                       <li key={d.id + d.vk + d.paid}>
                         <button className="var-row" onClick={() => openCard(tileOf(d))}>
                           <CardImg src={cardImage(tileOf(d), 'low', idx)} alt="" label={d.e.l} className="thumb" />
-                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {money(d.paid)} · vaut {money(d.value)}</small></span>
+                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {fmtEur(d.paid)} · vaut {fmtEur(d.value)}</small></span>
                           <span className="row-price"><strong className={d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
                         </button>
                       </li>

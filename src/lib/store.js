@@ -1,5 +1,5 @@
 // État de l'app : collection locale (hors ligne) + synchro avec Netlify + prix.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { mergeState, diffState, emptyState } from './merge.js';
 import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION } from './value.js';
@@ -640,13 +640,23 @@ export function bestPrice(id, d) {
 // ---------- Sets possédés gardés hors ligne ----------
 // Une fois par jour, en tâche de fond : le détail de chaque carte des sets où tu as au moins une carte,
 // et leurs petites images (le service worker les garde en cache). En boutique sans réseau, tout répond.
-export async function keepOwnedSetsOffline({ cardImage, getSet }) {
+export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
   try {
     if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
     const k = 'pm.offline.at';
     if (Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
-    const sets = [...new Set(Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean))];
+    const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
+    await getAllCards?.().catch(() => null); // catalogue complet : la recherche marche hors ligne
+    // cartes de la wishlist et du panier
+    const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id))];
+    await pool(wanted, 3, async (id) => { await getCard(id).catch(() => null); });
+    let recent = {};
+    try { recent = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); } catch { /* rien */ }
+    const recentIds = Object.entries(recent).filter(([, t]) => Date.now() - t < 30 * 24 * 3600e3).map(([sid]) => sid);
+    const sets = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds])];
+    let i = 0;
     for (const sid of sets) {
+      prog(`${++i}/${sets.length}`);
       const st = await getSet(sid).catch(() => null);
       if (!st?.cards) continue;
       await pool(st.cards, 3, async (c) => {
@@ -657,5 +667,14 @@ export async function keepOwnedSetsOffline({ cardImage, getSet }) {
       });
     }
     localStorage.setItem(k, String(Date.now()));
+    localStorage.setItem('pm.offline.n', String(sets.length));
+    prog('');
   } catch { /* on réessaiera au prochain lancement */ }
+}
+const offlineSubs = new Set();
+/** Progression du téléchargement hors ligne (« 3/8 » pendant, vide après). */
+export function useOfflineStatus() {
+  const [, tick] = useState(0);
+  useEffect(() => { const f = () => tick((x) => x + 1); offlineSubs.add(f); return () => offlineSubs.delete(f); }, []);
+  return { prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
 }

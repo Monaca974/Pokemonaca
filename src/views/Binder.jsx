@@ -119,25 +119,6 @@ export default function Binder({ setId, rows, idx, onOpen, session, page = 0, se
   const linkedCount = extra?.linked?.length || 0;
   return (
     <div className="binder-wrap">
-      <div className="binder-opts">
-        <Segmented small value={size} onChange={setSize} options={[{ value: 4, label: '4' }, { value: 9, label: '9' }, { value: 12, label: '12' }]} />
-        <span className="muted small">cases par page</span>
-      </div>
-      <div className="binder-ends">
-        {extra?.energy?.length ? (
-          <button className={`chip ${prefs.e ? 'on' : ''}`} onClick={() => setBinderPrefs(setId, { e: !prefs.e })} aria-pressed={prefs.e}>
-            {prefs.e ? <Icon name="check" size={14} /> : null} Énergies ({extra.energy.length})
-          </button>
-        ) : null}
-        {linkedCount ? (
-          <button className={`chip ${prefs.p ? 'on' : ''}`} onClick={() => setBinderPrefs(setId, { p: !prefs.p })} aria-pressed={prefs.p}>
-            {prefs.p ? <Icon name="check" size={14} /> : null} Promos du set ({linkedCount})
-          </button>
-        ) : null}
-        {promo ? <button className="chip" onClick={() => setPicker(true)}><Icon name="plus" size={14} /> Choisir des promos{prefs.add.length ? ` (${prefs.add.length})` : ''}</button> : null}
-      </div>
-
-      {extra?.energy?.length || linkedCount ? <FirstTip id="binderends">Énergies et promos du set sont rangées à la fin du classeur, hors master set. Décoche-les si tu ne les ranges pas.</FirstTip> : null}
       <div className="binder" ref={el} onScroll={onScroll}>
         {pages.map((pg, i) => (
           <div key={i} className={`binder-page cols-${SIZES[size]}`} aria-label={`Page ${i + 1}`}>
@@ -169,6 +150,28 @@ export default function Binder({ setId, rows, idx, onOpen, session, page = 0, se
         </label>
         <button className="icon-btn" disabled={cur >= pages.length - 1} onClick={() => goPage(cur + 1)} aria-label="Page suivante"><Icon name="chevron" size={18} /></button>
       </div>
+      {extra?.energy?.length || linkedCount ? <FirstTip id="binderends">Énergies et promos du set sont rangées à la fin du classeur, hors master set. Décoche-les dans les réglages du classeur.</FirstTip> : null}
+      <details className="binder-settings">
+        <summary className="small">Réglages du classeur · {size} cases par page</summary>
+      <div className="binder-opts">
+        <Segmented small value={size} onChange={setSize} options={[{ value: 4, label: '4' }, { value: 9, label: '9' }, { value: 12, label: '12' }]} />
+        <span className="muted small">cases par page</span>
+      </div>
+      <div className="binder-ends">
+        {extra?.energy?.length ? (
+          <button className={`chip ${prefs.e ? 'on' : ''}`} onClick={() => setBinderPrefs(setId, { e: !prefs.e })} aria-pressed={prefs.e}>
+            {prefs.e ? <Icon name="check" size={14} /> : null} Énergies ({extra.energy.length})
+          </button>
+        ) : null}
+        {linkedCount ? (
+          <button className={`chip ${prefs.p ? 'on' : ''}`} onClick={() => setBinderPrefs(setId, { p: !prefs.p })} aria-pressed={prefs.p}>
+            {prefs.p ? <Icon name="check" size={14} /> : null} Promos du set ({linkedCount})
+          </button>
+        ) : null}
+        {promo ? <button className="chip" onClick={() => setPicker(true)}><Icon name="plus" size={14} /> Choisir des promos{prefs.add.length ? ` (${prefs.add.length})` : ''}</button> : null}
+      </div>
+
+      </details>
       {sections.length > 1 ? (
         <div className="binder-jump">
           {sections.map((s) => <button key={s.k} className="link" onClick={() => goPage(firstOf(s.k))}>{s.label || 'Set'}</button>)}

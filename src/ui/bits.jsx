@@ -160,7 +160,7 @@ export function EyeToggle({ className = '' }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
-      <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
+      <Icon name={hidden ? 'eye' : 'eyeoff'} size={20} />
     </button>
   );
 }

@@ -34,7 +34,8 @@ export function useCardIndex(idx, enabled = true) {
     const base = all.data || (all.error ? Object.entries(owned).filter(([, e]) => qtyOf(e) > 0).map(([id, e]) => ({ id, name: e.n, localId: e.l, image: e.img })) : null);
     if (!base) return null;
     const seen = new Set();
-    const out = [...base, ...(all.data ? extraCards() : [])]
+    const frName = new Map((sd.data?.foreign || []).map((f) => [f.id, f.name]));
+    const out = [...base, ...(all.data ? extraCards() : [])].map((c) => (frName.has(c.id) ? { ...c, name: frName.get(c.id) } : c))
       .filter((c) => idx[setIdOf(c.id)] && !seen.has(c.id) && seen.add(c.id))
       .map((c) => {
         const st = idx[setIdOf(c.id)];

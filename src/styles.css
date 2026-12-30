@@ -1913,3 +1913,12 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .hero .link, .hero button.link { min-height: 44px; }
 @media (pointer: coarse) { .kbd-hint { display: none !important; } }
 .qp small { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.cp-slab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Classeur : numéros et noms des poches vides lisibles sur le fond sombre */
+.pocket-empty b { font: 700 17px var(--f-num); color: #d0d4db; }
+.pocket-empty small { font-size: 11.5px; color: #a9b0bb; }
+.binder-page.cols-4 .pocket-empty b { font-size: 14px; }
+.fr-chart text.axis { stroke: none; }
+.binder-settings { margin: 10px 0; }
+.binder-settings summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
+.binder-settings[open] { display: grid; gap: 10px; }

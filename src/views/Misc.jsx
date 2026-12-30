@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login } from '../lib/store.js';
+import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login, useOfflineStatus } from '../lib/store.js';
 import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
 import { ago, fmtInt } from '../lib/format.js';
@@ -23,6 +23,7 @@ export function Settings() {
   const hasPw = useApp((s) => !!s.key);
   const [cleared, setCleared] = useState(false);
   const [tipsReset, setTipsReset] = useState(false);
+  const off = useOfflineStatus();
   return (
     <div className="page settings">
       <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(nOwned)} cartes différentes</span></>} cell="v0.2" cellSub="PokeMonaca" />
@@ -61,7 +62,7 @@ export function Settings() {
         <p className="small">
           <Icon name="cloud" size={16} /> {sync.state === 'syncing' ? 'Synchronisation…' : sync.state === 'offline' ? 'Hors ligne : tes modifications seront envoyées au retour du réseau.' : sync.state === 'error' ? `Synchro impossible : ${sync.error}. Tes modifications restent sur cet appareil, nouvel essai dans 30 s.` : `Synchronisé ${ago(sync.at)}`}
         </p>
-        <p className="muted small">{fmtInt(nOwned)} cartes différentes dans ta collection{n > nOwned ? ` (+ ${fmtInt(n - nOwned)} fiches gardées pour la wishlist ou l'historique)` : ''}.</p>
+        <p className="muted small">{fmtInt(nOwned)} cartes différentes dans ta collection{n > nOwned ? ` (+ ${fmtInt(n - nOwned)} fiche${n - nOwned > 1 ? 's' : ''} gardée${n - nOwned > 1 ? 's' : ''} pour la wishlist ou l'historique)` : ''}.</p>
         <div className="row-start">
           <button className="btn ghost" onClick={() => syncNow()}><Icon name="cloud" size={18} /> Synchroniser</button>
           <button className="btn ghost" disabled={!!job} onClick={() => refreshPrices({ force: true })}>
@@ -73,7 +74,7 @@ export function Settings() {
         </div>
       </LabelSection>
 
-      <LabelSection title="Hors ligne" meta="Sets où tu as des cartes, gardés une fois par jour" cell={(() => { const t = +localStorage.getItem('pm.offline.at') || 0; return t ? ago(t) : '—'; })()} cellSub="mis à jour" />
+      <LabelSection title="Hors ligne" meta={off.prog ? `Téléchargement en cours · set ${off.prog}` : `${off.n ? `${off.n} sets` : 'Tes sets'}, ta wishlist, ton panier et les sets ouverts ce mois-ci`} cell={off.prog ? 'En cours' : off.at ? ago(off.at) : '—'} cellSub={off.prog ? off.prog : 'mis à jour'} />
 
       <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
         <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>

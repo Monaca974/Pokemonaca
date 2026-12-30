@@ -220,7 +220,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           </p>
           <div className="owned-sum">
             <PriceStat pe={pe} variants={baseVariants} settings={settings} />
-            {total ? <div className="span2"><small>Tes {total} exemplaire{total > 1 ? 's' : ''} valent</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
+            {total ? <div className="span2"><small>{total > 1 ? `Tes ${total} exemplaires valent` : 'Ton exemplaire vaut'}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
@@ -229,7 +229,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
             <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
           ) : null}
-          {variants.some((v) => !entry?.mp?.[v.key] && priceSource(pe, v.key, v.type, settings.priceField) === 'fr~') ? (
+          {baseVariants[0] && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'fr~' ? (
             <FirstTip id="frest"><b>FR estimé</b> : pas de prix FR propre à cette version, l'app part du prix FR de la carte et applique l'écart observé sur Cardmarket.</FirstTip>
           ) : null}
           <h3 className="sub">Variantes <small>prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} Cardmarket, FR quand il existe</small></h3>

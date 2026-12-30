@@ -109,6 +109,10 @@ export default function SetView({ id, idx, openCard }) {
   }, [lists]);
 
   useEffect(() => { try { localStorage.setItem(LSK, view); } catch { /* rien */ } }, [view]);
+  // sets ouverts ces 30 derniers jours : gardés hors ligne eux aussi
+  useEffect(() => {
+    try { const r = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); r[id] = Date.now(); localStorage.setItem('pm.recentSets', JSON.stringify(r)); } catch { /* rien */ }
+  }, [id]);
 
   // Charge en arrière-plan le détail des cartes (variantes + prix), depuis le cache si possible.
   useEffect(() => {
@@ -217,6 +221,11 @@ export default function SetView({ id, idx, openCard }) {
     setLastAdd({ name: r.c.name, label: v.label, n: getApp().coll.cards[r.c.id]?.q?.[v.key] || 1, t: Date.now() });
   };
 
+  const finishSession = () => {
+    const n = stack.current.length;
+    setEntering(false);
+    if (n) toast(`Séance terminée : +${n} carte${n > 1 ? 's' : ''} · ${set?.name || 'set'} à ${pctDone(info.owned, info.total)} %`);
+  };
   const undoOne = () => {
     const x = stack.current.pop();
     if (!x) return;
@@ -291,7 +300,7 @@ export default function SetView({ id, idx, openCard }) {
                     <VersionOptions list={versions.filter((v) => !baseLabel || v.label !== baseLabel)} />
                   </select>
                 </label>
-                <button className="btn small primary" onClick={() => { const n = stack.current.length; setEntering(false); if (n) toast(`Séance terminée : +${n} carte${n > 1 ? 's' : ''} · ${set?.name || 'set'} à ${pctDone(info.owned, info.total)} %`); }}>Terminer</button>
+                <button className="btn small primary" onClick={finishSession}>Terminer</button>
               </div>
             ) : mini ? (
               <div className="sticky-id" aria-hidden="true">
@@ -414,6 +423,7 @@ export default function SetView({ id, idx, openCard }) {
               <>
                 <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}>{lastAdd.undone ? <><b>{lastAdd.name} retirée</b>{lastAdd.more ? `encore ${lastAdd.more} à annuler` : lastAdd.label}</> : <><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total · séance +{sessN} · {fmtInt(info?.owned || 0)}/{fmtInt(info?.total || 0)}</>}</span>
                 <button className="btn small ghost" onClick={undoOne} disabled={!stack.current.length}><Icon name="back" size={16} /> Annuler</button>
+                <button className="btn small primary" onClick={finishSession}>Terminer</button>
               </>
             ) : <span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span>
           ) : (
