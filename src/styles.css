@@ -1940,3 +1940,71 @@ body:has(.net-chip) .page { padding-top: 40px; }
   .cp-price { font-size: 19px; line-height: 1.15; }
   .cp-price small { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 }
+
+/* Bandeau rouge : seulement l'en-tête de la page (l'étiquette). Les sections ont un titre simple. */
+.lsec-head { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px 8px; align-items: end; }
+.lsec-head .slab-main { padding: 0; }
+.lsec-head .slab-name { font: 700 17px/1.2 var(--f-ui); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.lsec-head .slab-meta { font: 500 13px/1.35 var(--f-ui); }
+.lsec-head .slab-grade { border-left: 0; padding: 0 0 0 12px; min-width: 0; justify-items: end; text-align: right; }
+.lsec-head .slab-grade strong { font-size: 17px; }
+.lsec-body { border-top: 1px solid var(--line2); border-radius: 8px; }
+.lsec-flush .lsec-head { border-radius: 0; margin-bottom: 4px; }
+.hero, .home-hero { box-shadow: 0 1px 0 var(--plastic-hi), 0 10px 24px -14px rgba(20, 24, 31, .4); }
+.lsec + .lsec { margin-top: 10px; }
+
+/* Fiche : historique FR replié en une ligne */
+.fr-fold { margin-top: 14px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface); }
+.fr-fold-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: none; border: 0; color: var(--ink); font: 500 14.5px/1.3 var(--f-ui); text-align: left; cursor: pointer; }
+.fr-fold-btn strong { font-family: var(--f-num); font-weight: 700; margin-left: 6px; white-space: nowrap; }
+.fr-fold-btn svg { transition: transform .18s ease; flex: none; color: var(--muted); }
+.fr-fold.open .fr-fold-btn svg { transform: rotate(90deg); }
+.fr-fold .fr-chart { margin: 0; padding: 0 14px 12px; border: 0; }
+@media (prefers-reduced-motion: reduce) { .fr-fold-btn svg { transition: none; } }
+
+/* Cartes manquantes : en couleurs partout, repérées par un rond vide (le rond vert coché = possédée) */
+.tile.tile.missing .cimg, .tile.tile.missing:hover .cimg { filter: none; opacity: 1; }
+.tile.missing .price { opacity: 1; }
+.tile.missing .tile-cap .nm { color: var(--ink); }
+.own-badge.none { background: rgba(255, 255, 255, .92); }
+.own-badge.none .own-dot { background: none; box-shadow: inset 0 0 0 2px #8a929e; }
+.own-badge.none .own-dot::after { display: none; }
+
+/* Critique 10 — détecteur */
+/* Scanner : la croix et le son restent visibles et utilisables au-dessus du message d'erreur caméra */
+.scan-top { z-index: 3; }
+/* Une seule ligne rouge par écran : la carte de valeur n'en porte plus */
+.hero::before, .home-hero::before { content: none; display: none; }
+/* Nom d'un bloc sans logo : lisible même quand le bloc n'est pas commencé */
+.bloc:not(.started) .bloc-logo:has(.logo-fallback) { opacity: 1; filter: none; }
+/* Majuscules accentuées (RÉGLAGES, ÉTRANGÈRES) : plus collées au bord */
+.slab-name { line-height: 1.2; }
+/* Cibles tactiles à 44 px sur téléphone */
+@media (pointer: coarse) {
+  .btn.small, .seg button, .chip, .scan-btn, .icon-btn.small { min-height: 44px; }
+  .scan-btn, .icon-btn.small { min-width: 44px; }
+  .reveal-money { min-height: 44px; padding: 0 6px; margin: -10px -6px; }
+  .lsec-body summary, .more-help summary, .col-edit summary { min-height: 44px; display: flex; align-items: center; }
+  .rows .var-row, .stat-bloc-row, .legend-btn { min-height: 44px; }
+}
+.sets-skel i { display: block; min-height: 92px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--line2); }
+/* Vignettes sans image (hors ligne) : seulement le numéro, centré */
+.scan-thumb .cimg.blank, .pick-img .cimg.blank { padding: 2px; display: grid; place-items: center; }
+.scan-thumb .cimg.blank .blank-note, .scan-thumb .cimg.blank .blank-retry, .pick-img .cimg.blank .blank-note, .pick-img .cimg.blank .blank-retry { display: none; }
+.scan-thumb .cimg.blank > span:first-child, .pick-img .cimg.blank > span:first-child { font: 700 13px var(--f-num); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* Fiche : nom de set long sur petit écran */
+.card-slab .slab-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-slab .slab-meta { flex-wrap: nowrap; min-width: 0; }
+/* Bandeau en sombre : le rouge de l'étiquette, pas un rose */
+:root[data-theme='dark'] .slab { box-shadow: inset 0 4px 0 var(--red-fill), 0 1px 0 var(--plastic-hi), 0 6px 16px -10px rgba(0, 0, 0, .5); }
+:root[data-theme='dark'] .cs-label { border-top-color: var(--red-fill); }
+.col-new { display: flex; gap: 8px; margin-top: 6px; }
+.col-new input { flex: 1; min-width: 0; min-height: 44px; }
+/* Scanner : « pour toutes », deux groupes nommés, la valeur appliquée reste visible */
+.tray-bulk { flex-wrap: wrap; gap: 6px 16px; overflow: visible; }
+.tb-group { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tb-group > small { min-width: 44px; }
+.tray-bulk .chip.on { background: var(--ink); color: var(--bg, #fff); border-color: var(--ink); display: inline-flex; align-items: center; gap: 4px; }
+.mini-load-wrap { display: inline-grid; gap: 4px; }
+/* Origine d'une carte achetée : sur deux lignes si besoin, jamais tronquée */
+.tile-origin { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }

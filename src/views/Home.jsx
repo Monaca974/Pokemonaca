@@ -60,7 +60,7 @@ export default function Home({ idx, openCard }) {
         </span>
         <span className="ct-text">
           <strong>Mes cartes</strong>
-          <small className="muted">{fmtInt(sum.unique)} cartes différentes dans {fmtInt(d.sets)} extension{d.sets > 1 ? 's' : ''}</small>
+          <small className="muted">{fmtInt(sum.unique)} cartes différentes dans {fmtInt(d.sets)} set{d.sets > 1 ? 's' : ''}</small>
         </span>
         <Icon name="chevron" size={20} />
       </button>
@@ -78,7 +78,7 @@ export default function Home({ idx, openCard }) {
           </HScroll>
         </section>
       ) : (
-        <p className="empty">Ta collection est vide : cherche une carte ou une extension pour commencer.</p>
+        <p className="empty">Ta collection est vide : cherche une carte ou un set pour commencer.</p>
       )}
     </div>
   );
@@ -101,6 +101,13 @@ function SetsInProgress({ idx }) {
     return Object.keys(last).filter((sid) => idx[sid] && bySet[sid] && started(sid)).sort((a, b) => last[b] - last[a]).slice(0, 4)
       .map((sid) => ({ st: idx[sid], b: bySet[sid], total: totalOf(idx[sid], idx) }));
   }, [cards, bySet, idx]);
+  // place gardée pendant le chargement de la liste des sets : « Derniers ajouts » ne saute pas
+  if (!idx && Object.keys(cards).length >= 5) return (
+    <section aria-busy="true">
+      <div className="row-between"><h2 className="sec">Sets en cours</h2></div>
+      <div className="sets home-sets sets-skel" aria-hidden="true"><i /><i /></div>
+    </section>
+  );
   if (!sets.length) return null;
   return (
     <section>
@@ -125,7 +132,7 @@ function SetsInProgress({ idx }) {
 }
 
 /** Prix FR (ou toutes langues) des premiers résultats : en boutique, la réponse à « combien ? » sans ouvrir la fiche. */
-function useResultPrices(rows) {
+export function useResultPrices(rows) {
   const settings = useApp(settingsOf);
   const prices = useApp((s) => s.prices);
   const frJob = useApp((s) => s.frJob);
@@ -192,14 +199,14 @@ export function HomeSearch({ idx, openCard }) {
       <label className="searchbar">
         <Icon name="search" />
         <input id="home-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setActive(true)}
-          placeholder="Chercher une carte ou une extension" enterKeyHint="search" aria-label="Chercher une carte ou une extension" />
+          placeholder="Chercher une carte ou un set" enterKeyHint="search" aria-label="Chercher une carte ou un set" />
         {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : <kbd className="kbd-hint" aria-hidden="true">/</kbd>}
       </label>
       {dq ? (
         <>
           {sets.length ? (
             <>
-              <h3 className="sub">Extensions</h3>
+              <h3 className="sub">Sets</h3>
               <ul className="set-results">
                 {sets.map((st) => {
                   const total = totalOf(st, idx), owned = bySet[st.id]?.unique || 0;
@@ -222,7 +229,7 @@ export function HomeSearch({ idx, openCard }) {
             const dym = didYouMean(all.index, dq);
             return dym ? (
               <p className="empty">Aucun résultat pour « {dq} ». <button className="chip" onClick={() => setQ(dym)}>Tu voulais dire {dym} ?</button></p>
-            ) : <p className="empty">Aucune carte ni extension trouvée. Essaie le nom français (« Dracaufeu »), un numéro (« 158 »), ou scanne la carte en mode Vérifier.</p>;
+            ) : <p className="empty">Aucune carte ni set trouvé. Essaie le nom français (« Dracaufeu »), un numéro (« 158 »), ou scanne la carte en mode Vérifier.</p>;
           })() : null}
           {results.length ? (
             <div className="row-between search-head">

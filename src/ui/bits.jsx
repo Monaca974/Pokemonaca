@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 import Icon from './icons.jsx';
 import { englishFallback } from '../lib/tcgdex.js';
 
-/** Image de carte avec repli FR -> EN -> carte vierge. */
-export function CardImg({ src, alt, label, className = '', eager = false }) {
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Image de carte avec repli FR -> EN -> petite image -> carte vierge. */
+export function CardImg({ src, alt, label, className = '', eager = false, fallback }) {
   const [cur, setCur] = useState(src);
   const [failed, setFailed] = useState(!src);
   const tries = useRef(0);
@@ -22,15 +24,21 @@ export function CardImg({ src, alt, label, className = '', eager = false }) {
     return (
       <div className={`cimg blank ${className}`} role="img" aria-label={alt}>
         <span>{label || alt}</span>
-        <small className="blank-note">image indisponible</small>
-        {src ? <span className="blank-retry" role="button" tabIndex={0} aria-label="Réessayer de charger l'image"
+        <small className="blank-note">{offlineNow() ? 'image au retour du réseau' : 'image indisponible'}</small>
+        {src && !offlineNow() ? <span className="blank-retry" role="button" tabIndex={0} aria-label="Réessayer de charger l'image"
           onClick={(e) => { e.stopPropagation(); retry(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); retry(); } }}>Réessayer</span> : null}
       </div>
     );
   }
   return (
     <img className={`cimg ${className}`} src={cur} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
-      onError={() => { const en = englishFallback(cur); if (en && en !== cur && !/[?&]r=/.test(cur)) setCur(en); else setFailed(true); }} />
+      onError={() => {
+        const en = englishFallback(cur);
+        if (en && en !== cur && !/[?&]r=/.test(cur)) setCur(en);
+        // image HD introuvable (souvent : hors ligne) : la petite image, déjà gardée, plutôt qu'un cadre vide
+        else if (fallback && cur !== fallback) setCur(fallback);
+        else setFailed(true);
+      }} />
   );
 }
 

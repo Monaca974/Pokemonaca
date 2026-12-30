@@ -535,7 +535,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
         <span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span>
         <b className={`sg-badge ${o ? (o.have ? 'have' : 'fresh') : 'wait'}`}>{o ? (o.have ? '✓ ' : '') + o.text : '…'}</b>
         <span className="sg-price">{price}</span>
-        {flash.alt ? <span className="sg-check">même illustration ailleurs : vérifie l'extension</span> : null}
+        {flash.alt ? <span className="sg-check">même illustration ailleurs : vérifie le set</span> : null}
       </span>
     );
   }
@@ -736,7 +736,7 @@ function Tray({ modes, items, idx, openCard, open, setOpen, flashKey, say, onSea
     say(text, () => replaceScans(before));
   };
   const addLabel = busy ? `${busy.n}/${busy.total}` : toCheck.length && warn ? `Ajouter quand même (${what})` : count > 1 ? `Ajouter ${what}` : 'Ajouter la carte';
-  const sub = done ? done.text : toCheck.length ? `${toCheck.length} à vérifier : touche la bonne extension`
+  const sub = done ? done.text : toCheck.length ? `${toCheck.length} à vérifier : touche le bon set`
     : unknown ? (count ? `+ ${unknown} non reconnue${unknown > 1 ? 's' : ''} à chercher` : 'Touche « Chercher la carte » pour la retrouver')
       : null;
   const remove = (it) => { const r = removeScan(it.k); say(`${it.name} retirée de la liste`, () => restoreScans(r)); };
@@ -759,13 +759,22 @@ function Tray({ modes, items, idx, openCard, open, setOpen, flashKey, say, onSea
       {open ? (
         <>
           {real.length > 1 ? (
-            <div className="tray-bulk">
-              <small className="muted">Toutes · origine</small>
-              <button className="chip" onClick={() => forAll({ bp: '' }, 'Toutes : booster')}>Booster</button>
-              <button className="chip" onClick={() => forAll({ bp: '0' }, 'Toutes : gratuites')}>Gratuite</button>
-              <small className="muted">· état</small>
-              <button className="chip" onClick={() => forAll({ cond: 'NM' }, 'Toutes : Near Mint')}>NM</button>
-              <button className="chip" onClick={() => forAll({ cond: 'GD' }, 'Toutes : Good')}>Good</button>
+            <div className="tray-bulk" role="group" aria-label="Pour toutes les cartes de la liste">
+              {(() => {
+                // la puce reste allumée tant que toutes les cartes ont cette valeur
+                const all = (f) => real.every(f);
+                const chip = (on, label, fn) => <button className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={fn}>{on ? <Icon name="check" size={14} /> : null}{label}</button>;
+                return (
+                  <>
+                    <div className="tb-group"><small className="muted">Origine</small>
+                      {chip(all((it) => !it.bp), 'Booster', () => forAll({ bp: '' }, 'Toutes : booster'))}
+                      {chip(all((it) => it.bp === '0'), 'Gratuite', () => forAll({ bp: '0' }, 'Toutes : gratuites'))}</div>
+                    <div className="tb-group"><small className="muted">État</small>
+                      {chip(all((it) => it.cond === 'NM'), 'NM', () => forAll({ cond: 'NM' }, 'Toutes : Near Mint'))}
+                      {chip(all((it) => it.cond === 'GD'), 'Good', () => forAll({ cond: 'GD' }, 'Toutes : Good'))}</div>
+                  </>
+                );
+              })()}
             </div>
           ) : null}
           <div className="tray-list" ref={listRef}>
@@ -853,7 +862,7 @@ function ScanRow({ it, idx, openCard, onRemove }) {
         <div className="scan-more">
           {needCheck ? (
             <div className="scan-alt">
-              <small>Même illustration dans d'autres extensions : laquelle as-tu ?</small>
+              <small>Même illustration dans d'autres sets : lequel as-tu ?</small>
               <div className="chips">
                 <button className="chip on" aria-pressed="true" onClick={() => updateScan(it.k, { checked: true })}>{st?.name || sid} · {displayNum(sid, localOf(it.id))}</button>
                 {it.alt.map((a) => (

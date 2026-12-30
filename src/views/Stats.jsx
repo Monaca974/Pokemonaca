@@ -179,7 +179,7 @@ export function Repartition({ sum, idx, tree }) {
                 {r.cards > 0 ? <i className="seg-cards" style={{ width: `${(r.cards / max) * 100}%` }} /> : null}
                 {r.sealed > 0 ? <i className="seg-sealed" style={{ width: `${(r.sealed / max) * 100}%` }} /> : null}
               </span>
-              <span className="bar-val">{moneyHidden() ? '' : fmtEurShort(r.total)} <small className="muted">{Math.round((r.total / sum.total) * 100)} %</small></span>
+              <span className="bar-val">{moneyHidden() ? '' : fmtEurShort(r.total)} <small className="muted">{r.total > 0 && r.total / sum.total < 0.005 ? '<1' : Math.round((r.total / sum.total) * 100)} %</small></span>
             </button>
           </li>
         ))}

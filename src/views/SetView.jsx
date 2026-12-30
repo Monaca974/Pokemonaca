@@ -156,9 +156,16 @@ export default function SetView({ id, idx, openCard }) {
       const value = cv ? cv.value : 0;
       const ownedVariants = vars ? vars.filter((v) => e?.q?.[v.key] > 0).length : 0;
       const partial = q > 0 && !!vars && vars.some((v) => !(e?.q?.[v.key] > 0));
+      // tuile d'une carte possédée dans une autre version que la principale : prix de la version qu'on a
+      let tileUnit = unit, tileIntl = intl;
+      if (q && vars && !(e?.q?.[vars[0].key] > 0)) {
+        const v = vars.find((x) => e?.q?.[x.key] > 0);
+        const u2 = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
+        if (u2 != null) { tileUnit = u2; tileIntl = priceSource(pe, v.key, v.type, settings.priceField) === 'cm' ? (frChecked(c.id) ? true : 'wait') : false; }
+      }
       const dn = displayNum(c.g, c.localId);
       const t = dn === c.localId ? c : { ...c, localId: dn };
-      return { c, t, d, vars, pe, unit, intl, e, q, value, cv, ownedVariants, partial, key: orderKey(id, children, c.g, c.localId) };
+      return { c, t, d, vars, pe, unit, intl, tileUnit, tileIntl, e, q, value, cv, ownedVariants, partial, key: orderKey(id, children, c.g, c.localId) };
     });
     const owned = rows.filter((r) => r.q > 0);
     const core = rows.filter((r) => !isBonus(r.c.id));
@@ -295,7 +302,7 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><RevealMoney v={info.value} /></p>
-              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span>}</strong>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted">… / …</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
@@ -379,7 +386,7 @@ export default function SetView({ id, idx, openCard }) {
               {view === 'grid' ? (
                 <div className="tiles">
                   {rows.map((r) => (
-                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null} bonus={isBonus(r.c.id)}
+                    <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.tileUnit} intl={r.tileIntl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null} bonus={isBonus(r.c.id)}
                       picked={inCart[r.c.id]} entryMode={entering}
                       onOpen={picking ? () => togglePick(r) : entering ? () => addOne(r) : () => openCard(r.c, rows.map((x) => x.c))}
                       onLong={() => openCard(r.c, rows.map((x) => x.c))} />
@@ -452,20 +459,26 @@ export default function SetView({ id, idx, openCard }) {
   );
 }
 
-function parseNumbers(text, cards) {
-  const byNum = new Map();
+function parseNumbers(text, cards, groups = []) {
   const key = (s) => String(s).toLowerCase().replace(/^0+(?=\d)/, '');
-  for (const c of cards) byNum.set(key(c.localId), c);
+  const mapOf = (list) => { const m = new Map(); for (const c of list) m.set(key(c.localId), c); return m; };
+  const main = mapOf(cards);
+  // « cc3 », « CC 3-5 » : numéros d'un sous-set à préfixe, acceptés depuis n'importe quel onglet
+  const pref = {};
+  for (const g of groups) { const p = displayNum(g.id, '').trim().toLowerCase(); if (p) pref[p] = mapOf(g.cards); }
   const found = [], unknown = [];
-  for (const tok of text.split(/[\s,;]+/).filter(Boolean)) {
+  for (let tok0 of text.replace(/\b([a-z]{2})\s+(?=\d)/gi, '$1').split(/[\s,;]+/).filter(Boolean)) {
+    let byNum = main, tok = tok0;
+    const pm = tok0.toLowerCase().match(/^([a-z]{2})(\d.*)$/);
+    if (pm && pref[pm[1]]) { byNum = pref[pm[1]]; tok = pm[2]; }
     const m = tok.match(/^(\d+)-(\d+)$/);
     if (m) {
       const a = +m[1], b = +m[2];
-      if (b - a > 300 || b < a) { unknown.push(tok); continue; }
+      if (b - a > 300 || b < a) { unknown.push(tok0); continue; }
       for (let n = a; n <= b; n++) { const c = byNum.get(String(n)); if (c) found.push(c); else unknown.push(String(n)); }
     } else {
       const c = byNum.get(key(tok));
-      if (c) found.push(c); else unknown.push(tok);
+      if (c) found.push(c); else unknown.push(tok0);
     }
   }
   return { found, unknown };
@@ -485,7 +498,7 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
   };
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
-  const { found, unknown } = useMemo(() => parseNumbers(text, set.cards), [text, set]);
+  const { found, unknown } = useMemo(() => parseNumbers(text, set.cards, groups), [text, set, groups]);
 
   const apply = async () => {
     setBusy(true);
@@ -556,7 +569,7 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
     for (const r of info.rows) {
       if (!r.vars?.length) continue;
       if (!withBonus && isBonus(r.c.id)) continue; // cartes bonus : hors set, en option
-      const card = { ...r.c, s: r.c.g };
+      const card = { ...r.c, s: r.c.g, dn: r.t.localId }; // dn : numéro affiché (« CC 001 » pour les sous-sets)
       if (mode === 'set') {
         if (!r.q) out.push({ id: r.c.id, vk: r.vars[0].key, vt: r.vars[0].type, pe: r.pe, card, variant: r.vars[0], detail: r.d });
       } else {
@@ -593,17 +606,12 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
                 <h3 className="sub">Les plus chères</h3>
                 <ul className="cost-top">
                   {top.map((l) => (
-                    <li key={l.id + l.vk}><span>{l.card.localId} · {l.card.name}{mode === 'master' ? <small className="muted"> · {l.variant.label}</small> : null}</span>
+                    <li key={l.id + l.vk}><span>{l.card.dn || l.card.localId} · {l.card.name}{mode === 'master' ? <small className="muted"> · {l.variant.label}</small> : null}</span>
                       <strong>{fmtEur(l.unit)}{l.src === 'cm' ? <i className="intl-mark">TL</i> : null}</strong></li>
                   ))}
                 </ul>
               </>
             ) : null}
-            <button className="btn primary" disabled={!items.length} onClick={() => { addManyToCart(items); setAdded(items.length); }}>
-              <Icon name="cart" size={18} /> Tout ajouter au panier ({fmtInt(items.length)})
-            </button>
-            <button className="btn ghost" onClick={onPick}><Icon name="cart" size={18} /> Choisir carte par carte</button>
-            {added ? <p className="ok small"><Icon name="check" size={16} /> {fmtInt(added)} ajoutée{added > 1 ? 's' : ''} au panier (onglet Listes).</p> : null}
             <p className="muted small">Prix des cartes françaises ({PRICE_FIELDS[prefs.field].label.toLowerCase()}) ajusté selon l'état. TL : pas de prix FR, prix Cardmarket toutes langues.</p>
           </>
         )}

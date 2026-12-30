@@ -13,6 +13,7 @@ const CONDITION_LABEL = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.label])
 import { fmtEur, fmtInt, norm, cmpLocal, pctDone } from '../lib/format.js';
 import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper, LabelSection, PageSlab } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
+import { useResultPrices } from './Home.jsx';
 import Icon from '../ui/icons.jsx';
 import { toast } from '../lib/toast.js';
 
@@ -75,11 +76,16 @@ export function Lists({ idx, openCard }) {
 
   return (
     <div className="page lists">
-      <PageSlab title="Listes" meta={<><span>Ce que je cherche</span><span>ce que j'ai en trop</span></>} cell={fmtInt(wishes.length + cart.length)} cellSub="à trouver" />
+      <PageSlab title="Listes" meta={<><span>Ce que je cherche</span><span>ce que j'ai en trop</span></>} cell={fmtInt(wishes.length)} cellSub="à trouver" />
 
-      <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} idx={idx} openCard={openCard} />
+      <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
 
-      <Cart items={cart} prices={prices} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
+      <LabelSection title="Mes listes" meta="À la main, ou toutes les cartes d'un Pokémon" cell={fmtInt(cols.length)}
+        action={creating ? null : <button className="btn small primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Créer une liste</button>}>
+        {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
+        {!cols.length && !creating ? <p className="muted small">Aucune liste. Ajoute des cartes depuis leur fiche avec « Listes », ou crée une liste « Ronflex » qui suit toutes les cartes Ronflex.</p> : null}
+        {cols.length ? <div className="sets">{cols.map((c) => <CollectionCard key={c.id} col={c} />)}</div> : null}
+      </LabelSection>
 
       <LabelSection title="Doublons" meta={`valeur ${money(dupes.reduce((s, d) => s + d.value, 0))}`} cell={`+${fmtInt(dupes.reduce((s, d) => s + d.extra, 0))}`} cellSub="en trop"
         action={dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}>
@@ -105,13 +111,6 @@ export function Lists({ idx, openCard }) {
         ) : <p className="muted small">Rien à vendre pour l'instant.</p>}
       </LabelSection>
 
-      <LabelSection title="Mes collections" meta="Par Pokémon ou à la main" cell={fmtInt(cols.length)}
-        action={<button className="btn ghost small" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Nouvelle</button>}>
-        {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
-        {!cols.length && !creating ? <p className="muted small">Aucune collection. Exemple : « Ronflex » suit toutes les cartes Ronflex.</p> : null}
-        {cols.length ? <div className="sets">{cols.map((c) => <CollectionCard key={c.id} col={c} />)}</div> : null}
-      </LabelSection>
-
       <LabelSection title="Vue par Pokémon" meta="Toutes les cartes françaises d'un Pokémon">
         <PokemonPicker onPick={(d) => go('pokemon', d[0])} />
       </LabelSection>
@@ -120,22 +119,22 @@ export function Lists({ idx, openCard }) {
 }
 
 function NewCollection({ onDone }) {
-  const [type, setType] = useState('pokemon');
+  const [type, setType] = useState('manual');
   const [name, setName] = useState('');
   const [mon, setMon] = useState(null);
   const create = () => {
-    const nm = name.trim() || (mon ? `Collection ${mon[1]}` : '');
+    const nm = name.trim() || (mon ? mon[1] : '');
     if (!nm || (type === 'pokemon' && !mon)) return;
     onDone(createCollection({ name: nm, rule: type === 'pokemon' ? { type: 'pokemon', dex: mon[0], name: mon[1] } : { type: 'manual' } }));
   };
   return (
     <div className="copy-form">
-      <Segmented small value={type} onChange={setType} options={[{ value: 'pokemon', label: 'Un Pokémon' }, { value: 'manual', label: 'Manuelle' }]} />
+      <Segmented small value={type} onChange={setType} options={[{ value: 'manual', label: 'À la main' }, { value: 'pokemon', label: 'Un Pokémon' }]} />
       {type === 'pokemon' ? (
         mon ? <p>Pokémon : <strong>{mon[1]}</strong> <button className="link" onClick={() => setMon(null)}>changer</button></p>
-          : <PokemonPicker onPick={(d) => { setMon(d); if (!name) setName(`Collection ${d[1]}`); }} />
+          : <PokemonPicker onPick={(d) => { setMon(d); if (!name) setName(d[1]); }} />
       ) : null}
-      <label className="field"><span>Nom</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder={type === 'pokemon' ? 'Collection Ronflex' : 'Mes illustrations préférées'} /></label>
+      <label className="field"><span>Nom</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder={type === 'pokemon' ? 'Ronflex' : 'Mes illustrations préférées'} autoFocus /></label>
       <div className="row-end">
         <button className="btn ghost" onClick={() => onDone(null)}>Annuler</button>
         <button className="btn primary" onClick={create} disabled={type === 'pokemon' ? !mon : !name.trim()}><Icon name="check" size={16} /> Créer</button>
@@ -224,7 +223,7 @@ function Cart({ items, prices, prefs, setPrefs, idx, openCard }) {
   );
 }
 
-function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
+function Wishlist({ wishes, prices, settings, prefs, setPrefs, idx, openCard }) {
   const [push, setPush] = useState('…');
   const [msg, setMsg] = useState(null);
   useEffect(() => { pushStatus().then(setPush).catch(() => setPush('unsupported')); }, []);
@@ -238,8 +237,9 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
       {rows.length ? (() => {
         const all = costOf(wishes.map((w) => ({ id: w.id, vk: w.vk, vt: w.vt || 'normal' })), prices, prefs);
         return <p className="wish-total small">Tout acheter : <strong className="gold">{fmtEur(all.total)}</strong>
-          <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''} (réglages du panier)</span></p>;
+          <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''}</span></p>;
       })() : null}
+      {rows.length ? <details className="cost-prefs"><summary className="muted small">État et prix utilisés pour le total</summary><CostControls prefs={prefs} onChange={setPrefs} /></details> : null}
       {!rows.length ? <p className="muted small">Wishlist vide. Bouton « Wishlist » dans la fiche d'une carte.</p> : (
         <ul className="rows">
           {rows.map(({ w, p, hit }) => (
@@ -293,6 +293,9 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
   const owned = rows.filter((r) => qtyOf(r.e));
   const value = owned.reduce((s, r) => s + cardValue(r.e, prices[r.c.id], settings).value, 0);
   const shown = rows.filter((r) => (filter === 'owned' ? qtyOf(r.e) : filter === 'missing' ? !qtyOf(r.e) : true));
+  // prix des cartes manquantes aussi (comme dans un set) : c'est ce qu'il faut savoir pour compléter
+  const missingRows = useMemo(() => rows.filter((r) => !qtyOf(r.e)), [rows]);
+  const rp = useResultPrices(missingRows);
   return (
     <div className="page">
       <header className="page-head sub-head">
@@ -313,7 +316,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
       <div className="tiles">
         {shown.map((r) => (
           <CardTile key={r.c.id} card={r.c} entry={r.e} sub={r.st?.name} img={cardImage(r.c, 'low', idx)}
-            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value / qtyOf(r.e) : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
+            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value / qtyOf(r.e) : rp[r.c.id]?.unit} intl={qtyOf(r.e) ? false : rp[r.c.id]?.intl} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
         ))}
       </div>
       {list && !rows.length ? <p className="empty">Aucune carte pour le moment.</p> : null}
@@ -332,8 +335,8 @@ export function PokemonView({ dex, idx, openCard }) {
   return (
     <CardList title={mon ? mon[1] : 'Pokémon'} sub={mon ? `n° ${mon[0]} · toutes les cartes françaises` : ''} list={list} idx={idx} openCard={openCard}
       actions={mon ? (existing
-        ? <button className="btn ghost small" onClick={() => go('liste', existing.id)}><Icon name="heart" size={16} /> Voir ma collection {existing.name}</button>
-        : <button className="btn ghost small" onClick={() => go('liste', createCollection({ name: `Collection ${mon[1]}`, rule: { type: 'pokemon', dex: mon[0], name: mon[1] } }))}><Icon name="plus" size={16} /> En faire une collection</button>) : null} />
+        ? <button className="btn ghost small" onClick={() => go('liste', existing.id)}><Icon name="heart" size={16} /> Voir ma liste {existing.name}</button>
+        : <button className="btn ghost small" onClick={() => go('liste', createCollection({ name: mon[1], rule: { type: 'pokemon', dex: mon[0], name: mon[1] } }))}><Icon name="plus" size={16} /> En faire une liste</button>) : null} />
   );
 }
 
@@ -352,11 +355,11 @@ export function CollectionView({ id, idx, openCard }) {
       list={list} idx={idx} openCard={openCard}
       actions={(
         <details className="col-edit">
-          <summary className="muted small">Modifier la collection</summary>
+          <summary className="muted small">Modifier la liste</summary>
           <div className="row-start">
-            <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nom de la collection" />
+            <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nom de la liste" />
             <button className="btn ghost small" onClick={() => name.trim() && updateCollection(id, { name: name.trim() })}>Renommer</button>
-            <button className="btn danger ghost small" onClick={() => { updateCollection(id, { del: true }); go('listes'); toast(`Collection « ${col.name} » supprimée`, () => updateCollection(id, { del: false })); }}><Icon name="trash" size={16} /> Supprimer</button>
+            <button className="btn danger ghost small" onClick={() => { updateCollection(id, { del: true }); go('listes'); toast(`Liste « ${col.name} » supprimée`, () => updateCollection(id, { del: false })); }}><Icon name="trash" size={16} /> Supprimer</button>
           </div>
         </details>
       )} />

@@ -65,7 +65,8 @@ export default function Sealed({ treeState, sub = [] }) {
       {top && owned.length && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {(loading && !tree) || cat.loading ? <Spinner label="Chargement du catalogue" /> : null}
+      {/* le chargement du catalogue passe sous « Mes produits » : rien ne saute quand il se termine */}
+      {!(top && owned.length) && ((loading && !tree) || cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
 
       {top && owned.length ? (
         <section className="sealed-mine-top">
@@ -74,6 +75,7 @@ export default function Sealed({ treeState, sub = [] }) {
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} limit={4} />
         </section>
       ) : null}
+      {top && owned.length && ((loading && !tree) || cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
       {level === 'mes' ? (
         <>
           <header className="page-head sub-head">

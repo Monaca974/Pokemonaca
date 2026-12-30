@@ -1,5 +1,5 @@
 import Bilan from './views/Bilan.jsx';
-import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useApp, start, keepOwnedSetsOffline } from './lib/store.js';
 import { getSet as getSetX, cardImage as cardImageX, getAllCards as getAllCardsX } from './lib/tcgdex.js';
 import { useRoute, useTree, go, usePref } from './lib/hooks.js';
@@ -54,6 +54,8 @@ function SyncDot() {
 }
 
 /** Pastille visible seulement en cas de souci : hors ligne, synchro en erreur. Touche-la pour les détails. */
+const subBodyClass = (cb) => { const mo = new MutationObserver(cb); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); return () => mo.disconnect(); };
+const isScanCheck = () => document.body.classList.contains('scan-check');
 function NetChip() {
   const sync = useApp((s) => s.sync);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -62,11 +64,13 @@ function NetChip() {
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
+  // suit le mode du scanner (classe posée sur <body>) : le texte change quand on passe d'Ajouter à Vérifier
+  const check = useSyncExternalStore(subBodyClass, isScanCheck);
   const off = !online || sync.state === 'offline';
   if (!off && sync.state !== 'error') return null;
   return (
     <button className={`net-chip ${off ? 'off' : 'err'}`} onClick={() => go('reglages')} role="status">
-      <i />{off ? (document.body.classList.contains('scan-check') ? 'Hors ligne · réponses d\'après ta collection et tes sets gardés' : 'Hors ligne · tes ajouts partiront au retour du réseau') : 'Synchro en erreur · nouvel essai en cours'}
+      <i />{off ? (check ? 'Hors ligne · d\'après ta collection' : 'Hors ligne · ajouts envoyés plus tard') : 'Synchro en erreur · nouvel essai'}
     </button>
   );
 }

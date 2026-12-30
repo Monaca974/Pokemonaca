@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { mergeState, diffState, emptyState } from './merge.js';
-import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION } from './value.js';
+import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION, registerBaseProducts } from './value.js';
 import { variantsOf } from './variants.js';
 import { getCard } from './tcgdex.js';
 import { pool } from './tcgdexCore.js';
@@ -415,7 +415,7 @@ export async function start() {
   if (S.key == null) return;
   try {
     const local = await idbGet('pm.prices');
-    if (local) setS({ prices: { ...local, ...S.prices } });
+    if (local) { registerBaseProducts(local); setS({ prices: { ...local, ...S.prices } }); }
   } catch { /* rien */ }
   if (started) return;
   started = true;
@@ -429,6 +429,7 @@ export async function start() {
       const base = !old || (pe.f || 0) > (old.f || 0) ? pe : old;
       merged[id] = fr ? { ...base, fr } : base;
     }
+    registerBaseProducts(merged);
     setS({ prices: merged });
     savePricesLocal();
   } catch { /* hors ligne */ }
@@ -653,17 +654,27 @@ export function bestPrice(id, d) {
 // ---------- Sets possédés gardés hors ligne ----------
 // Une fois par jour, en tâche de fond : le détail de chaque carte des sets où tu as au moins une carte,
 // et leurs petites images (le service worker les garde en cache). En boutique sans réseau, tout répond.
-export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
+let offlineDeps = null, offlineRun = null;
+/** Bouton « Télécharger maintenant » des Réglages : même téléchargement, sans attendre. */
+export function downloadOfflineNow() { return offlineDeps ? keepOwnedSetsOffline({ ...offlineDeps, force: true }) : Promise.resolve(); }
+export function keepOwnedSetsOffline(deps) {
+  offlineDeps = { cardImage: deps.cardImage, getSet: deps.getSet, getAllCards: deps.getAllCards };
+  if (offlineRun) return offlineRun; // déjà en cours
+  offlineRun = keepOffline(deps).finally(() => { offlineRun = null; offlineSubs.forEach((f) => f()); });
+  offlineSubs.forEach((f) => f());
+  return offlineRun;
+}
+async function keepOffline({ cardImage, getSet, getAllCards, force }) {
   try {
-    if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+    if (typeof navigator !== 'undefined' && (navigator.onLine === false || (navigator.connection?.saveData && !force))) return;
     const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
     // le scanner d'abord : son index de reconnaissance doit être là avant d'entrer dans une boutique
     await warmScanIndex(prog);
     const k = 'pm.offline.at';
-    if (Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
+    if (!force && Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
     await getAllCards?.().catch(() => null); // catalogue complet : la recherche marche hors ligne
     // cartes de la wishlist et du panier
-    const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id))];
+    const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id))];
     await pool(wanted, 3, async (id) => { await getCard(id).catch(() => null); });
     let recent = {};
     try { recent = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); } catch { /* rien */ }
@@ -684,7 +695,7 @@ export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
     localStorage.setItem(k, String(Date.now()));
     localStorage.setItem('pm.offline.n', String(sets.length));
     prog('');
-  } catch { /* on réessaiera au prochain lancement */ }
+  } catch { /* on réessaiera au prochain lancement */ try { localStorage.setItem('pm.offline.prog', ''); } catch { /* rien */ } }
 }
 /** Garde l'index du scanner (même cache que le scanner) pour qu'il marche hors ligne sans avoir été ouvert. */
 async function warmScanIndex(prog) {
@@ -706,5 +717,5 @@ const offlineSubs = new Set();
 export function useOfflineStatus() {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((x) => x + 1); offlineSubs.add(f); return () => offlineSubs.delete(f); }, []);
-  return { scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
+  return { running: !!offlineRun, scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
 }

@@ -1,6 +1,6 @@
 import { store, today } from './common.mjs';
 import { mergeState, emptyState } from '../../src/lib/merge.js';
-import { summarize, compactPrice, qtyOf, unitPrice, DEFAULT_SETTINGS, PRICE_VERSION } from '../../src/lib/value.js';
+import { summarize, compactPrice, qtyOf, unitPrice, DEFAULT_SETTINGS, PRICE_VERSION, registerBaseProducts } from '../../src/lib/value.js';
 import { variantsOf } from '../../src/lib/variants.js';
 import { fetchCardAny, pool } from '../../src/lib/tcgdexCore.js';
 
@@ -57,6 +57,7 @@ export function trackedIds(state) {
 
 export async function refreshOwnedPrices(state, prices, { budgetMs = 18000, maxAgeMs = 20 * 3600e3 } = {}) {
   const deadline = Date.now() + budgetMs;
+  registerBaseProducts(prices);
   const wanted = Object.values(state.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id);
   const ids = [...new Set([...Object.entries(state.cards || {}).filter(([, e]) => qtyOf(e) > 0).map(([id]) => id), ...wanted])]
     .filter((id) => Date.now() - (prices[id]?.f || 0) > maxAgeMs || (prices[id]?.k || 1) < PRICE_VERSION)
