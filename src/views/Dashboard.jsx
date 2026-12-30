@@ -6,7 +6,7 @@ import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
 import { summarize, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt, ago } from '../lib/format.js';
-import { Progress, Logo } from '../ui/bits.jsx';
+import { Progress, Logo, PageSlab } from '../ui/bits.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
@@ -51,7 +51,7 @@ export default function Dashboard({ idx, openCard }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <div className="page home">
-      <header className="page-head"><h1>Stats</h1></header>
+      <PageSlab title="Stats" meta={<><span>{fmtInt(sum.cards)} cartes</span><span>{fmtInt(sum.sealedCount || 0)} scellés</span></>} cell={fmtInt(sum.unique || 0)} cellSub="différentes" />
       <section className="hero">
         <span className="hero-tools">
           <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /></button>

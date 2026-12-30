@@ -5,7 +5,7 @@ import { useApp, settingsOf, fetchHistory } from '../lib/store.js';
 import { summarize, cardValue, sealedValue, paidOf, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { Segmented, CardImg, EyeToggle } from '../ui/bits.jsx';
+import { Segmented, CardImg, EyeToggle, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 const pct = (gain, cost) => (cost > 0 ? `${gain >= 0 ? '+' : ''}${Math.round((gain / cost) * 100)} %` : '');
@@ -86,11 +86,7 @@ export default function Bilan({ idx, openCard }) {
   const tileOf = (d) => ({ id: d.id, name: d.e.n, localId: d.e.l, image: d.e.img, s: d.e.s });
   return (
     <div className="page bilan">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('stats')}><Icon name="back" size={16} /> Stats</button>
-        <div className="head-row"><h1>Bilan</h1><EyeToggle /></div>
-        <p className="muted small">Ce que t'a coûté ta collection et ce que valent ces achats aujourd'hui.</p>
-      </header>
+      <PageSlab back={{ onClick: () => go('stats'), label: 'Retour aux stats' }} title="Bilan" meta="Ce que t'a coûté ta collection, ce que valent ces achats" action={<EyeToggle />} />
 
       <table className="bilan-table">
         <thead><tr><th scope="col"><span className="sr-only">Achats</span></th><th scope="col">Dépensé</th><th scope="col">Vaut</th><th scope="col">Plus-value</th></tr></thead>
@@ -116,7 +112,7 @@ export default function Bilan({ idx, openCard }) {
               <tbody>
                 {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
                   <tr key={s.id}>
-                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
+                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${money(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
                     <td>{s.boosterSpent != null ? money(s.boosterSpent) : '—'}</td>
                     <td>{money(s.boosterValue)}</td>
                   </tr>

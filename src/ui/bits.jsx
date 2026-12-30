@@ -184,11 +184,12 @@ export function LabelSection({ title, meta, cell, cellSub, action, children, cla
 }
 
 /** En-tête de page façon étiquette (Réglages, Listes, Scellés). */
-export function PageSlab({ title, meta, cell, cellSub, back }) {
+export function PageSlab({ title, meta, cell, cellSub, back, action }) {
   return (
-    <header className="slab page-slab">
+    <header className={`slab page-slab ${action ? 'has-act' : ''}`}>
       {back ? <button className="slab-back" onClick={back.onClick} aria-label={back.label}><Icon name="back" size={20} /></button> : null}
       <div className="slab-main"><h1 className="slab-name">{title}</h1>{meta ? <p className="slab-meta">{meta}</p> : null}</div>
+      {action ? <div className="lsec-act">{action}</div> : null}
       {cell != null ? <div className="slab-grade"><strong>{cell}</strong>{cellSub ? <small>{cellSub}</small> : null}</div> : null}
     </header>
   );

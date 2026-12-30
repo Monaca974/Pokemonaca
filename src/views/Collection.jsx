@@ -8,7 +8,7 @@ import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat } from '../lib/order.js';
 import { fmtEur, fmtInt, norm, year } from '../lib/format.js';
-import { Logo, Segmented, CardImg } from '../ui/bits.jsx';
+import { Logo, Segmented, CardImg, PageSlab } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import { totalOf } from './Blocs.jsx';
@@ -110,11 +110,7 @@ export default function Collection({ idx, openCard }) {
 
   return (
     <div className="page collection-page">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Mes cartes</h1>
-        <p className="muted small">{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''} · valeur des cartes <span className="money">{money(total)}</span></p>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Mes cartes" meta={<><span>{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''}</span><span>valeur {money(total)}</span></>} cell={fmtInt(shown.length)} cellSub="cartes" />
 
       <label className="searchbar">
         <Icon name="search" />
@@ -125,12 +121,12 @@ export default function Collection({ idx, openCard }) {
       <div className="toolbar">
         <div className="filters">
           <select className="version-select" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Cartes affichées">
-            <option value="all">Toutes mes cartes</option>
-            <option value="partial">Incomplètes (version manquante)</option>
+            <option value="all">Toutes</option>
+            <option value="partial">Incomplètes</option>
           </select>
           {versions.length > 1 ? (
             <select className="version-select" value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version possédée">
-              <option value="">Toutes les versions</option>
+              <option value="">Versions</option>
               {versions.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
             </select>
           ) : null}

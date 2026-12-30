@@ -1,7 +1,7 @@
 // Accueil : valeur de la collection (masquable), accès à « Ma collection », recherches de carte et d'extension, derniers ajouts.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { go, usePref, money, MASK } from '../lib/hooks.js';
-import { useApp, settingsOf } from '../lib/store.js';
+import { useApp, settingsOf, notePrice, bestPrice } from '../lib/store.js';
 import { summarize, qtyOf, compactPrice, unitPrice, priceSource } from '../lib/value.js';
 import { cardImage, getCard } from '../lib/tcgdex.js';
 import { variantsOf } from '../lib/variants.js';
@@ -10,7 +10,7 @@ import { Logo, Progress, Spinner, CardImg, Segmented } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import Icon from '../ui/icons.jsx';
-import { useCardIndex, searchIndex } from './Search.jsx';
+import { useCardIndex, searchIndex, didYouMean } from './Search.jsx';
 import { queryTokens } from '../lib/search.js';
 import { displayNum } from '../lib/order.js';
 import { useBySet, totalOf } from './Blocs.jsx';
@@ -44,13 +44,13 @@ export default function Home({ idx, openCard }) {
         <button className="slab-main" onClick={() => go('stats')} aria-label="Valeur de la collection, voir les statistiques">
           <span className="slab-meta"><span>Valeur de la collection</span></span>
           <span className={`vl-value ${hidden ? 'masked' : ''}`}>{hidden ? MASK : fmtEur(sum.total)}</span>
-          <span className="vl-sub muted small">{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` · ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''} · Stats <Icon name="chevron" size={12} /></span>
+          <span className="vl-sub muted small">{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` · ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''}</span>
         </button>
         <div className="vl-tools">
           <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
-            <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
+            <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /><small>{hidden ? 'Afficher' : 'Masquer'}</small>
           </button>
-          <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
+          <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /><small>Réglages</small></button>
         </div>
       </section>
 
@@ -96,7 +96,9 @@ function SetsInProgress({ idx }) {
       const k = idx[e.s]?.parent || e.s;
       last[k] = Math.max(last[k] || 0, e.a || e.t || 0);
     }
-    return Object.keys(last).filter((sid) => idx[sid] && bySet[sid]).sort((a, b) => last[b] - last[a]).slice(0, 4)
+    // sets vraiment entamés : au moins 5 cartes ou 3 % (une carte isolée ne fait pas un set « en cours »)
+    const started = (sid) => { const n = bySet[sid]?.unique || 0, t = totalOf(idx[sid], idx) || 1; return n >= 5 || n / t >= 0.03; };
+    return Object.keys(last).filter((sid) => idx[sid] && bySet[sid] && started(sid)).sort((a, b) => last[b] - last[a]).slice(0, 4)
       .map((sid) => ({ st: idx[sid], b: bySet[sid], total: totalOf(idx[sid], idx) }));
   }, [cards, bySet, idx]);
   if (!sets.length) return null;
@@ -137,7 +139,8 @@ function useResultPrices(rows) {
         const d = await getCard(r.c.id).catch(() => null);
         if (!d || stop) continue;
         const vs = variantsOf(d);
-        const pe = { ...compactPrice(d, vs), ...(prices[r.c.id]?.fr ? { fr: prices[r.c.id].fr } : {}) };
+        notePrice(d);
+        const pe = bestPrice(r.c.id, d);
         const v = vs[0];
         const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
         setM((x) => ({ ...x, [r.c.id]: { unit, intl: unit != null && priceSource(pe, v.key, v.type, settings.priceField) === 'cm' } }));
@@ -202,7 +205,13 @@ export function HomeSearch({ idx, openCard }) {
             </>
           ) : null}
           {!all.index ? <Spinner label="Chargement du catalogue" /> : null}
-          {all.index && !results.length && !sets.length ? <p className="empty">Aucune carte ni extension trouvée. Essaie le nom français (« Dracaufeu »), un numéro (« 158 »), ou scanne la carte en mode Vérifier.</p> : null}
+          {all.ownedOnly ? <p className="muted small">Hors ligne : recherche limitée à tes cartes (le catalogue complet se télécharge au retour du réseau).</p> : null}
+          {all.index && !results.length && !sets.length ? (() => {
+            const dym = didYouMean(all.index, dq);
+            return dym ? (
+              <p className="empty">Aucun résultat pour « {dq} ». <button className="chip" onClick={() => setQ(dym)}>Tu voulais dire {dym} ?</button></p>
+            ) : <p className="empty">Aucune carte ni extension trouvée. Essaie le nom français (« Dracaufeu »), un numéro (« 158 »), ou scanne la carte en mode Vérifier.</p>;
+          })() : null}
           {results.length ? (
             <div className="row-between search-head">
               <h3 className="sub">{results.length >= 60 ? 'Cartes : 60+' : `Cartes : ${results.length}`}</h3>

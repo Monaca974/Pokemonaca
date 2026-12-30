@@ -5,7 +5,7 @@ import { go, usePref, money } from '../lib/hooks.js';
 import { useApp } from '../lib/store.js';
 import { summarize } from '../lib/value.js';
 import { fmtEur, fmtInt, year } from '../lib/format.js';
-import { Logo, Progress, Spinner, ErrorBox, Segmented, LabelSection } from '../ui/bits.jsx';
+import { Logo, Progress, Spinner, ErrorBox, Segmented, LabelSection, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { HomeSearch } from './Home.jsx';
 
@@ -29,11 +29,13 @@ export const totalOf = (st, idx) => (st.cardCount?.total || 0) - bonusCount(st.i
 /** En-tête commun de l'onglet Collection : sous-menus Cartes et Scellés. */
 export function HubHead({ tab }) {
   return (
-    <header className="page-head hub-head">
-      <h1>Collection</h1>
-      <Segmented value={tab} onChange={(t) => go(t === 'cartes' ? 'collection' : 'scelles')}
+    <>
+      <header className="slab page-slab hub-slab">
+        <div className="slab-main"><h1 className="slab-name">Collection</h1><p className="slab-meta">{tab === 'cartes' ? 'Cartes, par bloc et par set' : 'Produits scellés, par bloc et par set'}</p></div>
+      </header>
+      <Segmented value={tab} onChange={(t) => go(t === 'cartes' ? 'collection' : 'scelles')} label="Cartes ou scellés"
         options={[{ value: 'cartes', label: 'Cartes', icon: 'cards' }, { value: 'scelles', label: 'Scellés', icon: 'box' }]} />
-    </header>
+    </>
   );
 }
 
@@ -104,10 +106,7 @@ export function Serie({ id, treeState }) {
   const sets = serie ? serie.sets.filter((st) => !st.parent && (!mine || bySet[st.id])).reverse() : [];
   return (
     <div className="page">
-      <header className="page-head sub-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <div className="set-title"><div><h1>{serie?.name || 'Bloc'}</h1><p className="muted">{serie ? `${year(serie.releaseDate)} · ${sets.length} set${sets.length > 1 ? 's' : ''}` : ''}</p></div></div>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title={serie?.name || 'Bloc'} meta={serie ? `${year(serie.releaseDate)} · ${sets.length} set${sets.length > 1 ? 's' : ''}` : ''} />
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement" /> : null}
       <div className="sets">

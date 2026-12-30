@@ -3,7 +3,8 @@ import { useAsync, go } from '../lib/hooks.js';
 import { getSearchData } from '../lib/search.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { useApp } from '../lib/store.js';
-import { Spinner } from '../ui/bits.jsx';
+import { Spinner, PageSlab } from '../ui/bits.jsx';
+import { qtyOf } from '../lib/value.js';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -16,11 +17,7 @@ export default function Foreign({ idx, openCard }) {
   const list = en.map(tile);
   return (
     <div className="page foreign">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Cartes étrangères</h1>
-        <p className="muted">Cartes spéciales jamais sorties en français. Elles se cochent et se valorisent comme les autres.</p>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Cartes étrangères" meta="Jamais sorties en français · se cochent comme les autres" cell={`${en.filter((f) => qtyOf(cards[f.id])).length}/${en.length}`} cellSub="possédées" />
       {loading && !data ? <Spinner label="Chargement" /> : null}
 
       <section>

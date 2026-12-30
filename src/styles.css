@@ -1847,3 +1847,29 @@ body.entry-session .set-dock.entering { transform: none; }
 .scan-tray:not(.open) .tray-toggle { min-width: 0; }
 .scan-hint { top: min(calc(45% + min(29%, calc(36vw / 0.716)) + 14px), calc(100% - var(--tray-h, 120px) - 92px)); }
 .tray-head .tray-toggle { flex: 1; min-width: 0; }
+.cp-row.stale .cp-info > *:not(.cp-prev), .cp-row.stale .scan-thumb { opacity: .55; }
+.cp-prev { font: 700 11.5px var(--f-ui); color: var(--muted); text-transform: none; }
+/* Séance : rien d'autre que la saisie */
+.set-page.in-session > .set-slab, .set-page.in-session .set-sum, .set-page.in-session .first-tip, .set-page.in-session .note-en { display: none; }
+.set-page.bin-session .set-tools-note, .set-page.bin-session .display-btn, .set-page.bin-session .quick-inline { display: none; }
+.binder-session { touch-action: pan-y; padding: 4px 0 8px; }
+.binder-page.single { width: 100%; max-width: 520px; margin: 0 auto; }
+.pocket.entry { outline: 2px dashed #e0a31a; outline-offset: -3px; }
+.dock-pager { display: flex; align-items: center; gap: 8px; width: 100%; }
+.dock-pager > span { flex: 1; min-width: 0; display: grid; text-align: center; }
+.dock-pager > span b { font: 700 15px var(--f-num); }
+.dock-pager > span small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-pager .icon-btn { width: 48px; height: 48px; border-radius: 50%; border: 1px solid #e0a31a; background: #fff; color: #14181f; flex: none; }
+.set-dock:has(.dock-pager) { justify-content: stretch; }
+.page-slab.has-act { grid-template-columns: 1fr auto auto; }
+.page-slab:has(.slab-back).has-act { grid-template-columns: auto 1fr auto auto; }
+.hub-slab { grid-template-columns: 1fr auto; margin-bottom: 14px; }
+.hub-slab .lsec-act .seg button { min-height: 40px; }
+@media (max-width: 380px) { .hub-slab .slab-meta { display: none; } }
+body:has(.net-chip) .page { padding-top: 40px; }
+.vl-tools .eye-btn, .vl-tools .hero-gear { width: 58px !important; height: 52px !important; display: grid; place-items: center; align-content: center; gap: 1px; }
+.vl-tools small { font: 600 11px var(--f-ui); color: var(--muted); }
+.lsec-act .eye-btn { position: static; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
+.hub-slab { margin-bottom: 10px; }
+.hub-slab + .seg { display: flex; width: 100%; margin-bottom: 14px; }
+.hub-slab + .seg button { flex: 1; justify-content: center; min-height: 44px; }

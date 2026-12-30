@@ -5,7 +5,7 @@ import { usePref, go } from '../lib/hooks.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { cmpLocal, fmtInt } from '../lib/format.js';
 import { displayNum } from '../lib/order.js';
-import { CardImg, Segmented } from '../ui/bits.jsx';
+import { CardImg, Segmented, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 const SIZES = { 4: 2, 9: 3, 12: 4 };
@@ -34,11 +34,7 @@ export default function Duplicates({ idx, openCard }) {
 
   return (
     <div className="page dupes">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Classeur des doublons</h1>
-        <p className="muted small">{fmtInt(total)} exemplaire{total > 1 ? 's' : ''} en trop sur {fmtInt(rows.length)} case{rows.length > 1 ? 's' : ''}, du set le plus ancien au plus récent.</p>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Doublons" meta={`${fmtInt(rows.length)} case${rows.length > 1 ? 's' : ''}, du set le plus ancien au plus récent`} cell={`+${fmtInt(total)}`} cellSub="en trop" />
       {!rows.length ? <p className="empty">Aucun doublon pour l'instant.</p> : (
         <div className="binder-wrap">
           <div className="binder-opts">

@@ -6,7 +6,7 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames, notePrice, bestPrice } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
 
@@ -192,7 +192,9 @@ function CardBody({ card, entry, idx, carousel, stale }) {
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
   useEffect(() => { if (!fr || (!fr.none && !fr.h) || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
-  const pe = useMemo(() => { const p = compactPrice(card, baseVariants); if (fr) p.fr = fr; return p; }, [card, baseVariants, fr]);
+  useEffect(() => { notePrice(card); }, [card]);
+  const live = useApp((s) => s.live?.[card.id]);
+  const pe = useMemo(() => bestPrice(card.id, card) || {}, [card, fr, live]);
   const variants = useMemo(() => {
     const list = [...baseVariants, ...(entry?.cv || [])];
     for (const k of Object.keys(entry?.q || {})) {
@@ -218,7 +220,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           </p>
           <div className="owned-sum">
             {total ? <div><small>Possédées</small><strong>{total}</strong></div> : <PriceStat pe={pe} variants={baseVariants} settings={settings} />}
-            {total ? <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas encore</strong></div>}
+            {total ? <div><small>Valeur · {PRICE_FIELDS[settings.priceField].short.toLowerCase()}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas encore</strong></div>}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>

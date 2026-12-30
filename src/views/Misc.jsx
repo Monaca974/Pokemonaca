@@ -21,6 +21,7 @@ export function Settings() {
   const n = useApp((s) => Object.keys(s.coll.cards).length);
   const hasPw = useApp((s) => !!s.key);
   const [cleared, setCleared] = useState(false);
+  const [tipsReset, setTipsReset] = useState(false);
   return (
     <div className="page settings">
       <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(n)} fiches</span></>} cell="v0.2" cellSub="PokeMonaca" />
@@ -66,6 +67,13 @@ export function Settings() {
             <Icon name="trash" size={18} /> {cleared ? 'Cache vidé' : 'Vider le cache du catalogue'}
           </button>
         </div>
+      </LabelSection>
+
+      <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
+        <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>
+        <button className="btn ghost small" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith('pm.pref.tip.')).forEach((k) => localStorage.removeItem(k)); setTipsReset(true); }}>
+          <Icon name="refresh" size={16} /> {tipsReset ? 'Astuces réaffichées' : 'Revoir les astuces'}
+        </button>
       </LabelSection>
 
       <p className="muted small settings-foot">Données des cartes : TCGdex. Prix : Cardmarket, via pkmcards.fr.</p>

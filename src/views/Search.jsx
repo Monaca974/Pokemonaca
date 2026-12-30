@@ -27,10 +27,14 @@ export function useCardIndex(idx, enabled = true) {
   const all = useAsync(() => (enabled ? getAllCards() : Promise.resolve(null)), [enabled]);
   const sd = useAsync(() => (enabled ? getSearchData().catch(() => null) : Promise.resolve(null)), [enabled]);
   const custom = useCustomNicks();
+  const owned = useApp((s) => s.coll.cards);
   const index = useMemo(() => {
-    if (!all.data || !idx) return null;
+    if (!idx) return null;
+    // catalogue pas encore téléchargé (hors ligne) : on cherche au moins dans les cartes de la collection
+    const base = all.data || (all.error ? Object.entries(owned).filter(([, e]) => qtyOf(e) > 0).map(([id, e]) => ({ id, name: e.n, localId: e.l, image: e.img })) : null);
+    if (!base) return null;
     const seen = new Set();
-    const out = [...all.data, ...extraCards()]
+    const out = [...base, ...(all.data ? extraCards() : [])]
       .filter((c) => idx[setIdOf(c.id)] && !seen.has(c.id) && seen.add(c.id))
       .map((c) => {
         const st = idx[setIdOf(c.id)];
@@ -44,8 +48,8 @@ export function useCardIndex(idx, enabled = true) {
       out.push({ c, st, hay: cardHay(c, st, sd.data, custom[c.id]), nick: custom[c.id] || '' });
     }
     return out;
-  }, [all.data, idx, sd.data, custom]);
-  return { ...all, index, data: sd.data };
+  }, [all.data, all.error, idx, sd.data, custom, all.error ? owned : null]);
+  return { ...all, index, data: sd.data, ownedOnly: !all.data && !!all.error };
 }
 
 /** Cartes qui contiennent tous les mots cherchés (nom, numéro, set, rareté, version, surnom), surnoms en tête. */
@@ -56,6 +60,31 @@ export function searchIndex(index, q, limit = LIMIT, data = null) {
   for (const r of index) if (toks.every((t) => tokenMatch(t, r))) out.push(r);
   const nickOf = (r) => ` ${norm(`${(data ? nicknamesOf(r.c, r.st?.id, data) : []).join(' ')} ${r.nick || ''}`).replace(/[^a-z0-9]+/g, ' ')} `;
   return rankResults(out, toks, nickOf).slice(0, limit);
+}
+
+/** Nom de carte le plus proche d'une saisie avec une faute (« drcaufeu » → « Dracaufeu »), ou null. */
+export function didYouMean(index, q) {
+  const t = norm(q).trim();
+  if (!index || t.length < 4 || /\d/.test(t)) return null;
+  const lev = (a, b) => {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  };
+  const seen = new Map();
+  for (const r of index) {
+    const w = norm(r.c.name).split(/[^a-z0-9]+/)[0];
+    if (!w || seen.has(w)) continue;
+    seen.set(w, r.c.name.split(/\s/)[0]);
+  }
+  let best = null, bd = 3;
+  for (const [w, name] of seen) { const d = lev(t, w); if (d < bd) { bd = d; best = name; } }
+  return bd <= (t.length >= 7 ? 2 : 1) ? best : null;
 }
 
 export default function Search({ idx, openCard, initial = '' }) {

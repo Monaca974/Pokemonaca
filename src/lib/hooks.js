@@ -45,6 +45,7 @@ export function usePref(key, def) {
   const read = () => { try { const v = localStorage.getItem(`pm.pref.${key}`); return v == null ? def : JSON.parse(v); } catch { return def; } };
   const [v, setV] = useState(read);
   useEffect(() => {
+    setV(read()); // la clé a changé (ex. bulle d'aide suivante) : relire la valeur enregistrée
     const f = (k) => { if (k === key) setV(read()); };
     prefSubs.add(f);
     return () => prefSubs.delete(f);

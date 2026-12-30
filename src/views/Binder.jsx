@@ -1,6 +1,6 @@
 // Vue classeur : les cartes dans l'ordre de rangement, page par page, puis les énergies de la série
 // et les promos (celles de la période du set et celles ajoutées à la main), chacune sur une nouvelle page.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAsync, usePref } from '../lib/hooks.js';
 import { getSet, cardImage, cached } from '../lib/tcgdex.js';
 import { useApp, setBinderPrefs } from '../lib/store.js';
@@ -25,7 +25,7 @@ function seriesExtras(setId, idx) {
   };
 }
 
-export default function Binder({ setId, rows, idx, onOpen }) {
+export default function Binder({ setId, rows, idx, onOpen, session, page = 0, setPage, onPages, onLong }) {
   const [size, setSize] = usePref('binderSize', 9);
   const pref = useApp((s) => s.coll.lists[`binder:${setId}`]);
   const prefs = { e: pref?.e ?? true, p: pref?.p ?? true, add: pref?.add || [] };
@@ -74,6 +74,7 @@ export default function Binder({ setId, rows, idx, onOpen }) {
   }, [sections, size]);
   const flat = useMemo(() => pages.flatMap((p, pi) => p.items.map((r, k) => ({ r, where: `Page ${pi + 1}, case ${k + 1}` }))), [pages]);
   const list = flat.map((x) => ({ ...x.r.c, _where: x.where }));
+  useEffect(() => { onPages?.(pages.length); }, [pages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [cur, setCur] = useState(0);
   const el = useRef(null);
@@ -81,6 +82,39 @@ export default function Binder({ setId, rows, idx, onOpen }) {
   const onScroll = () => el.current && setCur(Math.round(el.current.scrollLeft / step()));
   const goPage = (p) => el.current?.scrollTo({ left: p * step(), behavior: 'smooth' });
   const firstOf = (k) => pages.findIndex((p) => p.sec === k);
+
+  // Séance : une seule page physique à l'écran, on la tourne par balayage ou avec ‹ › en bas
+  const press = useRef(null), long = useRef(false), sw = useRef(null);
+  if (session) {
+    const p = Math.min(page, Math.max(0, pages.length - 1));
+    const pg = pages[p];
+    const turn = (d) => setPage?.(Math.max(0, Math.min(pages.length - 1, p + d)));
+    return (
+      <div className="binder-session" onTouchStart={(e) => { sw.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (sw.current ?? e.changedTouches[0].clientX); sw.current = null; if (Math.abs(dx) > 60) turn(dx < 0 ? 1 : -1); }}>
+        {pg?.label ? <span className="binder-sec">{pg.label}</span> : null}
+        <div className={`binder-page cols-${SIZES[size]} single`} aria-label={`Page ${p + 1} sur ${pages.length}`}>
+          {Array.from({ length: size }, (_, k) => {
+            const r = pg?.items[k];
+            if (!r) return <span key={k} className="pocket empty-pocket" />;
+            const num = r.t.localId;
+            const where = `Page ${p + 1}, case ${k + 1}`;
+            return (
+              <button key={r.c.id} className={`pocket entry ${r.q ? 'filled' : ''} ${r.partial ? 'partial' : ''}`}
+                onPointerDown={() => { long.current = false; press.current = setTimeout(() => { long.current = true; onLong?.({ ...r.c, _where: where }, list); }, 500); }}
+                onPointerUp={() => clearTimeout(press.current)} onPointerLeave={() => clearTimeout(press.current)} onContextMenu={(e) => e.preventDefault()}
+                onClick={() => { if (long.current) { long.current = false; return; } onOpen({ ...r.c, _where: where }, list); }}
+                aria-label={`Ajouter 1 exemplaire : ${r.c.name} n° ${num}, ${where}${r.q ? `, ${r.q} possédée(s)` : ', manquante'}`}>
+                {r.q ? <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={num} />
+                  : <span className="pocket-empty"><b>{num}</b><small>{r.c.name}</small></span>}
+                {r.q > 1 ? <span className="own-count">×{r.q}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   const linkedCount = extra?.linked?.length || 0;
   return (

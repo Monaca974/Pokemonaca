@@ -615,3 +615,24 @@ export const sealedPhotoUrl = (e) => (e?.photo ? `/api/photo?id=${encodeURICompo
 /** Copie d'une fiche (scellé, liste…) avant suppression, pour pouvoir l'annuler. */
 export function snapshotEntry(map, id) { const e = S.coll[map]?.[id]; return e ? structuredClone(e) : null; }
 export function restoreEntry(map, id, prev) { if (prev) mutate(map, id, () => structuredClone(prev)); }
+
+// ---------- Un seul prix pour une carte, partout ----------
+// Chaque écran peut avoir chargé le détail d'une carte à un moment différent (cache plus ou moins récent).
+// On garde en mémoire le relevé Cardmarket le plus récent vu dans l'app, et tout le monde lit celui-là.
+let liveTimer = null;
+export function notePrice(d) {
+  if (!d?.id || !d.pricing) return;
+  const u = d.pricing?.cardmarket?.updated || '';
+  const cur = S.live?.[d.id];
+  if (cur && (cur.u || '') >= u) return;
+  S = { ...S, live: { ...(S.live || {}), [d.id]: compactPrice(d, variantsOf(d)) } };
+  clearTimeout(liveTimer); liveTimer = setTimeout(emit, 250);
+}
+/** Entrée de prix la plus récente pour cette carte (détail donné, relevé vu ailleurs, prix enregistré), avec le prix FR. */
+export function bestPrice(id, d) {
+  const cands = [S.live?.[id], S.prices[id], d ? compactPrice(d, variantsOf(d)) : null].filter(Boolean);
+  if (!cands.length) return null;
+  const best = cands.reduce((a, b) => ((b.u || '') > (a.u || '') ? b : a));
+  const fr = S.prices[id]?.fr;
+  return fr ? { ...best, fr } : best;
+}

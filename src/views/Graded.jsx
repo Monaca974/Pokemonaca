@@ -5,7 +5,7 @@ import { copyValue, unitPrice, paidOf, gradeInfo } from '../lib/value.js';
 import { typeOfKey } from '../lib/variants.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { CardImg, Segmented, Sheet } from '../ui/bits.jsx';
+import { CardImg, Segmented, Sheet, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { certUrl } from './CardSheet.jsx';
 import { go, money } from '../lib/hooks.js';
@@ -96,10 +96,7 @@ export default function Graded({ idx, openCard }) {
 
   return (
     <div className="page graded">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Cartes gradées</h1>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Cartes gradées" meta="Boîtiers PSA, PCA, CGC, Beckett…" cell={fmtInt(all.length)} cellSub={all.length > 1 ? 'boîtiers' : 'boîtier'} />
 
       {!all.length ? (
         <section className="panel empty-graded">
