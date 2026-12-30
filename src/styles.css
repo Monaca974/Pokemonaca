@@ -1845,7 +1845,7 @@ body.entry-session .set-dock.entering { transform: none; }
 .scan-tray:not(.open) .tray-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scan-tray:not(.open) .tray-head strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .scan-tray:not(.open) .tray-toggle { min-width: 0; }
-.scan-hint { top: min(calc(45% + min(29%, calc(36vw / 0.716)) + 14px), calc(100% - var(--tray-h, 120px) - 92px)); }
+.scan-hint { top: min(calc(45% + min(29%, calc(36vw / 0.716)) + 14px), calc(100% - var(--tray-h, 120px) - var(--hint-h, 78px) - 14px)); }
 .tray-head .tray-toggle { flex: 1; min-width: 0; }
 .cp-row.stale .cp-info > *:not(.cp-prev), .cp-row.stale .scan-thumb { opacity: .55; }
 .cp-prev { font: 700 11.5px var(--f-ui); color: var(--muted); text-transform: none; }
@@ -1893,8 +1893,8 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .mini-load i { display: block; height: 100%; background: var(--muted); transition: width .3s; }
 
 .slab-meta > span { white-space: nowrap; }
-.slab-meta > span:not(:last-child)::after { content: ' ·'; color: var(--faint); }
-.slab-meta { gap: 0 8px; }
+.slab-meta > span:not(:last-child)::after { content: '·'; margin-left: 6px; color: var(--faint); }
+.slab-meta { gap: 0 6px; }
 .tile .price.low { opacity: .75; font-weight: 600; }
 .cp-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .cp-band.prev, .cp-band.wait { background: var(--surface2); border: 1px dashed var(--line2); color: var(--muted); flex-wrap: wrap; font-size: 15px; }
@@ -1922,3 +1922,21 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .binder-settings { margin: 10px 0; }
 .binder-settings summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
 .binder-settings[open] { display: grid; gap: 10px; }
+
+/* Écran en erreur (au lieu d'une page blanche) */
+.view-error { max-width: 460px; margin: 18vh auto 0; padding: 0 20px; text-align: center; }
+.view-error h2 { margin: 0 0 8px; font-size: 20px; }
+.view-error p { line-height: 1.5; }
+.view-error-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+.intl-mark.wait { background: transparent; opacity: .7; letter-spacing: 0; }
+.reveal-money { font: inherit; font-weight: 800; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; min-height: 0; }
+.hero-tools.vl-tools { padding: 0; border-left: 0; }
+.hero:has(> .hero-tools.vl-tools) > .eyebrow { padding-right: 130px; }
+/* Petits iPhone (360 px) : réponse et nom sur une ligne */
+.cs-name strong { hyphens: manual; overflow-wrap: normal; word-break: keep-all; }
+@media (max-width: 374px) {
+  .cs-name strong { font-size: 15px; letter-spacing: 0; }
+  .cp-band b { font-size: 17px; line-height: 1.15; }
+  .cp-price { font-size: 19px; line-height: 1.15; }
+  .cp-price small { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+}

@@ -363,11 +363,21 @@ export async function refreshPrices({ force = false } = {}) {
 const frStale = (fr) => !fr || (!fr.none && (fr.v || 1) < 3) || Date.now() - (fr.d || 0) > ((fr.t || 0) >= 5 ? 20 : 72) * 3600e3;
 let frJob = false;
 const frQueue = new Set();
+// cartes dont le prix FR a été demandé au serveur pendant cette visite (avec ou sans résultat)
+const frTried = new Set();
+/** Demande le prix FR des cartes affichées qui n'en ont encore aucun (une seule fois par visite). */
+export function ensureFrPrices(ids) {
+  const need = ids.filter((id) => !S.prices[id]?.fr && !frTried.has(id));
+  if (need.length) refreshFrPrices(need);
+}
+/** Vrai quand on sait si la carte a un prix FR (relevé reçu, ou demande faite sans résultat). */
+export const frChecked = (id) => !!S.prices[id]?.fr || frTried.has(id) || (typeof navigator !== 'undefined' && navigator.onLine === false);
 export async function refreshFrPrices(only) {
   (only || trackedIds().filter((id) => frStale(S.prices[id]?.fr))).forEach((id) => frQueue.add(id));
-  if (frJob || S.key == null || !navigator.onLine || !frQueue.size) return;
+  if (frJob || !frQueue.size) return;
+  if (S.key == null || !navigator.onLine) { frQueue.forEach((id) => frTried.add(id)); return; }
   frJob = true;
-  let total = frQueue.size, done = 0;
+  let total = frQueue.size, done = 0, stuck = 0;
   try {
     while (frQueue.size) {
       total = Math.max(total, done + frQueue.size);
@@ -382,11 +392,14 @@ export async function refreshFrPrices(only) {
         savePricesLocal();
       }
       // le serveur traite ce qu'il peut en quelques secondes : on renvoie le lot tant qu'il en reste
-      if (!r?.pending) { batch.forEach((id) => frQueue.delete(id)); done += batch.length; }
-      else if (!got.length) break;
-      else done += got.length;
+      if (!r?.pending) { batch.forEach((id) => { frQueue.delete(id); frTried.add(id); }); done += batch.length; }
+      else if (!got.length) {
+        // le serveur n'arrive à rien relever (site des prix lent) : deux essais encore, puis on s'arrête et les tuiles affichent TL
+        if ((stuck = (stuck || 0) + 1) <= 2) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+        frQueue.forEach((id) => frTried.add(id)); frQueue.clear(); break;
+      } else { stuck = 0; done += got.length; }
     }
-  } catch { /* hors ligne ou serveur indisponible : on réessaiera */ }
+  } catch { /* hors ligne ou serveur indisponible : on réessaiera */ frQueue.forEach((id) => frTried.add(id)); frQueue.clear(); }
   frJob = false;
   setS({ frJob: null });
 }
@@ -643,9 +656,11 @@ export function bestPrice(id, d) {
 export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
   try {
     if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+    const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
+    // le scanner d'abord : son index de reconnaissance doit être là avant d'entrer dans une boutique
+    await warmScanIndex(prog);
     const k = 'pm.offline.at';
     if (Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
-    const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
     await getAllCards?.().catch(() => null); // catalogue complet : la recherche marche hors ligne
     // cartes de la wishlist et du panier
     const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id))];
@@ -671,10 +686,25 @@ export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
     prog('');
   } catch { /* on réessaiera au prochain lancement */ }
 }
+/** Garde l'index du scanner (même cache que le scanner) pour qu'il marche hors ligne sans avoir été ouvert. */
+async function warmScanIndex(prog) {
+  try {
+    const cache = await caches.open('pm-scan');
+    const meta = await (await fetch('/scan/meta.json', { cache: 'no-cache' })).json();
+    if (!meta?.file) return;
+    if (!(await cache.match(`/scan/${meta.file}`))) {
+      prog('scanner');
+      const r = await fetch(`/scan/${meta.file}`);
+      if (r.ok) await cache.put(`/scan/${meta.file}`, r);
+    }
+    await cache.put('/scan/meta.json', new Response(JSON.stringify(meta)));
+    try { localStorage.setItem('pm.offline.scan', meta.file); } catch { /* rien */ }
+  } catch { /* hors ligne ou pas de cache */ }
+}
 const offlineSubs = new Set();
 /** Progression du téléchargement hors ligne (« 3/8 » pendant, vide après). */
 export function useOfflineStatus() {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((x) => x + 1); offlineSubs.add(f); return () => offlineSubs.delete(f); }, []);
-  return { prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
+  return { scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
 }

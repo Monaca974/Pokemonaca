@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAsync, go, money } from '../lib/hooks.js';
+import { useAsync, go, money, MASK, usePref } from '../lib/hooks.js';
 import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
 import { orderKey, cmpOrder, displayNum, versionCat, isBonus } from '../lib/order.js';
 import { compactPrice, unitPrice, priceSource, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp, notePrice, bestPrice, clearUndo } from '../lib/store.js';
+import { useApp, settingsOf, addQty, priceFromDetail, refreshFrPrices, setCart, addManyToCart, setBoosters, setBoosterPrice, undoLast, getApp, notePrice, bestPrice, clearUndo, ensureFrPrices, frChecked, snapshotCards, restoreCards } from '../lib/store.js';
 import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
@@ -73,6 +73,7 @@ export default function SetView({ id, idx, openCard }) {
   const allCards = useMemo(() => (groups || []).flatMap((g) => g.cards.map((c) => ({ ...c, g: g.id }))), [groups]);
   const cards = useApp((s) => s.coll.cards);
   const prices = useApp((s) => s.prices);
+  const frJob = useApp((s) => s.frJob);
   const live = useApp((s) => s.live);
   const settings = useApp(settingsOf);
   const [view, setView] = useState(() => localStorage.getItem(LSK) || 'grid');
@@ -131,6 +132,13 @@ export default function SetView({ id, idx, openCard }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allCards]);
 
+  // prix FR des cartes du set (une fois les détails chargés) : les tuiles affichent le vrai prix FR sans ouvrir chaque fiche
+  const detailCount = Object.keys(details).length;
+  useEffect(() => {
+    if (!allCards.length || detailCount < allCards.length) return;
+    ensureFrPrices(allCards.map((c) => c.id));
+  }, [detailCount, allCards]);
+
   const info = useMemo(() => {
     if (!allCards.length) return null;
     const rows = allCards.map((c) => {
@@ -139,7 +147,9 @@ export default function SetView({ id, idx, openCard }) {
       const pe = d ? bestPrice(c.id, d) : null;
       const base = vars?.[0];
       const unit = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
-      const intl = unit != null && priceSource(pe, base.key, base.type, settings.priceField) === 'cm';
+      const cm = unit != null && priceSource(pe, base.key, base.type, settings.priceField) === 'cm';
+      // prix toutes langues : « TL » seulement une fois sûr qu'il n'y a pas de prix FR, sinon « … » (vérification en cours)
+      const intl = cm ? (frChecked(c.id) ? true : 'wait') : false;
       const e = cards[c.id];
       const q = qtyOf(e);
       const cv = q ? cardValue(e, prices[c.id] || pe || {}, settings) : null;
@@ -170,7 +180,7 @@ export default function SetView({ id, idx, openCard }) {
       masterOwned: loaded.reduce((s, r) => s + r.ownedVariants, 0),
       masterReady: loaded.length === core.length,
     };
-  }, [set, details, cards, prices, live, settings]);
+  }, [set, details, cards, prices, live, settings, frJob]);
 
   // Versions présentes dans le set (filtre, séance et saisie rapide partagent la même liste)
   const { versions, baseLabel } = useMemo(() => {
@@ -214,9 +224,10 @@ export default function SetView({ id, idx, openCard }) {
     if (!r.d || !r.vars?.length) return;
     const v = (version && r.vars.find((x) => versionCat(x).id === version)) || r.vars[0];
     clearUndo(); // la séance gère sa propre pile d'annulations
+    const before = snapshotCards([r.c.id]); // état exact d'avant (date d'ajout comprise)
     addQty(r.d, v, 1);
     clearUndo();
-    stack.current.push({ d: r.d, v, name: r.c.name });
+    stack.current.push({ d: r.d, v, name: r.c.name, before });
     setSessN(stack.current.length);
     setLastAdd({ name: r.c.name, label: v.label, n: getApp().coll.cards[r.c.id]?.q?.[v.key] || 1, t: Date.now() });
   };
@@ -229,7 +240,8 @@ export default function SetView({ id, idx, openCard }) {
   const undoOne = () => {
     const x = stack.current.pop();
     if (!x) return;
-    addQty(x.d, x.v, -1); clearUndo();
+    if (x.before) restoreCards(x.before); else addQty(x.d, x.v, -1);
+    clearUndo();
     setSessN(stack.current.length);
     const prev = stack.current[stack.current.length - 1];
     setLastAdd({ name: x.name, label: x.v.label, undone: true, more: stack.current.length, t: Date.now(), prev: prev?.name });
@@ -282,7 +294,7 @@ export default function SetView({ id, idx, openCard }) {
         <>
           <section className="set-sum">
             <div className="set-sum-row">
-              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{money(info.value)}</strong></p>
+              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><RevealMoney v={info.value} /></p>
               <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
@@ -300,7 +312,6 @@ export default function SetView({ id, idx, openCard }) {
                     <VersionOptions list={versions.filter((v) => !baseLabel || v.label !== baseLabel)} />
                   </select>
                 </label>
-                <button className="btn small primary" onClick={finishSession}>Terminer</button>
               </div>
             ) : mini ? (
               <div className="sticky-id" aria-hidden="true">
@@ -344,9 +355,9 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
-          {info.rows.some((r) => r.intl) ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
-          {info.bonus ? <FirstTip id="bonus" after={info.rows.some((r) => r.intl) ? 'tl' : undefined}>Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
-          {info.rows.some((r) => r.partial) ? <FirstTip id="incompletes" after={info.bonus ? 'bonus' : info.rows.some((r) => r.intl) ? 'tl' : undefined}><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
+          {info.rows.some((r) => r.intl === true) ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
+          {info.bonus ? <FirstTip id="bonus" after={info.rows.some((r) => r.intl === true) ? 'tl' : undefined}>Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
+          {info.rows.some((r) => r.partial) ? <FirstTip id="incompletes" after={info.bonus ? 'bonus' : info.rows.some((r) => r.intl === true) ? 'tl' : undefined}><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -391,7 +402,7 @@ export default function SetView({ id, idx, openCard }) {
                           </span>
                         </span>
                         <span className="row-price">
-                          <strong>{r.unit != null ? fmtEur(r.unit) : r.d ? '—' : '…'}{r.intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>
+                          <strong>{r.unit != null ? fmtEur(r.unit) : r.d ? '—' : '…'}{r.intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">…</i> : r.intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>
                           {r.q > 1 ? <small className="gold">×{r.q} = {fmtEur(r.value)}</small> : null}
                         </span>
                       </button>
@@ -641,3 +652,11 @@ function BoosterPanel({ setId, info }) {
 }
 
 /** Vue classeur : pages de 9 cases (3 × 3) dans l'ordre du master set ; case vide pour une carte manquante. */
+
+// valeur du set : touche le montant masqué pour l'afficher (même réglage que l'œil de l'accueil)
+function RevealMoney({ v }) {
+  const [hidden, setHidden] = usePref('hideValue', true);
+  return hidden
+    ? <button className="money reveal-money" onClick={() => setHidden(false)} aria-label="Afficher les montants" title="Touche pour afficher les montants">{MASK}</button>
+    : <strong className="money">{money(v)}</strong>;
+}

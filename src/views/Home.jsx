@@ -1,7 +1,7 @@
 // Accueil : valeur de la collection (masquable), accès à « Ma collection », recherches de carte et d'extension, derniers ajouts.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { go, usePref, money, MASK } from '../lib/hooks.js';
-import { useApp, settingsOf, notePrice, bestPrice } from '../lib/store.js';
+import { useApp, settingsOf, notePrice, bestPrice, ensureFrPrices, frChecked } from '../lib/store.js';
 import { summarize, qtyOf, compactPrice, unitPrice, priceSource } from '../lib/value.js';
 import { cardImage, getCard } from '../lib/tcgdex.js';
 import { variantsOf } from '../lib/variants.js';
@@ -128,28 +128,40 @@ function SetsInProgress({ idx }) {
 function useResultPrices(rows) {
   const settings = useApp(settingsOf);
   const prices = useApp((s) => s.prices);
-  const [m, setM] = useState({});
+  const frJob = useApp((s) => s.frJob);
+  const [dets, setDets] = useState({});
   const key = rows.map((r) => r.c.id).join(',');
   useEffect(() => {
     let stop = false;
     (async () => {
+      const got = [];
       for (const r of rows) {
         if (stop) return;
-        if (m[r.c.id]) continue;
+        if (dets[r.c.id]) { got.push(r.c.id); continue; }
         const d = await getCard(r.c.id).catch(() => null);
         if (!d || stop) continue;
-        const vs = variantsOf(d);
         notePrice(d);
-        const pe = bestPrice(r.c.id, d);
-        const v = vs[0];
-        const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
-        setM((x) => ({ ...x, [r.c.id]: { unit, intl: unit != null && priceSource(pe, v.key, v.type, settings.priceField) === 'cm' } }));
+        got.push(r.c.id);
+        setDets((x) => ({ ...x, [r.c.id]: d }));
       }
+      if (!stop) ensureFrPrices(got);
     })();
     return () => { stop = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, settings.priceField]);
-  return m;
+  }, [key]);
+  // recalculé quand un prix FR arrive : la tuile passe de « … » au prix FR (ou à « TL » s'il n'y en a pas)
+  return useMemo(() => {
+    const m = {};
+    for (const [id, d] of Object.entries(dets)) {
+      const v = variantsOf(d)[0];
+      const pe = bestPrice(id, d);
+      const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
+      const cm = unit != null && priceSource(pe, v.key, v.type, settings.priceField) === 'cm';
+      m[id] = { unit, intl: cm ? (frChecked(id) ? true : 'wait') : false };
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dets, prices, frJob, settings.priceField]);
 }
 
 /** Une seule recherche : extensions (par nom, sigle ou bloc) puis cartes. Touche « / » sur ordinateur. */

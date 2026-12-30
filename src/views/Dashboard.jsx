@@ -53,9 +53,9 @@ export default function Dashboard({ idx, openCard }) {
     <div className="page home">
       <PageSlab title="Stats" meta={<><span>Valeur</span><span>évolution</span><span>répartition</span></>} />
       <section className="hero">
-        <span className="hero-tools">
-          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eye' : 'eyeoff'} size={20} /></button>
-          <button className="icon-btn" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
+        <span className="hero-tools vl-tools">
+          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eye' : 'eyeoff'} size={20} /><small>{hidden ? 'Afficher' : 'Masquer'}</small></button>
+          <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /><small>Réglages</small></button>
         </span>
         <p className="eyebrow">Valeur estimée de la collection</p>
         <p className="hero-value money">{money(sum.total)}</p>

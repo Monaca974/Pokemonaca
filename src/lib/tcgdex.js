@@ -2,6 +2,7 @@
 // complété par public/data/extras.json (sous-ensembles, sets et cartes absents, images de secours).
 import { get, set, del, keys } from 'idb-keyval';
 import { fetchJSON, fetchCardAny, pool, EXCLUDED_SERIES, setIdOf, API_EN } from './tcgdexCore.js';
+import SET_DATES from '../../public/data/set-dates.json';
 
 const H = 3600e3;
 const mem = new Map();
@@ -108,7 +109,10 @@ export function setIndex(tree) {
   const idx = {};
   (tree || []).forEach((s, si) => {
     s.sets.forEach((st, i) => {
-      idx[st.id] = { ...st, order: i, serieRank: si, serieId: s.id, serieName: s.name, serieLogo: s.logo, children: [] };
+      // date de sortie : celle du set si connue, sinon relevé intégré, sinon début du bloc + rang dans le bloc (ordre de sortie)
+      const rel = st.releaseDate || SET_DATES[st.id] || '';
+      const relT = Date.parse(rel) || ((Date.parse(s.releaseDate || '') || 0) + i * 864e5);
+      idx[st.id] = { ...st, releaseDate: rel, relT, order: i, serieRank: si, serieId: s.id, serieName: s.name, serieLogo: s.logo, children: [] };
     });
   });
   for (const st of Object.values(idx)) if (st.parent && idx[st.parent]) idx[st.parent].children.push(st.id);

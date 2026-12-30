@@ -40,8 +40,8 @@ function CardTile({ card, entry, price, intl, sub, onOpen, onLong, entryMode, im
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
         {price != null && price > 0 && price < 0.5 ? <span className="price low">{String(price.toFixed(2)).replace('.', ',')} €</span> : null}
         {price != null && price >= 0.5 ? (
-          <span className={`price ${price >= 20 ? 'hot' : ''} ${intl ? 'intl' : ''}`} title={intl ? 'Pas de prix FR : prix Cardmarket toutes langues' : undefined}>
-            {fmtEurShort(price)}{intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}
+          <span className={`price ${price >= 20 ? 'hot' : ''} ${intl === true ? 'intl' : ''}`} title={intl === 'wait' ? 'Recherche du prix FR…' : intl ? 'Pas de prix FR : prix Cardmarket toutes langues' : undefined}>
+            {fmtEurShort(price)}{intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">…</i> : intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}
           </span>
         ) : null}
       </div>

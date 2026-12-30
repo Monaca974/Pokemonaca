@@ -288,8 +288,9 @@ export default function Scanner({ idx, openCard }) {
       if (info.lp) {
         // tant que l'étiquette n'est pas lue, pas de réponse (un boîtier n'est pas la carte brute) ; 1,5 s au plus
         const done = (patch) => { setFlash((f) => (f && f.t === info.t ? { ...f, lp: false, ...patch } : f)); setLast((l) => (l && l.t === info.t ? { ...l, lp: false, ...patch } : l)); };
-        const to = setTimeout(() => done({}), 1500);
-        readSlabLabel(frameCanvas, q0).then((g) => { clearTimeout(to); done(g?.gc ? { graded: g } : g?.maybe ? { unreadable: true } : {}); }).catch(() => { clearTimeout(to); done({}); });
+        // au-delà, on répond pour la carte en le disant, et la réponse se met à jour si la note arrive ensuite
+        const to = setTimeout(() => done({ late: true }), 1500);
+        readSlabLabel(frameCanvas, q0).then((g) => { clearTimeout(to); done(g?.gc ? { graded: g, late: false } : g?.maybe ? { unreadable: true, late: false } : { late: false }); }).catch(() => { clearTimeout(to); done({ late: false }); });
       }
       return;
     }
@@ -369,10 +370,16 @@ export default function Scanner({ idx, openCard }) {
   const pageRef = useRef(null);
   useEffect(() => {
     const pg = pageRef.current; if (!pg) return undefined;
-    const ro = new ResizeObserver(() => { const t = pg.querySelector('.scan-tray'); if (t) pg.style.setProperty('--tray-h', `${t.offsetHeight}px`); });
-    const t = pg.querySelector('.scan-tray'); if (t) ro.observe(t);
-    const mo = new MutationObserver(() => { const n = pg.querySelector('.scan-tray'); if (n) { ro.disconnect(); ro.observe(n); } });
-    mo.observe(pg, { childList: true });
+    // … et le message lui-même (plus haut quand il porte un bouton) : jamais caché derrière la liste
+    const measure = () => {
+      const t = pg.querySelector('.scan-tray'); if (t) pg.style.setProperty('--tray-h', `${t.offsetHeight}px`);
+      const h = pg.querySelector('.scan-hint'); pg.style.setProperty('--hint-h', `${h ? h.offsetHeight : 60}px`);
+    };
+    const ro = new ResizeObserver(measure);
+    const watch = () => { ro.disconnect(); for (const n of pg.querySelectorAll('.scan-tray, .scan-hint')) ro.observe(n); measure(); };
+    watch();
+    const mo = new MutationObserver(watch);
+    mo.observe(pg, { childList: true, subtree: true });
     return () => { ro.disconnect(); mo.disconnect(); };
   }, []);
   // choix du mode, à portée du pouce (au-dessus de la liste)
@@ -584,7 +591,7 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
         ) : (
           <div className={`cp-band ${o ? (o.have ? 'have' : o.part ? 'part' : 'miss') : 'wait'}`} role="status">
             {o?.have ? <Icon name="check" size={20} /> : null}
-            <b>{o ? o.text : last.lp ? 'Lecture de l\'étiquette…' : 'Lecture…'}</b>{last.unreadable && o ? <small>étiquette illisible : réponse pour la carte brute</small> : f.offline ? <small>hors ligne · d'après ta collection</small> : null}
+            <b>{o ? o.text : last.lp ? 'Lecture de l\'étiquette…' : 'Lecture…'}</b>{last.unreadable && o ? <small>étiquette illisible : réponse pour la carte brute</small> : last.late && o ? <small>boîtier ? note encore en lecture : réponse pour la carte brute</small> : f.offline ? <small>hors ligne · d'après ta collection</small> : null}
           </div>
         )}
         <div className={`cp-row ${stale ? 'stale' : ''}`}>

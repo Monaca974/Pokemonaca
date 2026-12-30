@@ -157,7 +157,7 @@ export default function Bilan({ idx, openCard }) {
         <h2 className="sec">Par bloc et par set</h2>
         {!B.blocs.length ? <p className="muted small">Rien à afficher pour l'instant.</p> : (
           <>
-            <div className="bl-row bl-cols" aria-hidden="true"><span className="bl-name" /><span className="bl-num">dépensé</span><span className="bl-num">plus-value</span><span className="bl-num">sans prix d'achat</span></div>
+            <div className="bl-row bl-cols" aria-hidden="true"><span className="bl-name" /><span className="bl-num">dépensé</span><span className="bl-num">plus-value</span><span className="bl-num">sans prix</span></div>
             {B.blocs.map((b) => <BlocRow key={b.key} b={b} />)}
           </>
         )}
@@ -187,7 +187,7 @@ function BlocRow({ b }) {
         <span className="bl-name"><Icon name="chevron" size={14} className={`chev ${open ? 'open' : ''}`} /> {b.name}</span>
         <span className="bl-num"><small>dépensé</small>{money(b.cost)}</span>
         <span className="bl-num"><small>plus-value</small><b className={gain >= 0 ? 'up' : 'down'}>{b.cost || b.costedValue ? signed(gain) : '—'}</b></span>
-        <span className="bl-num"><small>sans prix d'achat</small><b className="gold">{money(b.boosterValue)}</b></span>
+        <span className="bl-num"><small>sans prix</small><b className="gold">{money(b.boosterValue)}</b></span>
       </button>
       {open ? (
         <ul className="bilan-rows sub">
@@ -199,7 +199,7 @@ function BlocRow({ b }) {
                   <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${money(s.boosterSpent)}` : ''}</small> : null}</span>
                   <span className="bl-num"><small>dépensé</small>{money(s.cost)}</span>
                   <span className="bl-num"><small>plus-value</small><b className={g >= 0 ? 'up' : 'down'}>{s.cost || s.costedValue ? signed(g) : '—'}</b></span>
-                  <span className="bl-num"><small>sans prix d'achat</small><b className="gold">{money(s.boosterValue)}</b></span>
+                  <span className="bl-num"><small>sans prix</small><b className="gold">{money(s.boosterValue)}</b></span>
                 </button>
               </li>
             );

@@ -111,6 +111,6 @@ export function rankResults(list, toks, nickOf) {
     return s;
   };
   // à pertinence égale : les sets les plus récents d'abord (en boutique, la carte en main est souvent récente)
-  const rd = (r) => Date.parse(r.st?.releaseDate || '') || 0;
+  const rd = (r) => r.st?.relT || Date.parse(r.st?.releaseDate || '') || 0;
   return list.map((r, i) => [score(r), i, r]).sort((a, b) => b[0] - a[0] || rd(b[2]) - rd(a[2]) || a[1] - b[1]).map((x) => x[2]);
 }

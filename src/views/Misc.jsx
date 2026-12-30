@@ -74,7 +74,7 @@ export function Settings() {
         </div>
       </LabelSection>
 
-      <LabelSection title="Hors ligne" meta={off.prog ? `Téléchargement en cours · set ${off.prog}` : `${off.n ? `${off.n} sets` : 'Tes sets'}, ta wishlist, ton panier et les sets ouverts ce mois-ci`} cell={off.prog ? 'En cours' : off.at ? ago(off.at) : '—'} cellSub={off.prog ? off.prog : 'mis à jour'} />
+      <LabelSection title="Hors ligne" meta={off.prog === 'scanner' ? 'Téléchargement en cours · scanner' : off.prog ? `Téléchargement en cours · set ${off.prog}` : `Le scanner, ${off.n ? `${off.n} sets` : 'tes sets'}, ta wishlist, ton panier et les sets ouverts ce mois-ci`} cell={off.prog ? 'En cours' : off.at ? ago(off.at) : 'Bientôt'} cellSub={off.prog ? (off.prog === 'scanner' ? 'scanner' : off.prog) : off.at ? 'mis à jour' : 'démarre seul'} />
 
       <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
         <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>
