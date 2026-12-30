@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login } from '../lib/store.js';
+import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login, useOfflineStatus } from '../lib/store.js';
 import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
 import { ago, fmtInt } from '../lib/format.js';
 import { soundOn, setSoundOn } from '../lib/recog/feedback.js';
 import Icon from '../ui/icons.jsx';
-import { Segmented } from '../ui/bits.jsx';
-import { usePref } from '../lib/hooks.js';
+import { Segmented, LabelSection, PageSlab } from '../ui/bits.jsx';
+import { usePref, go } from '../lib/hooks.js';
 
 const FIELD_HELP = {
   trend: 'Médiane des 7 derniers jours. Suit le marché sans les annonces isolées.',
@@ -19,20 +19,21 @@ export function Settings() {
   const sync = useApp((s) => s.sync);
   const job = useApp((s) => s.priceJob);
   const n = useApp((s) => Object.keys(s.coll.cards).length);
+  const nOwned = useApp((s) => Object.values(s.coll.cards).filter((e) => Object.values(e.q || {}).some((x) => x > 0)).length);
   const hasPw = useApp((s) => !!s.key);
   const [cleared, setCleared] = useState(false);
+  const [tipsReset, setTipsReset] = useState(false);
+  const off = useOfflineStatus();
   return (
     <div className="page settings">
-      <header className="page-head"><h1>Réglages</h1></header>
+      <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(nOwned)} cartes différentes</span></>} cell="v0.2" cellSub="PokeMonaca" />
 
-      <section className="panel">
-        <h2 className="sec">Apparence</h2>
+      <LabelSection title="Apparence" meta="Thème et son du scanner">
         <ThemePicker />
         <ScanSoundToggle />
-      </section>
+      </LabelSection>
 
-      <section className="panel">
-        <h2 className="sec">Prix de référence</h2>
+      <LabelSection title="Prix de référence" meta="Pour la valeur de la collection et les prix affichés" cell={PRICE_FIELDS[settings.priceField].short} cellSub="Cardmarket">
         <div className="radios">
           {Object.entries(PRICE_FIELDS).map(([k, f]) => (
             <label key={k} className={`radio ${settings.priceField === k ? 'on' : ''}`}>
@@ -41,26 +42,27 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <details className="more-help"><summary className="muted small">D'où viennent les prix ?</summary><p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). pkmcards retient le prix le plus bas des annonces françaises en état Mint ou Near Mint. Pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche. Les jours où le prix plonge ou s'envole par rapport aux jours voisins (souvent un exemplaire abîmé ou une annonce isolée) sont écartés.</p></details>
-      </section>
+        <details className="more-help"><summary className="small">D'où viennent les prix ?</summary><p className="muted small">Source : prix des cartes françaises sur Cardmarket, relevés chaque jour par pkmcards.fr (de la série EX à aujourd'hui). pkmcards retient le prix le plus bas des annonces françaises en état Mint ou Near Mint. Pour voir le premier prix FR en état Good ou mieux, utilise le bouton « Voir sur Cardmarket » de la fiche, déjà filtré. Reverses, 1res éditions et autres variantes sans prix FR propre : prix FR de la carte × l'écart de prix observé sur Cardmarket. Cartes sans prix FR (Wizards, promos) : prix Cardmarket toutes langues, signalé sur la fiche. Les jours où le prix plonge ou s'envole par rapport aux jours voisins (souvent un exemplaire abîmé ou une annonce isolée) sont écartés.</p></details>
+      </LabelSection>
 
-      <section className="panel">
-        <h2 className="sec">État des cartes</h2>
+      <LabelSection title="État des cartes" meta="Coefficient appliqué à la valeur" cell={settings.condAdjust ? 'Oui' : 'Non'} cellSub="ajustée">
         <label className="toggle">
           <input type="checkbox" checked={!!settings.condAdjust} onChange={(e) => updateSettings({ condAdjust: e.target.checked })} />
           <span><strong>Ajuster la valeur selon l'état</strong><small>S'applique aux exemplaires pour lesquels tu as renseigné un état. Sans état, la carte est comptée Near Mint.</small></span>
         </label>
         <div className="coefs">
-          {CONDITIONS.map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}
+          {CONDITIONS.filter((c) => ['M', 'NM', 'EX', 'GD'].includes(c.k)).map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}
         </div>
-      </section>
+        <details className="more-help"><summary className="small">Autres états (sous Good)</summary>
+          <div className="coefs">{CONDITIONS.filter((c) => !['M', 'NM', 'EX', 'GD'].includes(c.k)).map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}</div>
+        </details>
+      </LabelSection>
 
-      <section className="panel">
-        <h2 className="sec">Synchronisation</h2>
+      <LabelSection title="Synchronisation" meta="Entre l'iPhone et l'ordinateur" cell={sync.state === 'syncing' ? '…' : sync.state === 'offline' ? 'Hors ligne' : sync.state === 'error' ? 'Erreur' : 'OK'} cellSub={sync.state === 'ok' || !sync.state ? ago(sync.at) : null}>
         <p className="small">
           <Icon name="cloud" size={16} /> {sync.state === 'syncing' ? 'Synchronisation…' : sync.state === 'offline' ? 'Hors ligne : tes modifications seront envoyées au retour du réseau.' : sync.state === 'error' ? `Synchro impossible : ${sync.error}. Tes modifications restent sur cet appareil, nouvel essai dans 30 s.` : `Synchronisé ${ago(sync.at)}`}
         </p>
-        <p className="muted small">{fmtInt(n)} fiches de cartes enregistrées.</p>
+        <p className="muted small">{fmtInt(nOwned)} cartes différentes dans ta collection{n > nOwned ? ` (+ ${fmtInt(n - nOwned)} fiche${n - nOwned > 1 ? 's' : ''} gardée${n - nOwned > 1 ? 's' : ''} pour la wishlist ou l'historique)` : ''}.</p>
         <div className="row-start">
           <button className="btn ghost" onClick={() => syncNow()}><Icon name="cloud" size={18} /> Synchroniser</button>
           <button className="btn ghost" disabled={!!job} onClick={() => refreshPrices({ force: true })}>
@@ -70,13 +72,19 @@ export function Settings() {
             <Icon name="trash" size={18} /> {cleared ? 'Cache vidé' : 'Vider le cache du catalogue'}
           </button>
         </div>
-      </section>
+      </LabelSection>
 
-      <section className="panel">
-        <h2 className="sec">Application</h2>
-        {hasPw ? <button className="btn danger ghost" onClick={logout}>Se déconnecter de cet appareil</button> : null}
-        <p className="muted small">PokeMonaca v0.2. Données des cartes : TCGdex. Prix : Cardmarket.</p>
-      </section>
+      <LabelSection title="Hors ligne" meta={off.prog === 'scanner' ? 'Téléchargement en cours · scanner' : off.prog ? `Téléchargement en cours · set ${off.prog}` : `Le scanner, ${off.n ? `${off.n} sets` : 'tes sets'}, ta wishlist, ton panier et les sets ouverts ce mois-ci`} cell={off.prog ? 'En cours' : off.at ? ago(off.at) : 'Bientôt'} cellSub={off.prog ? (off.prog === 'scanner' ? 'scanner' : off.prog) : off.at ? 'mis à jour' : 'démarre seul'} />
+
+      <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
+        <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>
+        <button className="btn ghost small" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith('pm.pref.tip.')).forEach((k) => localStorage.removeItem(k)); setTipsReset(true); }}>
+          <Icon name="refresh" size={16} /> {tipsReset ? 'Astuces réaffichées' : 'Revoir les astuces'}
+        </button>
+      </LabelSection>
+
+      <p className="muted small settings-foot">Données des cartes : TCGdex. Prix : Cardmarket, via pkmcards.fr.</p>
+      {hasPw ? <button className="btn danger ghost" onClick={logout}>Se déconnecter de cet appareil</button> : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useAsync, go } from '../lib/hooks.js';
+import { useAsync, go, money } from '../lib/hooks.js';
 import { getAllCards, cardImage, extraCards } from '../lib/tcgdex.js';
 import { setIdOf } from '../lib/tcgdexCore.js';
 import {
@@ -11,9 +11,10 @@ import { cardValue, qtyOf, unitPrice, CONDITIONS, PRICE_FIELDS } from '../lib/va
 
 const CONDITION_LABEL = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.label]));
 import { fmtEur, fmtInt, norm, cmpLocal, pctDone } from '../lib/format.js';
-import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper } from '../ui/bits.jsx';
+import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper, LabelSection, PageSlab } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
+import { toast } from '../lib/toast.js';
 
 let dexPromise = null;
 export const getPokedex = () => (dexPromise ||= fetch('/data/pokedex.json').then((r) => r.json()).catch(() => { dexPromise = null; return []; }));
@@ -74,39 +75,22 @@ export function Lists({ idx, openCard }) {
 
   return (
     <div className="page lists">
-      <header className="page-head"><h1>Listes</h1></header>
-
-      <section className="panel">
-        <h2 className="sec">Vue par Pokémon</h2>
-        <PokemonPicker onPick={(d) => go('pokemon', d[0])} />
-      </section>
-
-      <section>
-        <div className="row-between"><h2 className="sec">Mes collections</h2>
-          <button className="btn ghost small" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Nouvelle collection</button></div>
-        {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
-        {!cols.length && !creating ? <p className="muted small empty-line">Aucune collection. Exemple : « Ronflex » suit toutes les cartes Ronflex.</p> : null}
-        <div className="sets">
-          {cols.map((c) => <CollectionCard key={c.id} col={c} />)}
-        </div>
-      </section>
-
-      <Cart items={cart} prices={prices} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
+      <PageSlab title="Listes" meta={<><span>Ce que je cherche</span><span>ce que j'ai en trop</span></>} cell={fmtInt(wishes.length + cart.length)} cellSub="à trouver" />
 
       <Wishlist wishes={wishes} prices={prices} settings={settings} prefs={prefs} idx={idx} openCard={openCard} />
 
-      <section>
-        <div className="row-between"><h2 className="sec">Doublons <small className="muted">{fmtInt(dupes.reduce((s, d) => s + d.extra, 0))} en trop · {fmtEur(dupes.reduce((s, d) => s + d.value, 0))}</small></h2>
-          {dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}</div>
+      <Cart items={cart} prices={prices} prefs={prefs} setPrefs={setPrefs} idx={idx} openCard={openCard} />
+
+      <LabelSection title="Doublons" meta={`valeur ${money(dupes.reduce((s, d) => s + d.value, 0))}`} cell={`+${fmtInt(dupes.reduce((s, d) => s + d.extra, 0))}`} cellSub="en trop"
+        action={dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}>
         {dupes.length ? (
           <div className="hscroll">{dupes.slice(0, 40).map((d) => (
-            <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
+            <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value / Math.max(1, d.extra)} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
           ))}</div>
-        ) : <p className="muted small empty-line">Aucun doublon.</p>}
-      </section>
+        ) : <p className="muted small">Aucun doublon.</p>}
+      </LabelSection>
 
-      <section>
-        <h2 className="sec">À vendre / échanger <small className="muted">{fmtEur(forSale.reduce((s, d) => s + d.value, 0))}</small></h2>
+      <LabelSection title="À vendre ou échanger" meta={forSale.length ? `valeur ${money(forSale.reduce((s, d) => s + d.value, 0))}` : 'Bouton « À vendre » sur la fiche d\'une carte'} cell={fmtInt(forSale.length)} cellSub={forSale.length > 1 ? 'cartes' : 'carte'}>
         {forSale.length ? (
           <ul className="rows">{forSale.map((d) => (
             <li key={d.id}>
@@ -118,8 +102,19 @@ export function Lists({ idx, openCard }) {
               <button className="row-plus icon-btn" onClick={() => setForSale(tileOf(d.id, d.e), false)} aria-label="Retirer de la liste à vendre"><Icon name="close" /></button>
             </li>
           ))}</ul>
-        ) : <p className="muted small empty-line">Rien à vendre. Bouton « Marquer à vendre » dans la fiche d'une carte.</p>}
-      </section>
+        ) : <p className="muted small">Rien à vendre pour l'instant.</p>}
+      </LabelSection>
+
+      <LabelSection title="Mes collections" meta="Par Pokémon ou à la main" cell={fmtInt(cols.length)}
+        action={<button className="btn ghost small" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Nouvelle</button>}>
+        {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
+        {!cols.length && !creating ? <p className="muted small">Aucune collection. Exemple : « Ronflex » suit toutes les cartes Ronflex.</p> : null}
+        {cols.length ? <div className="sets">{cols.map((c) => <CollectionCard key={c.id} col={c} />)}</div> : null}
+      </LabelSection>
+
+      <LabelSection title="Vue par Pokémon" meta="Toutes les cartes françaises d'un Pokémon">
+        <PokemonPicker onPick={(d) => go('pokemon', d[0])} />
+      </LabelSection>
     </div>
   );
 }
@@ -194,18 +189,15 @@ function Cart({ items, prices, prefs, setPrefs, idx, openCard }) {
   }, [res, idx]);
   const tile = (l) => ({ id: l.id, name: l.n, localId: l.l, image: l.img, s: l.s });
   return (
-    <section>
-      <div className="row-between">
-        <h2 className="sec">Panier <small className="muted">{fmtInt(res.n)} carte{res.n > 1 ? 's' : ''}</small></h2>
-        {items.length ? (confirm ? (
+    <LabelSection title="Panier" meta={items.length ? `total ${fmtEur(res.total)}` : 'Liste d\'achat avec total'} cell={fmtInt(res.n)} cellSub={res.n > 1 ? 'cartes' : 'carte'}
+      action={items.length ? (confirm ? (
           <span className="row-start"><button className="btn small danger" onClick={() => { clearCart(); setConfirm(false); }}>Vider</button>
-            <button className="btn small ghost" onClick={() => setConfirm(false)}>Annuler</button></span>
-        ) : <button className="btn ghost small" onClick={() => setConfirm(true)}><Icon name="trash" size={16} /> Vider</button>) : null}
-      </div>
+            <button className="btn small ghost" onClick={() => setConfirm(false)}>Garder</button></span>
+        ) : <button className="btn ghost small" onClick={() => setConfirm(true)} aria-label="Vider le panier"><Icon name="trash" size={16} /></button>) : null}>
       {!items.length ? (
-        <p className="muted small empty-line">Panier vide. Bouton « Panier » d'une fiche, ou « Compléter » sur la page d'un set.</p>
+        <p className="muted small">Panier vide. Bouton « … » puis « Panier » sur une fiche, ou « Compléter » sur la page d'un set.</p>
       ) : (
-        <div className="panel cart">
+        <div className="cart">
           <CostControls prefs={prefs} onChange={setPrefs} />
           <CostSummary res={res} label="Total du panier" />
           {blocs.map((b) => (
@@ -228,7 +220,7 @@ function Cart({ items, prices, prefs, setPrefs, idx, openCard }) {
           ))}
         </div>
       )}
-    </section>
+    </LabelSection>
   );
 }
 
@@ -242,14 +234,13 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
   }).sort((a, b) => (b.hit - a.hit) || ((b.p || 0) - (a.p || 0)));
   const tile = (w) => ({ id: w.id, name: w.n, localId: w.l, image: w.img, s: w.s });
   return (
-    <section>
-      <h2 className="sec">Wishlist <small className="muted">{rows.length} carte{rows.length > 1 ? 's' : ''}</small></h2>
+    <LabelSection title="Wishlist" meta="Prix cible : la carte passe en vert quand elle descend dessous" cell={fmtInt(rows.length)} cellSub={rows.length > 1 ? 'cartes' : 'carte'}>
       {rows.length ? (() => {
         const all = costOf(wishes.map((w) => ({ id: w.id, vk: w.vk, vt: w.vt || 'normal' })), prices, prefs);
         return <p className="wish-total small">Tout acheter : <strong className="gold">{fmtEur(all.total)}</strong>
           <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''} (réglages du panier)</span></p>;
       })() : null}
-      {!rows.length ? <p className="muted small empty-line">Wishlist vide. Bouton « Wishlist » dans la fiche d'une carte.</p> : (
+      {!rows.length ? <p className="muted small">Wishlist vide. Bouton « Wishlist » dans la fiche d'une carte.</p> : (
         <ul className="rows">
           {rows.map(({ w, p, hit }) => (
             <li key={w.id} className={hit ? 'hit' : ''}>
@@ -282,7 +273,7 @@ function Wishlist({ wishes, prices, settings, prefs, idx, openCard }) {
         )}
         {msg ? <p className="muted small">{msg}</p> : null}
       </div> : null}
-    </section>
+    </LabelSection>
   );
 }
 
@@ -314,7 +305,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
             <div className="ring-wrap"><strong>{fmtInt(owned.length)}<small> / {fmtInt(rows.length)}</small></strong><span className="muted">cartes · {pctDone(owned.length, rows.length)} %</span></div>
             <Progress value={owned.length} max={rows.length} />
           </div>
-          <div className="stat-side"><small>Valeur</small><strong className="gold">{fmtEur(value)}</strong></div>
+          <div className="stat-side"><small>Valeur</small><strong className="gold">{money(value)}</strong></div>
         </section>
       ) : <Spinner label="Recherche des cartes" />}
       {actions}
@@ -322,7 +313,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
       <div className="tiles">
         {shown.map((r) => (
           <CardTile key={r.c.id} card={r.c} entry={r.e} sub={r.st?.name} img={cardImage(r.c, 'low', idx)}
-            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
+            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value / qtyOf(r.e) : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
         ))}
       </div>
       {list && !rows.length ? <p className="empty">Aucune carte pour le moment.</p> : null}
@@ -365,7 +356,7 @@ export function CollectionView({ id, idx, openCard }) {
           <div className="row-start">
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nom de la collection" />
             <button className="btn ghost small" onClick={() => name.trim() && updateCollection(id, { name: name.trim() })}>Renommer</button>
-            <button className="btn danger ghost small" onClick={() => { updateCollection(id, { del: true }); go('listes'); }}><Icon name="trash" size={16} /> Supprimer</button>
+            <button className="btn danger ghost small" onClick={() => { updateCollection(id, { del: true }); go('listes'); toast(`Collection « ${col.name} » supprimée`, () => updateCollection(id, { del: false })); }}><Icon name="trash" size={16} /> Supprimer</button>
           </div>
         </details>
       )} />

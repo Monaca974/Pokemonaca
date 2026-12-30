@@ -1,12 +1,12 @@
 import { bonusCount } from '../lib/order.js';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { go, usePref } from '../lib/hooks.js';
+import { go, usePref, money } from '../lib/hooks.js';
 import { useApp, settingsOf, refreshPrices } from '../lib/store.js';
 import { summarize, cardValue, qtyOf, PRICE_FIELDS } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt, ago } from '../lib/format.js';
-import { Progress, Logo } from '../ui/bits.jsx';
+import { Progress, Logo, PageSlab } from '../ui/bits.jsx';
 import HScroll from '../ui/HScroll.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
@@ -51,19 +51,19 @@ export default function Dashboard({ idx, openCard }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <div className="page home">
-      <header className="page-head"><h1>Stats</h1></header>
+      <PageSlab title="Stats" meta={<><span>Valeur</span><span>évolution</span><span>répartition</span></>} />
       <section className="hero">
-        <span className="hero-tools">
-          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /></button>
-          <button className="icon-btn" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
+        <span className="hero-tools vl-tools">
+          <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eye' : 'eyeoff'} size={20} /><small>{hidden ? 'Afficher' : 'Masquer'}</small></button>
+          <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /><small>Réglages</small></button>
         </span>
         <p className="eyebrow">Valeur estimée de la collection</p>
-        <p className="hero-value money">{fmtEur(sum.total)}</p>
+        <p className="hero-value money">{money(sum.total)}</p>
         <div className="split">
           <div className="split-bar"><i style={{ width: `${cardsShare}%` }} /><b /></div>
           <div className="split-legend">
-            <button onClick={() => go('collection')}><i className="dot cards" /> Cartes <strong className="money">{fmtEur(sum.cardsValue)}</strong></button>
-            <button onClick={() => go('scelles')}><i className="dot sealed" /> Scellés <strong className="money">{fmtEur(sum.sealedValue)}</strong></button>
+            <button onClick={() => go('collection')}><i className="dot cards" /> Cartes <strong className="money">{money(sum.cardsValue)}</strong></button>
+            <button onClick={() => go('scelles')}><i className="dot sealed" /> Scellés <strong className="money">{money(sum.sealedValue)}</strong></button>
           </div>
         </div>
         <p className="price-note muted small">
@@ -82,20 +82,20 @@ export default function Dashboard({ idx, openCard }) {
       </section>
       <button className="gain-link" onClick={() => go('bilan')}>
         <section className="gain">
-          <div><small>Dépensé</small><strong className="money">{fmtEur(sum.cost)}</strong></div>
-          <div><small>Ces achats valent</small><strong className="money">{fmtEur(sum.costedValue)}</strong></div>
+          <div><small>Dépensé</small><strong className="money">{money(sum.cost)}</strong></div>
+          <div><small>Ces achats valent</small><strong className="money">{money(sum.costedValue)}</strong></div>
           <div><small>Plus-value</small><strong className={`money ${sum.costedValue - sum.cost >= 0 ? 'up' : 'down'}`}>
-            {sum.costedValue - sum.cost >= 0 ? '+' : ''}{fmtEur(sum.costedValue - sum.cost)}
+            {money(sum.costedValue - sum.cost, true)}
             {sum.cost ? <em> ({Math.round(((sum.costedValue - sum.cost) / sum.cost) * 100)} %)</em> : null}</strong></div>
         </section>
         <span className="gain-foot small">
-          <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters · {fmtEur(sum.boosterValue)}</span>
-          {d.boost.n ? <span className="muted">{fmtInt(d.boost.n)} booster{d.boost.n > 1 ? 's' : ''} ouvert{d.boost.n > 1 ? 's' : ''}{d.boost.spent ? ` · ${fmtEur(d.boost.spent)}` : ''}</span> : null}
+          <span className="muted">{fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} sans prix d'achat (boosters, cadeaux…) · {money(sum.boosterValue)}</span>
+          {d.boost.n ? <span className="muted">{fmtInt(d.boost.n)} booster{d.boost.n > 1 ? 's' : ''} ouvert{d.boost.n > 1 ? 's' : ''}{d.boost.spent ? ` · ${money(d.boost.spent)}` : ''}</span> : null}
           <span className="gold">Voir le bilan <Icon name="chevron" size={14} /></span>
         </span>
       </button>
       {sum.intlCards ? (
-        <p className="intl-note muted small"><b>TL</b><span>{fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''} sans prix FR ({fmtEur(sum.intlValue)}) : comptées au prix Cardmarket toutes langues.</span></p>
+        <p className="intl-note muted small"><b>TL</b><span>{fmtInt(sum.intlCards)} carte{sum.intlCards > 1 ? 's' : ''} sans prix FR ({money(sum.intlValue)}) : comptées au prix Cardmarket toutes langues.</span></p>
       ) : null}
       {sum.unpriced ? <p className="muted small note">{fmtInt(sum.unpriced)} exemplaire{sum.unpriced > 1 ? 's' : ''} sans prix connu (tu peux saisir un prix manuel dans la fiche de la carte).</p> : null}
 
@@ -114,13 +114,7 @@ export default function Dashboard({ idx, openCard }) {
           <section>
             <h2 className="sec">Mes cartes les plus précieuses</h2>
             <HScroll>
-              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
-            </HScroll>
-          </section>
-          <section>
-            <h2 className="sec">Ajoutées récemment</h2>
-            <HScroll>
-              {d.recent.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
+              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value / Math.max(1, qtyOf(o.e))} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
             </HScroll>
           </section>
           <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />
@@ -137,7 +131,7 @@ export default function Dashboard({ idx, openCard }) {
                     <div className="set-card-info">
                       <strong>{st?.name || s.sid}{isComplete(s.unique, total) ? <CompleteTag small /> : null}</strong>
                       <Progress value={s.unique} max={total} thin />
-                      <span className="small"><span>{fmtInt(s.unique)} / {fmtInt(total)}</span><b className="gold money">{fmtEur(s.value)}</b></span>
+                      <span className="small"><span>{fmtInt(s.unique)} / {fmtInt(total)}</span><b className="gold money">{money(s.value)}</b></span>
                     </div>
                   </button>
                 );

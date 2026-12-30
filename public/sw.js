@@ -1,9 +1,18 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v6';
+const V = 'pm-v7';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(SHELL);
+    await c.addAll(['/', '/manifest.webmanifest', '/icon-192.png']);
+    // tout le code de l'app (scanner, worker, OCR compris) : l'app entière marche hors ligne dès l'installation
+    try {
+      const list = await (await fetch('/precache.json', { cache: 'no-cache' })).json();
+      for (const f of list.files || []) { try { if (!(await c.match(f))) await c.add(f); } catch { /* fichier suivant */ } }
+    } catch { /* liste absente : cache au fil de l'eau */ }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {

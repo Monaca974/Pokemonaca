@@ -3,7 +3,8 @@ import { useAsync, go } from '../lib/hooks.js';
 import { getSearchData } from '../lib/search.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { useApp } from '../lib/store.js';
-import { Spinner } from '../ui/bits.jsx';
+import { Spinner, PageSlab } from '../ui/bits.jsx';
+import { qtyOf } from '../lib/value.js';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 
@@ -16,11 +17,7 @@ export default function Foreign({ idx, openCard }) {
   const list = en.map(tile);
   return (
     <div className="page foreign">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Cartes étrangères</h1>
-        <p className="muted">Cartes spéciales jamais sorties en français. Elles se cochent et se valorisent comme les autres.</p>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Cartes étrangères" meta="Jamais sorties en français · se cochent comme les autres" cell={`${en.filter((f) => qtyOf(cards[f.id])).length}/${en.length}`} cellSub="possédées" />
       {loading && !data ? <Spinner label="Chargement" /> : null}
 
       <section>
@@ -29,11 +26,12 @@ export default function Foreign({ idx, openCard }) {
           {en.map((f) => (
             <li key={f.id}>
               <CardTile card={tile(f)} entry={cards[f.id]} img={cardImage(tile(f), 'low', idx)} onOpen={() => openCard(tile(f), list)} />
-              <div className="foreign-info">
+              <button className="foreign-info" onClick={() => openCard(tile(f), list)}>
                 <strong>{f.name}</strong>
-                <span className="muted small">{f.orig} · {f.set} · {f.year}</span>
+                <span className="muted small">{f.orig} · {f.set}{String(f.set).includes(String(f.year)) ? '' : ` · ${f.year}`}</span>
+                {(() => { const n = Object.values(cards[f.id]?.q || {}).reduce((s, x) => s + x, 0); return <span className={`small own-line ${n ? 'have' : ''}`}>{n ? `Possédée ✓${n}` : 'Manquante'}</span>; })()}
                 <p className="small">{f.note}</p>
-              </div>
+              </button>
             </li>
           ))}
         </ul>

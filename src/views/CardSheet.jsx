@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
+import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo, FirstTip } from '../ui/bits.jsx';
 import { displayNum, isBonus } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, setForSale, setCart, addPaidCopy, setNicknames, notePrice, bestPrice } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
 
@@ -44,7 +44,7 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const core = list ? list.filter((c) => !isBonus(c.id)) : null;
   const cpos = core ? core.findIndex((c) => c.id === cardRef.id) : -1;
   const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={cpos} count={core?.length || 0} bonus={isBonus(cardRef.id)} />;
-  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} />;
+  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} ord={cpos >= 0 && core?.length > 1 ? `${cpos + 1} / ${core.length}` : null} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
@@ -72,14 +72,15 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   const setName = card?.set?.name || meta?.name || '';
   return (
     <div className="slab card-slab">
-      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
+      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="close" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
         {logo && abbr ? <small>{abbr}</small> : null}
+        {(() => { const n = Object.values(entry?.q || {}).reduce((s, x) => s + (x > 0 ? x : 0), 0); return <span className={`own-tag ${n ? 'have' : ''}`}>{n ? `✓ ${n}` : 'manquante'}</span>; })()}
       </div>
     </div>
   );
@@ -90,7 +91,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
  * Carrousel : jusqu'à deux cartes de chaque côté, chacune gardée à l'écran d'une carte à l'autre (clé = carte).
  * Changer de carte ne fait que déplacer et agrandir les cartes déjà affichées : aucun rechargement visible.
  */
-function Carousel({ list, pos, cardRef, idx, onGo }) {
+function Carousel({ list, pos, cardRef, idx, onGo, ord }) {
   const stage = useRef(null);
   const base = list && pos >= 0 ? list : [cardRef];
   const p = list && pos >= 0 ? pos : 0;
@@ -138,7 +139,6 @@ function Carousel({ list, pos, cardRef, idx, onGo }) {
 
   return (
     <div className="holo-nav">
-      {base.length > 1 ? <button className="nav-arrow l" disabled={!prev} onClick={() => onGo(prev)} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
       <div className="holo-stage" ref={stage} onPointerMove={move} onPointerLeave={leave}
         onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setDx(null); }}>
         {slots.map(({ c, o }) => (
@@ -151,7 +151,29 @@ function Carousel({ list, pos, cardRef, idx, onGo }) {
           </div>
         ))}
       </div>
-      {base.length > 1 ? <button className="nav-arrow r" disabled={!next} onClick={() => onGo(next)} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
+      {base.length > 1 ? (
+        <div className="holo-pager">
+          <button className="icon-btn" disabled={!prev} onClick={() => onGo(prev)} aria-label="Carte précédente"><Icon name="back" size={20} /></button>
+          <span>{ord || ''}</span>
+          <button className="icon-btn" disabled={!next} onClick={() => onGo(next)} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Carte pas encore possédée : la question en boutique est « combien ? », pas « combien elle me rapporte ». */
+function PriceStat({ pe, variants, settings }) {
+  const ps = variants.map((v) => ({ v, u: unitPrice(pe, v.key, v.type, settings.priceField) })).filter((x) => x.u != null);
+  if (!ps.length) return <div><small>Prix</small><strong className="muted">—</strong></div>;
+  const base = ps.find((x) => x.v.key === variants[0]?.key) || ps[0];
+  const src = priceSource(pe, base.v.key, base.v.type, settings.priceField);
+  const lo = Math.min(...ps.map((x) => x.u)), hi = Math.max(...ps.map((x) => x.u));
+  return (
+    <div className="span2 price-stat">
+      <small>Prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} · {base.v.label.toLowerCase()}</small>
+      <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? 'TL' : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
+      {ps.length > 1 && hi > lo ? <small className="muted">{ps.length} versions, de {fmtEur(lo)} à {fmtEur(hi)}</small> : null}
     </div>
   );
 }
@@ -170,7 +192,9 @@ function CardBody({ card, entry, idx, carousel, stale }) {
   const baseVariants = useMemo(() => variantsOf(card), [card]);
   const fr = useApp((s) => s.prices[card.id]?.fr);
   useEffect(() => { if (!fr || (!fr.none && !fr.h) || Date.now() - (fr.d || 0) > 20 * 3600e3) refreshFrPrices([card.id]); }, [card.id]);
-  const pe = useMemo(() => { const p = compactPrice(card, baseVariants); if (fr) p.fr = fr; return p; }, [card, baseVariants, fr]);
+  useEffect(() => { notePrice(card); }, [card]);
+  const live = useApp((s) => s.live?.[card.id]);
+  const pe = useMemo(() => bestPrice(card.id, card) || {}, [card, fr, live]);
   const variants = useMemo(() => {
     const list = [...baseVariants, ...(entry?.cv || [])];
     for (const k of Object.keys(entry?.q || {})) {
@@ -195,8 +219,8 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
           </p>
           <div className="owned-sum">
-            <div><small>Possédées</small><strong>{total}</strong></div>
-            <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
+            <PriceStat pe={pe} variants={baseVariants} settings={settings} />
+            {total ? <div className="span2"><small>{total > 1 ? `Tes ${total} exemplaires valent` : 'Ton exemplaire vaut'}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
@@ -205,7 +229,10 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
             <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
           ) : null}
-          <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
+          {baseVariants[0] && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'fr~' ? (
+            <FirstTip id="frest"><b>FR estimé</b> : pas de prix FR propre à cette version, l'app part du prix FR de la carte et applique l'écart observé sur Cardmarket.</FirstTip>
+          ) : null}
+          <h3 className="sub">Variantes <small>prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} Cardmarket, FR quand il existe</small></h3>
           <ul className="variants">
             {variants.map((v) => {
               const q = entry?.q?.[v.key] || 0;
@@ -414,7 +441,9 @@ function CardActions({ card, entry, base, variants, pe, settings, cm }) {
   const lists = useApp((s) => s.coll.lists);
   const cols = Object.values(lists).filter((l) => l.kind === 'col' && !l.del && l.rule?.type === 'manual');
   const [showCols, setShowCols] = useState(false);
+  const [more, setMore] = useState(false);
   const wished = wish && !wish.del;
+  const inCol = cols.some((c) => (c.cards || []).some((x) => x.id === card.id));
   const owned = Object.values(entry?.q || {}).some((n) => n > 0);
   const cur = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
   const cartQty = (v) => { const l = lists[`cart:${card.id}:${v.key}`]; return l && !l.del ? l.qty || 1 : 0; };
@@ -425,12 +454,13 @@ function CardActions({ card, entry, base, variants, pe, settings, cm }) {
         <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} onClick={() => { setWish(card, base, !wished); if (!wished) priceFromDetail(card); }}>
           <Icon name="heart" size={18} fill={wished} /> <span>{wished ? 'Souhaitée' : 'Wishlist'}</span>
         </button>
-        <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={18} /> <span>Collections</span></button>
-        <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={18} /> <span>{inCart ? `Panier (${inCart})` : 'Panier'}</span></button>
         {owned ? (
           <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={18} /> <span>{entry?.fs ? 'En vente' : 'À vendre'}</span></button>
         ) : null}
         <a className="btn small ghost cm-btn" href={cm} target="_blank" rel="noreferrer" aria-label="Voir sur Cardmarket, annonces françaises en état Good ou mieux" title="Annonces FR, état Good ou mieux"><Icon name="external" size={18} /> <span>Cardmarket</span></a>
+        {inCart || more ? <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={18} /> <span>{inCart ? `Panier (${inCart})` : 'Panier'}</span></button> : null}
+        {inCol || more ? <button className={`btn small ${showCols || inCol ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={18} /> <span>Collections</span></button> : null}
+        {!more && !(inCart && inCol) ? <button className="btn small ghost more-btn" onClick={() => setMore(true)} aria-label="Plus d'actions : panier, collections"><Icon name="more" size={18} /></button> : null}
       </div>
       {wished ? (
         <label className="field inline">
@@ -520,13 +550,14 @@ function FrChart({ fr }) {
       return { i, v, date, out: v < med * 0.7 || v > med * 1.6 };
     }).filter((p) => p.v != null || vals.length);
   }, [fr]);
-  const H = 110, pl = 6, pr = 6, pt = 10, pb = 18;
+  const H = 120, pl = 6, pr = 6, pt = 14, pb = 18;
   const vals = pts.filter((p) => p.v != null).map((p) => p.v);
+  const kept = pts.filter((p) => p.v != null && !p.out).map((p) => p.v);
   const vmin = Math.min(...vals), vmax = Math.max(...vals);
   if (vmax - vmin < Math.max(0.05, vmin * 0.03)) {
     return (
       <section className="fr-chart flat">
-        <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
+        <h3 className="sub fr-title">Plus bas prix FR, 30 jours</h3>
         <p className="muted small">Stable à {fmtEur(vmax)} sur {vals.length} relevé{vals.length > 1 ? 's' : ''} (plus bas prix des annonces françaises Mint / Near Mint).</p>
       </section>
     );
@@ -535,7 +566,8 @@ function FrChart({ fr }) {
   const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (w - pl - pr);
   const y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
   let d = '', pen = false;
-  for (const p of pts) { if (p.v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  for (const p of pts) { if (p.v == null || p.out) continue; d += `${pen ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`; pen = true; }
+  const kmin = Math.min(...(kept.length ? kept : vals)), kmax = Math.max(...(kept.length ? kept : vals));
   const hp = hover != null ? pts[hover] : null;
   const fmtD = (dt) => dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   const move = (e) => {
@@ -545,8 +577,8 @@ function FrChart({ fr }) {
   };
   return (
     <section className="fr-chart">
-      <h3 className="sub fr-title">Prix FR sur 30 jours</h3>
-      <p className="muted small fr-sub">Plus bas prix des annonces françaises Mint / Near Mint, relevé chaque jour · de {fmtEur(Math.min(...vals))} à {fmtEur(Math.max(...vals))}</p>
+      <h3 className="sub fr-title">Plus bas prix FR, 30 jours</h3>
+      <p className="muted small fr-sub">Annonces françaises Mint / Near Mint, un relevé par jour (différent du prix tendance de la ligne de version)</p>
       <div className="chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
         <svg width={w} height={H} role="img" aria-label={`Prix FR : ${vals.length} relevés, de ${fmtEur(Math.min(...vals))} à ${fmtEur(Math.max(...vals))}`}>
           <path d={d} className="ln worth" />
@@ -554,6 +586,8 @@ function FrChart({ fr }) {
           {hp && hp.v != null ? (
             <g><line x1={x(hp.i)} x2={x(hp.i)} y1={pt} y2={H - pb} className="cross" /><circle cx={x(hp.i)} cy={y(hp.v)} r="4" className="dot worth" /></g>
           ) : null}
+          <text x={w - pr} y={y(kmax) - 4} className="axis val" textAnchor="end">{fmtEur(kmax)}</text>
+          <text x={w - pr} y={y(kmin) + 12} className="axis val" textAnchor="end">{fmtEur(kmin)}</text>
           <text x={pl} y={H - 4} className="axis">{fmtD(pts[0].date)}</text>
           <text x={w - pr} y={H - 4} className="axis" textAnchor="end">{fmtD(pts[pts.length - 1].date)}</text>
         </svg>

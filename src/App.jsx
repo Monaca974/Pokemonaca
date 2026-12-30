@@ -1,6 +1,7 @@
 import Bilan from './views/Bilan.jsx';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useApp, start } from './lib/store.js';
+import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useApp, start, keepOwnedSetsOffline } from './lib/store.js';
+import { getSet as getSetX, cardImage as cardImageX, getAllCards as getAllCardsX } from './lib/tcgdex.js';
 import { useRoute, useTree, go, usePref } from './lib/hooks.js';
 import Home from './views/Home.jsx';
 import { ThemeSync } from './views/Misc.jsx';
@@ -22,7 +23,8 @@ import Icon from './ui/icons.jsx';
 import { Spinner } from './ui/bits.jsx';
 import { primeAudio } from './lib/recog/feedback.js';
 
-const Scanner = lazy(() => import('./views/Scanner.jsx'));
+const loadScanner = () => import('./views/Scanner.jsx');
+const Scanner = lazy(loadScanner);
 
 const TABS = [
   { id: 'accueil', label: 'Accueil', icon: 'home', match: ['accueil', 'recherche'] },
@@ -35,6 +37,12 @@ const TABS = [
 export default function App() {
   const key = useApp((s) => s.key);
   useEffect(() => { if (key != null) start(); }, [key]);
+  // sets possédés gardés hors ligne, quand l'app est calme (une fois par jour)
+  useEffect(() => {
+    if (key == null) return undefined;
+    const t = setTimeout(() => { loadScanner().catch(() => null); keepOwnedSetsOffline({ getSet: getSetX, cardImage: cardImageX, getAllCards: getAllCardsX }); }, 15000);
+    return () => clearTimeout(t);
+  }, [key]);
   if (key == null) return <Login />;
   return <Main />;
 }
@@ -43,6 +51,24 @@ function SyncDot() {
   const sync = useApp((s) => s.sync);
   const label = { syncing: 'Synchronisation…', offline: 'Hors ligne', error: 'Erreur de synchro', ok: 'Synchronisé', idle: '' }[sync.state];
   return <span className={`syncdot ${sync.state}`} title={label} aria-label={label} />;
+}
+
+/** Pastille visible seulement en cas de souci : hors ligne, synchro en erreur. Touche-la pour les détails. */
+function NetChip() {
+  const sync = useApp((s) => s.sync);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  const off = !online || sync.state === 'offline';
+  if (!off && sync.state !== 'error') return null;
+  return (
+    <button className={`net-chip ${off ? 'off' : 'err'}`} onClick={() => go('reglages')} role="status">
+      <i />{off ? (document.body.classList.contains('scan-check') ? 'Hors ligne · réponses d\'après ta collection et tes sets gardés' : 'Hors ligne · tes ajouts partiront au retour du réseau') : 'Synchro en erreur · nouvel essai en cours'}
+    </button>
+  );
 }
 
 function Main() {
@@ -71,7 +97,7 @@ function Main() {
   const active = page === 'reglages' ? 'reglages' : TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
 
   let view;
-  if (page === 'blocs' || page === 'collection') view = <Blocs treeState={treeState} />;
+  if (page === 'blocs' || page === 'collection') view = <Blocs treeState={treeState} openCard={openCard} />;
   else if (page === 'bloc') view = <Serie id={arg} treeState={treeState} />;
   else if (page === 'set') {
     const sid = idx?.[arg]?.parent || arg; // un sous-ensemble s'affiche dans la page de son set
@@ -97,6 +123,7 @@ function Main() {
       <ThemeSync />
       <CompletionWatcher idx={idx} />
       {page !== 'scanner' ? <UndoToast /> : null}
+      <NetChip />
       <nav className="tabbar" aria-label="Navigation principale">
         <div className="brand"><img src="/icon-192.png" alt="" width="34" height="34" /><span>PokeMonaca</span><SyncDot /></div>
         {[...TABS, { id: 'reglages', label: 'Réglages', icon: 'gear', desk: true }].map((t) => (
@@ -106,8 +133,33 @@ function Main() {
           </button>
         ))}
       </nav>
-      <main className="main">{view}</main>
+      <main className="main"><ViewGuard key={page} page={page}>{view}</ViewGuard></main>
       {card ? <CardSheet cardRef={card} list={card._list} idx={idx} onNav={(c) => setCard({ ...c, _list: card._list })} onClose={() => setCard(null)} /> : null}
     </div>
   );
+}
+
+// Un écran qui plante (souvent : morceau de code impossible à charger hors ligne) ne doit pas laisser une page blanche.
+class ViewGuard extends Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    const { err } = this.state;
+    if (!err) return this.props.children;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const chunk = /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message || err));
+    const scan = this.props.page === 'scanner';
+    return (
+      <div className="view-error" role="alert">
+        <h2>{scan ? 'Scanner indisponible' : 'Cet écran n\u2019a pas pu s\u2019ouvrir'}</h2>
+        <p className="muted">{chunk && offline
+          ? (scan ? 'Le scanner n\u2019est pas encore enregistré sur ce téléphone. Ouvre l\u2019app une fois avec du réseau : il sera gardé pour les fois suivantes.' : 'Cet écran n\u2019est pas encore enregistré sur ce téléphone. Ouvre-le une fois avec du réseau.')
+          : chunk ? 'Une nouvelle version de l\u2019app vient d\u2019arriver. Recharge pour l\u2019utiliser.' : 'Une erreur est survenue. Recharge la page ; si ça recommence, tes données ne sont pas touchées.'}</p>
+        <div className="view-error-actions">
+          {scan ? <button className="btn primary" onClick={() => { location.hash = '#/recherche'; }}>Chercher une carte</button> : null}
+          <button className="btn" onClick={() => location.reload()}>Recharger</button>
+        </div>
+      </div>
+    );
+  }
 }

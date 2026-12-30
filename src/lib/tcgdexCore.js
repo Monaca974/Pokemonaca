@@ -8,6 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function fetchJSON(path, { tries = 4, signal } = {}) {
   let last;
   for (let i = 0; i < tries; i++) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { const err = new Error('Pas de connexion'); err.offline = true; throw err; }
     try {
       const res = await fetch(path.startsWith('http') ? path : API + path, { signal });
       if (res.status === 404) return null;
@@ -16,6 +17,8 @@ export async function fetchJSON(path, { tries = 4, signal } = {}) {
     } catch (e) {
       if (signal?.aborted) throw e;
       last = e;
+      // hors ligne : inutile d'insister, on le dit tout de suite
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) { const err = new Error('Pas de connexion'); err.offline = true; throw err; }
     }
     await sleep(600 * 2 ** i + Math.random() * 400);
   }

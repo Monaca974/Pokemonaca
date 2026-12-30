@@ -81,6 +81,8 @@ export async function refreshFrPrices(ids, prices, { budgetMs = 8000, concurrenc
   const todo = ids.filter((id) => map[id] && (force || frStale(prices[id]?.fr)))
     .sort((a, b) => (prices[a]?.fr?.d || 0) - (prices[b]?.fr?.d || 0));
   const out = {};
+  // prix FR déjà relevés et encore frais : renvoyés tels quels (l'app qui ne les a pas encore les reçoit sans nouveau relevé)
+  for (const id of ids) if (map[id] && !todo.includes(id) && prices[id]?.fr) out[id] = prices[id].fr;
   let done = 0;
   await pool(todo, concurrency, async (id) => {
     try {

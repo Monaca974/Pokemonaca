@@ -5,10 +5,10 @@ import { copyValue, unitPrice, paidOf, gradeInfo } from '../lib/value.js';
 import { typeOfKey } from '../lib/variants.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { CardImg, Segmented, Sheet } from '../ui/bits.jsx';
+import { CardImg, Segmented, Sheet, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 import { certUrl } from './CardSheet.jsx';
-import { go } from '../lib/hooks.js';
+import { go, money } from '../lib/hooks.js';
 import SlabScan from '../ui/SlabScan.jsx';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -38,7 +38,7 @@ export function GradedEntry() {
   return (
     <button className="graded-entry" onClick={() => go('gradees')}>
       <span className="entry-slab" aria-hidden="true"><i /><b>{fmtInt(g.length)}</b></span>
-      <span><strong>Cartes gradées</strong><small className="muted">{g.length ? `${fmtInt(g.length)} boîtier${g.length > 1 ? 's' : ''} · ${fmtEur(g.reduce((s, r) => s + r.value, 0))}` : 'Aucune pour l\'instant'}</small></span>
+      <span><strong>Cartes gradées</strong><small className="muted">{g.length ? `${fmtInt(g.length)} boîtier${g.length > 1 ? 's' : ''} · ${money(g.reduce((s, r) => s + r.value, 0))}` : 'Aucune pour l\'instant'}</small></span>
       <Icon name="chevron" size={18} />
     </button>
   );
@@ -96,10 +96,7 @@ export default function Graded({ idx, openCard }) {
 
   return (
     <div className="page graded">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Cartes gradées</h1>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Cartes gradées" meta="Boîtiers PSA, PCA, CGC, Beckett…" cell={fmtInt(all.length)} cellSub={all.length > 1 ? 'boîtiers' : 'boîtier'} />
 
       {!all.length ? (
         <section className="panel empty-graded">
@@ -113,8 +110,8 @@ export default function Graded({ idx, openCard }) {
           <section className="set-sum graded-sum">
             <div className="set-sum-row">
               <p><small>Boîtiers</small><strong>{fmtInt(all.length)}</strong></p>
-              <p><small>Valeur</small><strong>{fmtEur(total)}</strong></p>
-              {paid.length ? <p><small>Payé</small><strong>{fmtEur(spent)}</strong></p> : null}
+              <p><small>Valeur</small><strong>{money(total)}</strong></p>
+              {paid.length ? <p><small>Payé</small><strong>{money(spent)}</strong></p> : null}
             </div>
             <p className="muted small">{byGrader.map(([g, n]) => `${g} ${n}`).join(', ')}</p>
           </section>

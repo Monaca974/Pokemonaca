@@ -19,13 +19,14 @@ export function createVoter() {
   let hist = [];          // derniers votes (null compris)
   let locked = null;      // ids de la dernière carte validée, ignorés tant qu'elle reste devant la caméra
   let clear = 0;          // images consécutives sans cette carte
+  let prev = null;        // dernière carte validée et dernier moment où elle était devant la caméra
   return {
-    reset() { hist = []; locked = null; clear = 0; },
+    reset() { hist = []; locked = null; clear = 0; prev = null; },
     /** Ajoute le résultat d'une image ; renvoie { group, votes } quand une carte est validée. */
     push(r) {
       const v = frameVote(r);
       if (locked) {
-        if (v && v.group.some((g) => locked.has(g.id))) { clear = 0; return null; }
+        if (v && v.group.some((g) => locked.has(g.id))) { clear = 0; if (prev) prev.seen = Date.now(); return null; }
         if (++clear >= 5) { locked = null; hist = []; }
         return null;
       }
@@ -44,9 +45,12 @@ export function createVoter() {
       for (const t of tally.values()) {
         const mean = t.sum / t.n;
         if ((t.n >= 3 && last4 >= 3 && mean >= T_STRONG) || (t.n >= 4 && mean >= T_WEAK)) {
+          // même carte revenue moins de 4 s après, sans autre carte entre-temps : sans doute la main qui a bougé
+          const again = !!prev && [...t.ids].some((id) => prev.ids.has(id)) && Date.now() - prev.seen < 4000;
           locked = t.ids; clear = 0; hist = [];
+          prev = { ids: t.ids, seen: Date.now() };
           const group = [...t.scores.values()].sort((a, b) => b.s - a.s);
-          return { group, votes: t.n, mean };
+          return { group, votes: t.n, mean, again };
         }
       }
       return null;

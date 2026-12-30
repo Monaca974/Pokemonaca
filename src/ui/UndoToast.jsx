@@ -2,17 +2,28 @@
 import { useEffect } from 'react';
 import { useApp, undoLast, clearUndo, undoDelta } from '../lib/store.js';
 import Icon from './icons.jsx';
+import { useToast, dismissToast } from '../lib/toast.js';
 
 const LIFE = 5000;
 
 export default function UndoToast() {
   const u = useApp((s) => s.undo);
+  const t = useToast();
   useApp((s) => s.coll.cards); // le texte suit les quantités du geste en cours
   useEffect(() => {
     if (!u) return;
     const t = setTimeout(clearUndo, LIFE - (Date.now() - u.last));
     return () => clearTimeout(t);
   }, [u]);
+  if (t && (!u || t.t > u.last)) {
+    return (
+      <div className="undo-toast" role="status" aria-live="polite" key={`t${t.t}`}>
+        <span>{t.text}</span>
+        {t.undo ? <button onClick={() => { t.undo(); dismissToast(); }}><Icon name="back" size={16} /> Annuler</button> : null}
+        <i className="undo-bar" style={{ animationDuration: '6000ms' }} />
+      </div>
+    );
+  }
   if (!u) return null;
   const d = undoDelta(u);
   if (!d) return null;

@@ -1,6 +1,6 @@
 // Coût d'achat d'un ensemble de cartes : prix FR (ou toutes langues à défaut) × coefficient de l'état choisi.
 import { useState } from 'react';
-import { useApp } from '../lib/store.js';
+import { useApp, getApp, settingsOf } from '../lib/store.js';
 import { unitPrice, priceSource, CONDITIONS, PRICE_FIELDS } from '../lib/value.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
 import { Segmented } from '../ui/bits.jsx';
@@ -10,9 +10,11 @@ const BUY_CONDS = CONDITIONS.filter((c) => c.k !== 'M');
 const COEF = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.coef]));
 
 /** Préférences du calcul (état et champ de prix), gardées sur l'appareil. */
+// Par défaut : l'état minimum de la collection (Good) et le prix choisi dans les Réglages ; puis le dernier choix.
 export function useCostPrefs() {
   const [p, setP] = useState(() => {
-    try { return { cond: 'NM', field: 'avg30', ...JSON.parse(localStorage.getItem(LSK) || '{}') }; } catch { return { cond: 'NM', field: 'avg30' }; }
+    const def = { cond: 'GD', field: settingsOf(getApp()).priceField || 'trend' };
+    try { return { ...def, ...JSON.parse(localStorage.getItem(LSK) || '{}') }; } catch { return def; }
   });
   const set = (patch) => setP((cur) => {
     const next = { ...cur, ...patch };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAsync, go } from '../lib/hooks.js';
+import { useAsync, go, money, moneyHidden } from '../lib/hooks.js';
 import { fetchHistory } from '../lib/store.js';
 import { priceChange, unitPrice, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
@@ -62,7 +62,7 @@ export function ValueChart({ live }) {
           <h2 className="sec">Évolution de la valeur</h2>
           {pts.length > 1 ? (
             <p className={`delta ${delta >= 0 ? 'up' : 'down'}`}>
-              <Icon name={delta >= 0 ? 'up' : 'down'} size={15} /> {delta >= 0 ? '+' : ''}{fmtEur(delta)} {pct != null ? `(${fmtPct(pct)})` : ''} <span className="muted">sur la période</span>
+              <Icon name={delta >= 0 ? 'up' : 'down'} size={15} /> {money(delta, true)} {pct != null ? `(${fmtPct(pct)})` : ''} <span className="muted">sur la période</span>
             </p>
           ) : null}
         </div>
@@ -72,14 +72,14 @@ export function ValueChart({ live }) {
         {pts.length < 2 ? (
           <p className="muted small chart-empty">L'historique se construit jour après jour : un point est enregistré chaque nuit. La courbe apparaîtra dès demain.</p>
         ) : (
-          <svg width={w} height={H} role="img" aria-label={`Valeur de la collection du ${dayStr(first.d)} au ${dayStr(last.d)} : de ${fmtEur(first.total)} à ${fmtEur(last.total)}`}>
+          <svg width={w} height={H} role="img" aria-label={`Valeur de la collection du ${dayStr(first.d)} au ${dayStr(last.d)} : de ${money(first.total)} à ${money(last.total)}`}>
             <defs>
               <linearGradient id="vg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--gold)" stopOpacity=".28" /><stop offset="1" stopColor="var(--gold)" stopOpacity="0" /></linearGradient>
             </defs>
             <line x1={padL} x2={w - padR} y1={H - padB} y2={H - padB} className="axis" />
             <line x1={padL} x2={w - padR} y1={padT} y2={padT} className="grid-line" />
-            <text x={padL} y={padT - 6} className="tick">{fmtEurShort(hi)}</text>
-            <text x={padL} y={H - padB - 6} className="tick">{fmtEurShort(lo)}</text>
+            <text x={padL} y={padT - 6} className="tick">{moneyHidden() ? '' : fmtEurShort(hi)}</text>
+            <text x={padL} y={H - padB - 6} className="tick">{moneyHidden() ? '' : fmtEurShort(lo)}</text>
             <path d={area} fill="url(#vg)" />
             <path d={path} fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             <text x={padL} y={H - 6} className="tick">{dayStr(first.d)}</text>
@@ -94,9 +94,9 @@ export function ValueChart({ live }) {
         )}
         {hp ? (
           <div className="tip" style={{ left: Math.min(Math.max(x(hover), 80), w - 80) }}>
-            <strong>{fmtEur(hp.total)}</strong>
+            <strong>{money(hp.total)}</strong>
             <span>{new Date(hp.d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-            <span><i className="dot cards" /> {fmtEur(hp.cards)} · <i className="dot sealed" /> {fmtEur(hp.sealed)}</span>
+            <span><i className="dot cards" /> {money(hp.cards)} · <i className="dot sealed" /> {money(hp.sealed)}</span>
           </div>
         ) : null}
       </div>
@@ -173,13 +173,13 @@ export function Repartition({ sum, idx, tree }) {
       <ul className="bars">
         {rows.map((r) => (
           <li key={r.id}>
-            <button onClick={() => r.id !== '_' && go('bloc', r.id)} title={`${r.name} : cartes ${fmtEur(r.cards)}, scellés ${fmtEur(r.sealed)}`}>
+            <button onClick={() => r.id !== '_' && go('bloc', r.id)} title={`${r.name} : cartes ${money(r.cards)}, scellés ${money(r.sealed)}`}>
               <span className="bar-label">{r.name}</span>
               <span className="bar-track">
                 {r.cards > 0 ? <i className="seg-cards" style={{ width: `${(r.cards / max) * 100}%` }} /> : null}
                 {r.sealed > 0 ? <i className="seg-sealed" style={{ width: `${(r.sealed / max) * 100}%` }} /> : null}
               </span>
-              <span className="bar-val">{fmtEurShort(r.total)} <small className="muted">{Math.round((r.total / sum.total) * 100)} %</small></span>
+              <span className="bar-val">{moneyHidden() ? '' : fmtEurShort(r.total)} <small className="muted">{Math.round((r.total / sum.total) * 100)} %</small></span>
             </button>
           </li>
         ))}

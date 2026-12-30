@@ -13,7 +13,7 @@ export default async (req) => {
   if (!ids.length) return json({ fr: {}, pending: 0 });
   const prices = await loadPrices();
   const r = await refreshFrPrices(ids, prices, { budgetMs: 4000, force: !!body.force });
-  if (Object.keys(r.fr).length) await saveFr(r.fr);
+  if (r.done) await saveFr(r.fr); // seulement quand un relevé a été fait (les prix déjà en cache sont renvoyés sans réécriture)
   return json(r);
 };
 

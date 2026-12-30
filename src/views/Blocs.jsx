@@ -1,12 +1,13 @@
 import { bonusCount } from '../lib/order.js';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useMemo } from 'react';
-import { go, usePref } from '../lib/hooks.js';
+import { go, usePref, money } from '../lib/hooks.js';
 import { useApp } from '../lib/store.js';
 import { summarize } from '../lib/value.js';
 import { fmtEur, fmtInt, year } from '../lib/format.js';
-import { Logo, Progress, Spinner, ErrorBox, Segmented } from '../ui/bits.jsx';
+import { Logo, Progress, Spinner, ErrorBox, Segmented, LabelSection, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
+import { HomeSearch } from './Home.jsx';
 
 /** Résumé par set, sous-ensembles cumulés dans leur set parent. */
 export function useBySet(idx) {
@@ -26,13 +27,16 @@ export function useBySet(idx) {
 export const totalOf = (st, idx) => (st.cardCount?.total || 0) - bonusCount(st.id) + (idx?.[st.id]?.children || []).reduce((n, c) => n + (idx[c]?.cardCount?.total || 0), 0);
 
 /** En-tête commun de l'onglet Collection : sous-menus Cartes et Scellés. */
-export function HubHead({ tab }) {
+export function HubHead({ tab, meta, cell, cellSub }) {
   return (
-    <header className="page-head hub-head">
-      <h1>Collection</h1>
-      <Segmented value={tab} onChange={(t) => go(t === 'cartes' ? 'collection' : 'scelles')}
+    <>
+      <header className="slab page-slab hub-slab">
+        <div className="slab-main"><h1 className="slab-name">Collection</h1><p className="slab-meta">{meta || (tab === 'cartes' ? 'Cartes, par bloc et par set' : 'Produits scellés, par bloc et par set')}</p></div>
+        {cell != null ? <div className="slab-grade"><strong>{cell}</strong>{cellSub ? <small>{cellSub}</small> : null}</div> : null}
+      </header>
+      <Segmented value={tab} onChange={(t) => go(t === 'cartes' ? 'collection' : 'scelles')} label="Cartes ou scellés"
         options={[{ value: 'cartes', label: 'Cartes', icon: 'cards' }, { value: 'scelles', label: 'Scellés', icon: 'box' }]} />
-    </header>
+    </>
   );
 }
 
@@ -52,7 +56,7 @@ const SHORTCUTS = [
   { id: 'doublons', label: 'Doublons', icon: 'copy2' },
 ];
 
-export function Blocs({ treeState }) {
+export function Blocs({ treeState, openCard }) {
   const { tree, idx, error, loading, reload } = treeState;
   const bySet = useBySet(idx);
   const [mine, setMine] = usePref('blocsMine', false);
@@ -67,15 +71,13 @@ export function Blocs({ treeState }) {
   return (
     <div className="page">
       <HubHead tab="cartes" />
+      <HomeSearch idx={idx} openCard={openCard} />
       <nav className="hub-shortcuts" aria-label="Raccourcis">
         {SHORTCUTS.map((x) => (
           <button key={x.id} onClick={() => go(x.id)}><Icon name={x.icon} size={20} /><span>{x.label}</span></button>
         ))}
       </nav>
-      <div className="row-between hub-bar">
-        <h2 className="sec">Blocs</h2>
-        <OwnedFilter value={mine} onChange={setMine} />
-      </div>
+      <LabelSection title="Blocs" meta={`${fmtInt(blocs.filter((b) => b.owned).length)} entamés sur ${fmtInt(blocs.length)}`} action={<OwnedFilter value={mine} onChange={setMine} />} className="lsec-flush" />
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement du catalogue" /> : null}
       {tree && mine && !shown.length ? <p className="empty">Aucune carte pour l'instant. Retire le filtre pour parcourir les blocs.</p> : null}
@@ -87,7 +89,7 @@ export function Blocs({ treeState }) {
               <strong>{s.name}</strong>
               <span className="muted small">{year(s.releaseDate)} · {main.length} set{main.length > 1 ? 's' : ''}</span>
               <Progress value={owned} max={total} thin />
-              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · <span className="money">{fmtEur(value)}</span></b> : null}</span>
+              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · <span className="money">{money(value)}</span></b> : null}</span>
             </div>
             <Icon name="chevron" size={18} className="muted" />
           </button>
@@ -105,10 +107,7 @@ export function Serie({ id, treeState }) {
   const sets = serie ? serie.sets.filter((st) => !st.parent && (!mine || bySet[st.id])).reverse() : [];
   return (
     <div className="page">
-      <header className="page-head sub-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <div className="set-title"><div><h1>{serie?.name || 'Bloc'}</h1><p className="muted">{serie ? `${year(serie.releaseDate)} · ${sets.length} set${sets.length > 1 ? 's' : ''}` : ''}</p></div></div>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title={serie?.name || 'Bloc'} meta={serie ? `${year(serie.releaseDate)} · ${sets.length} set${sets.length > 1 ? 's' : ''}` : ''} />
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement" /> : null}
       <div className="sets">
@@ -123,7 +122,7 @@ export function Serie({ id, treeState }) {
                 <Progress value={b?.unique || 0} max={total} thin />
                 <span className="small">
                   <span className={b ? '' : 'muted'}>{fmtInt(b?.unique || 0)} / {fmtInt(total)}</span>
-                  {b ? <b className="gold money">{fmtEur(b.value)}</b> : null}
+                  {b ? <b className="gold money">{money(b.value)}</b> : null}
                 </span>
               </div>
             </button>

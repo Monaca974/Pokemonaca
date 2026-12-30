@@ -1,15 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
-import { go, useAsync, usePref } from '../lib/hooks.js';
+import { go, useAsync, usePref, money } from '../lib/hooks.js';
 import { HubHead, OwnedFilter } from './Blocs.jsx';
 import {
-  useApp, setSealedQty, updateSealed, saveLot, deleteLot, addCustomSealed, removeSealed,
+  useApp, setSealedQty, updateSealed, saveLot, deleteLot, addCustomSealed, removeSealed, snapshotEntry, restoreEntry,
   uploadSealedPhoto, removeSealedPhoto, sealedPhotoUrl,
 } from '../lib/store.js';
 import { TYPES, GROUPS, cardmarketSealedUrl, getSealedCatalog, productsFor, genericSetId } from '../lib/sealed.js';
 import { sealedValue } from '../lib/value.js';
 import { fmtEur, fmtInt, ago, norm } from '../lib/format.js';
-import { Logo, Stepper, Segmented, Sheet, Spinner, ErrorBox } from '../ui/bits.jsx';
+import { Logo, Stepper, Segmented, Sheet, Spinner, ErrorBox, LabelSection } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
+import { toast } from '../lib/toast.js';
 
 const today = () => new Date().toLocaleDateString('fr-CA');
 const SHORT = { displays: 'Displays', coffrets: 'ETB & coffrets', petits: 'Petits' };
@@ -60,19 +61,7 @@ export default function Sealed({ treeState, sub = [] }) {
 
   return (
     <div className="page sealed">
-      {top ? <HubHead tab="scelles" /> : null}
-      {top ? (
-        <section className={`sealed-sum ${sum.cost ? '' : 'two'}`}>
-          <div><small>Valeur</small><strong className="gold money">{fmtEur(sum.value)}</strong></div>
-          <div><small>Produits</small><strong>{fmtInt(sum.n)}</strong></div>
-          {sum.cost ? (
-            <>
-              <div><small>Payé</small><strong className="money">{fmtEur(sum.cost)}</strong></div>
-              <div><small>Plus-value</small><strong className={`money ${sum.costed - sum.cost >= 0 ? 'up' : 'down'}`}>{`${sum.costed - sum.cost >= 0 ? '+' : ''}${fmtEur(sum.costed - sum.cost)}`}</strong></div>
-            </>
-          ) : null}
-        </section>
-      ) : null}
+      {top ? <HubHead tab="scelles" meta={<><span>{fmtInt(sum.n)} produit{sum.n > 1 ? 's' : ''}</span><span>{fmtInt(owned.length)} différent{owned.length > 1 ? 's' : ''}</span>{sum.cost ? <span>plus-value {money(sum.costed - sum.cost, true)}</span> : null}</>} cell={money(sum.value)} cellSub="valeur" /> : null}
       {top && owned.length && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
@@ -89,22 +78,14 @@ export default function Sealed({ treeState, sub = [] }) {
         <>
           <header className="page-head sub-head">
             <button className="link-back" onClick={() => go('scelles')}><Icon name="back" size={16} /> Scellés</button>
-            <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · <span className="money">{fmtEur(sum.value)}</span></p></div></div>
+            <div className="set-title"><div><h1>Mes produits</h1><p className="muted">{fmtInt(sum.n)} produits · <span className="money">{money(sum.value)}</span></p></div></div>
           </header>
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} />
         </>
       ) : null}
 
-      {top ? (
-        <div className="row-between hub-bar">
-          <h2 className="sec">Blocs</h2>
-          <span className="row-start">
-            <OwnedFilter value={mineOnly} onChange={setMineOnly} />
-            <button className="btn ghost small" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Produit hors catalogue</button>
-          </span>
-        </div>
-      ) : null}
-      {level !== 'mes' && tree && !cat.loading ? <Catalog tree={tree} catalog={cat.data} sealed={sealed} sp={sp} onOpen={setOpen} level={top ? null : level} arg={arg} mineOnly={mineOnly} /> : null}
+      {level !== 'mes' && tree && !cat.loading ? <Catalog tree={tree} catalog={cat.data} sealed={sealed} sp={sp} onOpen={setOpen} level={top ? null : level} arg={arg} mineOnly={mineOnly}
+        onAddCustom={() => setAdding(true)} filterEl={<OwnedFilter value={mineOnly} onChange={setMineOnly} />} /> : null}
 
       {top && sp.at ? <p className="muted small note">Prix Cardmarket du {new Date(sp.at).toLocaleDateString('fr-FR')} (toutes langues), remplacés par le prix de la version française quand il a été relevé.</p> : null}
 
@@ -197,7 +178,7 @@ function ProductGrid({ products, sealed, sp, logo, onOpen }) {
   );
 }
 
-function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
+function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly, onAddCustom, filterEl }) {
   const blocs = useCatalogTree(tree, catalog);
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
@@ -224,10 +205,17 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
       {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
     </div>
   );
+  // en haut du catalogue : chercher d'abord, puis le produit hors catalogue
+  const addBox = (
+    <LabelSection title="Ajouter un produit" meta="Cherche dans le catalogue des produits FR">
+      {search}
+      <button className="btn ghost small" onClick={onAddCustom}><Icon name="plus" size={16} /> Produit hors catalogue</button>
+    </LabelSection>
+  );
   if (results) {
     return (
       <>
-        {search}
+        {addBox}
         <p className="muted small">{results.length >= 120 ? '120+ résultats, précise ta recherche' : `${results.length} produit${results.length > 1 ? 's' : ''}`}</p>
         <ProductGrid products={results} sealed={sealed} sp={sp} onOpen={onOpen} />
       </>
@@ -278,7 +266,7 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
                 <div className="set-card-logo">{st.generic ? <Icon name="box" size={34} /> : <Logo src={st.logo} alt={st.name} />}</div>
                 <div className="set-card-info">
                   <strong>{st.name}</strong>
-                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold money">{fmtEur(o.v)}</b> : null}</span>
+                  <span className="small"><span className="muted">{o?.n ? `${o.n} possédé${o.n > 1 ? 's' : ''}` : `${count} produits`}</span>{o?.n ? <b className="gold money">{money(o.v)}</b> : null}</span>
                 </div>
               </button>
             );
@@ -290,7 +278,8 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
 
   return (
     <>
-      {search}
+      {addBox}
+      <LabelSection title="Blocs" meta="Par bloc, puis par set" action={filterEl} className="lsec-flush">
       <div className="blocs">
         {blocs.map((b) => {
           const o = ownedIn(sealed, new Set(b.csets.map((st) => st.id)), sp);
@@ -300,14 +289,15 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly }) {
               <div className="bloc-logo"><Logo src={b.logo} alt={b.name} /></div>
               <div className="bloc-info">
                 <strong>{b.name}</strong>
-                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} avec produits</span>
-                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{fmtEur(o.v)}</b></> : <span className="muted">Aucun produit</span>}</span>
+                <span className="muted small">{b.csets.length} set{b.csets.length > 1 ? 's' : ''} au catalogue</span>
+                <span className="small">{o.n ? <>{o.n} produit{o.n > 1 ? 's' : ''} · <b className="gold money">{money(o.v)}</b></> : <span className="muted">aucun possédé</span>}</span>
               </div>
               <Icon name="chevron" size={18} className="muted" />
             </button>
           );
         })}
       </div>
+      </LabelSection>
     </>
   );
 }
@@ -387,7 +377,7 @@ function SealedSheet({ meta, idx, sp, onClose }) {
           <input defaultValue={item.note || ''} placeholder="Emplacement, état de l'emballage…" onBlur={(x) => updateSealed(meta, { note: x.target.value.trim() || undefined })} />
         </label>
         {live && (e.qty > 0 || e.custom) ? (
-          <button className="btn danger ghost small" onClick={() => { removeSealed(meta.id); onClose(); }}><Icon name="trash" size={16} /> Retirer de ma collection</button>
+          <button className="btn danger ghost small" onClick={() => { const prev = snapshotEntry('sealed', meta.id); removeSealed(meta.id); onClose(); toast(`${item.n || 'Produit'} retiré de ta collection`, () => restoreEntry('sealed', meta.id, prev)); }}><Icon name="trash" size={16} /> Retirer de ma collection</button>
         ) : null}
       </div>
     </Sheet>
@@ -410,7 +400,7 @@ function LotForm({ meta, lot, onClose }) {
       </div>
       <label className="field"><span>Note</span><input value={l.note || ''} onChange={up('note')} placeholder="Boutique, précommande…" /></label>
       <div className="row-end">
-        {lot.id ? <button type="button" className="btn danger ghost" onClick={() => { deleteLot(meta, lot.id); onClose(); }}><Icon name="trash" size={16} /> Supprimer</button> : null}
+        {lot.id ? <button type="button" className="btn danger ghost" onClick={() => { const prev = snapshotEntry('sealed', meta.id); deleteLot(meta, lot.id); onClose(); toast('Achat supprimé', () => restoreEntry('sealed', meta.id, prev)); }}><Icon name="trash" size={16} /> Supprimer</button> : null}
         <button type="button" className="btn ghost" onClick={onClose}>Annuler</button>
         <button className="btn primary"><Icon name="check" size={16} /> Enregistrer</button>
       </div>

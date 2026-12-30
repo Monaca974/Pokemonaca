@@ -5,7 +5,7 @@ import { usePref, go } from '../lib/hooks.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { cmpLocal, fmtInt } from '../lib/format.js';
 import { displayNum } from '../lib/order.js';
-import { CardImg, Segmented } from '../ui/bits.jsx';
+import { CardImg, Segmented, PageSlab } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 const SIZES = { 4: 2, 9: 3, 12: 4 };
@@ -34,11 +34,7 @@ export default function Duplicates({ idx, openCard }) {
 
   return (
     <div className="page dupes">
-      <header className="page-head">
-        <button className="link-back" onClick={() => go('collection')}><Icon name="back" size={16} /> Collection</button>
-        <h1>Classeur des doublons</h1>
-        <p className="muted small">{fmtInt(total)} exemplaire{total > 1 ? 's' : ''} en trop sur {fmtInt(rows.length)} case{rows.length > 1 ? 's' : ''}, du set le plus ancien au plus récent.</p>
-      </header>
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Doublons" meta={`${fmtInt(rows.length)} case${rows.length > 1 ? 's' : ''}, du set le plus ancien au plus récent`} cell={`+${fmtInt(total)}`} cellSub="en trop" />
       {!rows.length ? <p className="empty">Aucun doublon pour l'instant.</p> : (
         <div className="binder-wrap">
           <div className="binder-opts">
@@ -56,7 +52,7 @@ export default function Duplicates({ idx, openCard }) {
                     <button key={`${r.id}-${r.vk}`} className="pocket filled" onClick={() => openCard({ ...tile(r), _where: `Doublons : page ${i + 1}, case ${k + 1}` }, list)}
                       aria-label={`${r.e.n}, ${r.extra} en trop, page ${i + 1}, case ${k + 1}`}>
                       <CardImg src={cardImage(tile(r), 'low', idx)} alt="" label={`${r.e.n}\n${r.e.l}`} />
-                      <span className="dup-count">×{r.extra}</span>
+                      <span className="dup-count" title="Exemplaires en trop">+{r.extra}</span>
                       {vl && !/^normale?\b/i.test(vl) ? <span className="dup-var">{vl}</span> : null}
                     </button>
                   );

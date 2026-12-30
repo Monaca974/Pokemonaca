@@ -105,7 +105,12 @@ export function rankResults(list, toks, nickOf) {
     if (nk.trim() && toks.some((t) => nk.includes(` ${t}`)) && toks.every((t) => nk.includes(` ${t}`) || nameW.includes(` ${t}`) || tokenMatch(t, r))) s += 4;
     if (nameW.includes(` ${first} `)) s += 2; // « mew » avant « mewtwo »
     else if (nameW.startsWith(` ${first}`)) s += 1;
+    if (norm(r.c.name).trim() === toks.join(' ')) s += 1.5; // nom exact
+    if (r.st?.foreign || r.st?.lang === 'en' || /[a-z]/.test(r.c.name) && / (on|the|with|of|delivery)\b/i.test(r.c.name)) s -= 1.5; // cartes en anglais après
+    if (/____/.test(r.c.name)) s -= 2; // « Pikachu de ____ » : carte sans vrai nom français
     return s;
   };
-  return list.map((r, i) => [score(r), i, r]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((x) => x[2]);
+  // à pertinence égale : les sets les plus récents d'abord (en boutique, la carte en main est souvent récente)
+  const rd = (r) => r.st?.relT || Date.parse(r.st?.releaseDate || '') || 0;
+  return list.map((r, i) => [score(r), i, r]).sort((a, b) => b[0] - a[0] || rd(b[2]) - rd(a[2]) || a[1] - b[1]).map((x) => x[2]);
 }
