@@ -51,7 +51,7 @@ export default function Dashboard({ idx, openCard }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <div className="page home">
-      <PageSlab title="Stats" meta={<><span>{fmtInt(sum.cards)} cartes</span><span>{fmtInt(sum.sealedCount || 0)} scellés</span></>} cell={fmtInt(sum.unique || 0)} cellSub="différentes" />
+      <PageSlab title="Stats" meta={<><span>Valeur</span><span>évolution</span><span>répartition</span></>} />
       <section className="hero">
         <span className="hero-tools">
           <button className="eye-btn" onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}><Icon name={hidden ? 'eyeoff' : 'eye'} size={20} /></button>
