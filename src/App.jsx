@@ -1,7 +1,7 @@
 import Bilan from './views/Bilan.jsx';
-import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useApp, start, keepOwnedSetsOffline } from './lib/store.js';
-import { getSet as getSetX, cardImage as cardImageX, getAllCards as getAllCardsX } from './lib/tcgdex.js';
+import { Component, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useApp, start, keepOwnedSetsOffline, registerOfflineDeps } from './lib/store.js';
+import { getSet as getSetX, cardImage as cardImageX, getAllCards as getAllCardsX, getTree as getTreeX, setIndex as setIndexX } from './lib/tcgdex.js';
 import { useRoute, useTree, go, usePref } from './lib/hooks.js';
 import Home from './views/Home.jsx';
 import { ThemeSync } from './views/Misc.jsx';
@@ -40,7 +40,10 @@ export default function App() {
   // sets possédés gardés hors ligne, quand l'app est calme (une fois par jour)
   useEffect(() => {
     if (key == null) return undefined;
-    const t = setTimeout(() => { loadScanner().catch(() => null); keepOwnedSetsOffline({ getSet: getSetX, cardImage: cardImageX, getAllCards: getAllCardsX }); }, 15000);
+    // les outils du téléchargement sont prêts tout de suite (bouton « Télécharger maintenant ») ; le téléchargement auto attend 15 s
+    const deps = { getSet: getSetX, cardImage: cardImageX, getAllCards: getAllCardsX, getIdx: () => getTreeX().then(setIndexX).catch(() => null) };
+    registerOfflineDeps(deps);
+    const t = setTimeout(() => { loadScanner().catch(() => null); keepOwnedSetsOffline(deps); }, 15000);
     return () => clearTimeout(t);
   }, [key]);
   if (key == null) return <Login />;
@@ -54,6 +57,8 @@ function SyncDot() {
 }
 
 /** Pastille visible seulement en cas de souci : hors ligne, synchro en erreur. Touche-la pour les détails. */
+const subBodyClass = (cb) => { const mo = new MutationObserver(cb); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); return () => mo.disconnect(); };
+const isScanCheck = () => document.body.classList.contains('scan-check');
 function NetChip() {
   const sync = useApp((s) => s.sync);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -62,11 +67,13 @@ function NetChip() {
     window.addEventListener('online', on); window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
+  // suit le mode du scanner (classe posée sur <body>) : le texte change quand on passe d'Ajouter à Vérifier
+  const check = useSyncExternalStore(subBodyClass, isScanCheck);
   const off = !online || sync.state === 'offline';
   if (!off && sync.state !== 'error') return null;
   return (
     <button className={`net-chip ${off ? 'off' : 'err'}`} onClick={() => go('reglages')} role="status">
-      <i />{off ? (document.body.classList.contains('scan-check') ? 'Hors ligne · réponses d\'après ta collection et tes sets gardés' : 'Hors ligne · tes ajouts partiront au retour du réseau') : 'Synchro en erreur · nouvel essai en cours'}
+      <i />{off ? (check ? 'Hors ligne · d\'après ta collection' : 'Hors ligne · ajouts envoyés plus tard') : 'Synchro en erreur · nouvel essai'}
     </button>
   );
 }
@@ -111,7 +118,7 @@ function Main() {
   else if (page === 'doublons') view = <Duplicates idx={idx} openCard={openCard} />;
   else if (page === 'etrangeres') view = <Foreign idx={idx} openCard={openCard} />;
   else if (page === 'gradees') view = <Graded idx={idx} openCard={openCard} />;
-  else if (page === 'reglages') view = <Settings />;
+  else if (page === 'reglages') view = <Settings idx={idx} />;
   else if (page === 'bilan') view = <Bilan idx={idx} openCard={openCard} />;
   else if (page === 'stats') view = <Dashboard idx={idx} openCard={openCard} />;
   else if (page === 'mescartes') view = <Collection idx={idx} openCard={openCard} />;

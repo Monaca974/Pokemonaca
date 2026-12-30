@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAsync, go, money, moneyHidden } from '../lib/hooks.js';
 import { fetchHistory } from '../lib/store.js';
-import { priceChange, unitPrice, qtyOf } from '../lib/value.js';
+import { priceChange, unitPrice, priceSource, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtEurShort, fmtPct } from '../lib/format.js';
 import { Segmented, CardImg } from '../ui/bits.jsx';
@@ -120,7 +120,7 @@ export function Variations({ coll, prices, settings, idx, openCard }) {
       if (!best || best.unit < 1 || e.mp?.[best.vk]) continue;
       const ch = priceChange(prices[id], best.vk, best.type);
       if (ch == null || Math.abs(ch) < 0.03) continue;
-      out.push({ id, e, unit: best.unit, ch, vk: best.vk });
+      out.push({ id, e, unit: best.unit, ch, vk: best.vk, src: priceSource(prices[id], best.vk, best.type, settings.priceField) });
     }
     return out;
   }, [coll, prices, settings]);
@@ -132,7 +132,7 @@ export function Variations({ coll, prices, settings, idx, openCard }) {
       <button className="var-row" onClick={() => openCard({ id: r.id, name: r.e.n, localId: r.e.l, image: r.e.img })}>
         <CardImg src={cardImage({ id: r.id, image: r.e.img, s: r.e.s, l: r.e.l }, 'low', idx)} alt="" label={r.e.l} className="thumb" />
         <span className="row-main"><strong>{r.e.n} <span className="muted num-inline">{r.e.l}</span></strong><small className="muted">{[idx?.[r.e.s]?.name, r.e.vl?.[r.vk]].filter(Boolean).join(' · ')}</small></span>
-        <span className="row-price"><strong>{fmtEur(r.unit)}</strong>
+        <span className="row-price"><strong>{fmtEur(r.unit)}{r.src === 'cm' ? <i className="intl-mark" aria-label="toutes langues">TL</i> : r.src === 'fr~' ? <i className="intl-mark">FR est.</i> : null}</strong>
           <small className={r.ch > 0 ? 'up' : 'down'}><Icon name={r.ch > 0 ? 'up' : 'down'} size={12} /> {fmtPct(r.ch)}</small></span>
       </button>
     </li>
@@ -179,7 +179,7 @@ export function Repartition({ sum, idx, tree }) {
                 {r.cards > 0 ? <i className="seg-cards" style={{ width: `${(r.cards / max) * 100}%` }} /> : null}
                 {r.sealed > 0 ? <i className="seg-sealed" style={{ width: `${(r.sealed / max) * 100}%` }} /> : null}
               </span>
-              <span className="bar-val">{moneyHidden() ? '' : fmtEurShort(r.total)} <small className="muted">{Math.round((r.total / sum.total) * 100)} %</small></span>
+              <span className="bar-val">{moneyHidden() ? '' : fmtEurShort(r.total)} <small className="muted">{r.total > 0 && r.total / sum.total < 0.005 ? '<1' : Math.round((r.total / sum.total) * 100)} %</small></span>
             </button>
           </li>
         ))}

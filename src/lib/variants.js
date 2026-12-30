@@ -17,6 +17,8 @@ const STAMP_LABEL = {
   'staff': 'Staff', 'pokemon-center': 'Pokémon Center', 'w-promo': 'Promo W', 'league': 'Ligue', 'championship': 'championnat',
   'shadowless': 'sans ombre', 'unlimited': 'illimitée', 'gamestop': 'GameStop', 'origins': 'Origines',
 };
+// tampons de magasins américains / australiens : jamais sortis en français, absents des listes de versions
+const FOREIGN_STAMPS = new Set(['gamestop', 'game-stop', 'eb-games', 'ebgames', 'snowflake', 'pokemon-together', 'best-buy', 'target', 'walmart']);
 const SUBTYPE_LABEL = { shadowless: 'sans ombre', unlimited: 'illimitée', 'first-edition': '1re Édition', '1st-edition': '1re Édition', cosmos: 'cosmos', cracked: 'craquelée' };
 const TYPE_ORDER = { normal: 0, holo: 1, reverse: 2 };
 
@@ -44,6 +46,7 @@ export function variantsOf(detail) {
   const vd = detail.variants_detailed;
   if (Array.isArray(vd) && vd.length) {
     for (const [rawIndex, v] of vd.entries()) {
+      if ((v.stamp || []).some((x) => FOREIGN_STAMPS.has(slug(x)))) continue;
       const type = slug(v.type || 'normal');
       const parts = [type, v.subtype, v.foil, ...(v.stamp || [])].filter(Boolean);
       const key = parts.map(slug).join('-');

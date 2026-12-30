@@ -124,7 +124,7 @@ export function setIndex(tree) {
 export async function getSet(id, opts) {
   await getExtras();
   const es = EX.sets?.[id];
-  if (es) return { ...es, serie: { id: es.serie }, cards: es.cards };
+  if (es) return { ...es, serie: { id: es.serie }, cards: es.cards, _local: true }; // set intégré à l'app : toujours là hors ligne
   const d = await cached(`set:${id}`, 24 * H, () => fetchJSON(`/sets/${encodeURIComponent(id)}`), opts);
   const add = EX.cards?.[id];
   if (!d || !add?.length) return d;

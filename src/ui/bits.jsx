@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 import Icon from './icons.jsx';
 import { englishFallback } from '../lib/tcgdex.js';
 
-/** Image de carte avec repli FR -> EN -> carte vierge. */
-export function CardImg({ src, alt, label, className = '', eager = false }) {
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Image de carte avec repli FR -> EN -> petite image -> carte vierge. */
+export function CardImg({ src, alt, label, className = '', eager = false, fallback }) {
   const [cur, setCur] = useState(src);
   const [failed, setFailed] = useState(!src);
   const tries = useRef(0);
@@ -22,16 +24,25 @@ export function CardImg({ src, alt, label, className = '', eager = false }) {
     return (
       <div className={`cimg blank ${className}`} role="img" aria-label={alt}>
         <span>{label || alt}</span>
-        <small className="blank-note">image indisponible</small>
-        {src ? <span className="blank-retry" role="button" tabIndex={0} aria-label="Réessayer de charger l'image"
+        <small className="blank-note">{offlineNow() ? 'image au retour du réseau' : 'image indisponible'}</small>
+        {src && !offlineNow() ? <span className="blank-retry" role="button" tabIndex={0} aria-label="Réessayer de charger l'image"
           onClick={(e) => { e.stopPropagation(); retry(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); retry(); } }}>Réessayer</span> : null}
       </div>
     );
   }
-  return (
+  // image de la carte anglaise (pas d'image FR) : repli après erreur, ou source anglaise d'emblée
+  const en = !!cur && ((!!src && cur !== src && cur === englishFallback(src)) || /pokemontcg\.io|scrydex\.com|tcgdex\.net\/en\//.test(cur));
+  const img = (
     <img className={`cimg ${className}`} src={cur} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
-      onError={() => { const en = englishFallback(cur); if (en && en !== cur && !/[?&]r=/.test(cur)) setCur(en); else setFailed(true); }} />
+      onError={() => {
+        const en = englishFallback(cur);
+        if (en && en !== cur && !/[?&]r=/.test(cur)) setCur(en);
+        // image HD introuvable (souvent : hors ligne) : la petite image, déjà gardée, plutôt qu'un cadre vide
+        else if (fallback && cur !== fallback) setCur(fallback);
+        else setFailed(true);
+      }} />
   );
+  return en ? <span className="cimg-en">{img}<i className="en-tag" title="Pas d'image française : image de la carte anglaise" aria-label="image de la carte anglaise">EN</i></span> : img;
 }
 
 export function Logo({ src, alt, className = '', fallback }) {
@@ -160,7 +171,7 @@ export function EyeToggle({ className = '' }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
-      <Icon name={hidden ? 'eye' : 'eyeoff'} size={20} />
+      <Icon name={hidden ? 'eye' : 'eyeoff'} size={20} /><small>{hidden ? 'Afficher' : 'Masquer'}</small>
     </button>
   );
 }

@@ -1,5 +1,5 @@
 // Service worker PokeMonaca : app disponible hors ligne + images de cartes en cache.
-const V = 'pm-v7';
+const V = 'pm-v8';
 const SHELL = `${V}-shell`, IMG = `${V}-img`, FONT = `${V}-font`;
 
 self.addEventListener('install', (e) => {
@@ -30,6 +30,20 @@ async function cacheFirst(req, name) {
   return res;
 }
 
+// Images de cartes : demandées en CORS (les 3 hôtes le permettent) pour être gardées à leur vraie taille.
+// Une réponse « opaque » compte ~7 Mo dans le quota du téléphone : 65 images suffisaient à le remplir.
+async function imageFirst(req) {
+  const c = await caches.open(IMG);
+  const key = req.url;
+  const hit = await c.match(key);
+  if (hit) return hit;
+  try {
+    const res = await fetch(new Request(key, { mode: 'cors', credentials: 'omit' }));
+    if (res.ok) { c.put(key, res.clone()); return res; }
+  } catch { /* hôte sans CORS : on passe en direct, sans garder */ }
+  return fetch(req);
+}
+
 async function networkFirst(req, name) {
   const c = await caches.open(name);
   try {
@@ -48,7 +62,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/')) return;
-  if (['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'].includes(url.hostname)) return e.respondWith(cacheFirst(req, IMG));
+  if (['assets.tcgdex.net', 'images.pokemontcg.io', 'images.scrydex.com'].includes(url.hostname)) return e.respondWith(imageFirst(req));
   if (url.hostname.endsWith('gstatic.com') || url.hostname === 'fonts.googleapis.com') return e.respondWith(cacheFirst(req, FONT));
   if (url.origin !== location.origin) return;
   // Index du scanner : géré par le scanner lui-même (téléchargé une fois, remplacé quand il change)

@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { mergeState, diffState, emptyState } from './merge.js';
-import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION } from './value.js';
+import { compactPrice, qtyOf, DEFAULT_SETTINGS, PRICE_VERSION, registerBaseProducts } from './value.js';
 import { variantsOf } from './variants.js';
 import { getCard } from './tcgdex.js';
 import { pool } from './tcgdexCore.js';
@@ -366,13 +366,16 @@ const frQueue = new Set();
 // cartes dont le prix FR a été demandé au serveur pendant cette visite (avec ou sans résultat)
 const frTried = new Set();
 /** Demande le prix FR des cartes affichées qui n'en ont encore aucun (une seule fois par visite). */
+let frPrio = new Set(); // cartes de l'écran affiché : demandées avant les autres
 export function ensureFrPrices(ids) {
+  frPrio = new Set(ids);
   const need = ids.filter((id) => !S.prices[id]?.fr && !frTried.has(id));
   if (need.length) refreshFrPrices(need);
 }
 /** Vrai quand on sait si la carte a un prix FR (relevé reçu, ou demande faite sans résultat). */
 export const frChecked = (id) => !!S.prices[id]?.fr || frTried.has(id) || (typeof navigator !== 'undefined' && navigator.onLine === false);
 export async function refreshFrPrices(only) {
+  if (only) only.forEach((id) => frPrio.add(id)); // demandé par l'écran affiché : passe devant
   (only || trackedIds().filter((id) => frStale(S.prices[id]?.fr))).forEach((id) => frQueue.add(id));
   if (frJob || !frQueue.size) return;
   if (S.key == null || !navigator.onLine) { frQueue.forEach((id) => frTried.add(id)); return; }
@@ -382,7 +385,8 @@ export async function refreshFrPrices(only) {
     while (frQueue.size) {
       total = Math.max(total, done + frQueue.size);
       setS({ frJob: { done, total } });
-      const batch = [...frQueue].slice(0, 12);
+      const all = [...frQueue];
+      const batch = [...all.filter((id) => frPrio.has(id)), ...all.filter((id) => !frPrio.has(id))].slice(0, 12);
       const r = await api('/api/fr-prices', { ids: batch });
       const got = Object.entries(r?.fr || {});
       if (got.length) {
@@ -414,8 +418,10 @@ let started = false;
 export async function start() {
   if (S.key == null) return;
   try {
+    const seen = await idbGet('pm.live').catch(() => null);
+    if (seen) S = { ...S, live: { ...seen, ...(S.live || {}) } };
     const local = await idbGet('pm.prices');
-    if (local) setS({ prices: { ...local, ...S.prices } });
+    if (local) { registerBaseProducts(local); setS({ prices: { ...local, ...S.prices } }); }
   } catch { /* rien */ }
   if (started) return;
   started = true;
@@ -429,6 +435,7 @@ export async function start() {
       const base = !old || (pe.f || 0) > (old.f || 0) ? pe : old;
       merged[id] = fr ? { ...base, fr } : base;
     }
+    registerBaseProducts(merged);
     setS({ prices: merged });
     savePricesLocal();
   } catch { /* hors ligne */ }
@@ -640,6 +647,13 @@ export function notePrice(d) {
   if (cur && (cur.u || '') >= u) return;
   S = { ...S, live: { ...(S.live || {}), [d.id]: compactPrice(d, variantsOf(d)) } };
   clearTimeout(liveTimer); liveTimer = setTimeout(emit, 250);
+  clearTimeout(liveSaveTimer); liveSaveTimer = setTimeout(saveLiveLocal, 3000);
+}
+// derniers prix vus en ligne, gardés sur le téléphone : hors ligne, l'app les affiche avec leur date
+let liveSaveTimer = null;
+function saveLiveLocal() {
+  const all = Object.entries(S.live || {}).sort((a, b) => (b[1].f || 0) - (a[1].f || 0)).slice(0, 6000);
+  idbSet('pm.live', Object.fromEntries(all)).catch(() => {});
 }
 /** Entrée de prix la plus récente pour cette carte (détail donné, relevé vu ailleurs, prix enregistré), avec le prix FR. */
 export function bestPrice(id, d) {
@@ -653,38 +667,72 @@ export function bestPrice(id, d) {
 // ---------- Sets possédés gardés hors ligne ----------
 // Une fois par jour, en tâche de fond : le détail de chaque carte des sets où tu as au moins une carte,
 // et leurs petites images (le service worker les garde en cache). En boutique sans réseau, tout répond.
-export async function keepOwnedSetsOffline({ cardImage, getSet, getAllCards }) {
+let offlineDeps = null, offlineRun = null;
+/** Bouton « Télécharger maintenant » des Réglages : même téléchargement, sans attendre. */
+export function downloadOfflineNow() { return offlineDeps ? keepOwnedSetsOffline({ ...offlineDeps, force: true }) : Promise.resolve(); }
+export function registerOfflineDeps(deps) { offlineDeps = { ...deps }; }
+export function keepOwnedSetsOffline(deps) {
+  offlineDeps = { ...deps };
+  if (offlineRun) return offlineRun; // déjà en cours
+  offlineRun = keepOffline(deps).finally(() => { offlineRun = null; offlineSubs.forEach((f) => f()); });
+  offlineSubs.forEach((f) => f());
+  return offlineRun;
+}
+async function keepOffline({ cardImage, getSet, getAllCards, getIdx, force }) {
   try {
-    if (typeof navigator !== 'undefined' && (navigator.onLine === false || navigator.connection?.saveData)) return;
+    if (typeof navigator !== 'undefined' && (navigator.onLine === false || (navigator.connection?.saveData && !force))) return;
     const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
     // le scanner d'abord : son index de reconnaissance doit être là avant d'entrer dans une boutique
     await warmScanIndex(prog);
     const k = 'pm.offline.at';
-    if (Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
+    if (!force && Date.now() - (+localStorage.getItem(k) || 0) < 20 * 3600e3) return;
     await getAllCards?.().catch(() => null); // catalogue complet : la recherche marche hors ligne
     // cartes de la wishlist et du panier
-    const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => (l.kind === 'wish' || l.kind === 'cart') && !l.del).map((l) => l.id))];
+    const wanted = [...new Set(Object.values(S.coll.lists || {}).filter((l) => l.kind === 'wish' && !l.del).map((l) => l.id))];
     await pool(wanted, 3, async (id) => { await getCard(id).catch(() => null); });
     let recent = {};
     try { recent = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); } catch { /* rien */ }
     const recentIds = Object.entries(recent).filter(([, t]) => Date.now() - t < 30 * 24 * 3600e3).map(([sid]) => sid);
-    const sets = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds])];
-    let i = 0;
+    // par page de set : un sous-set (ex. Galerie) s'ouvre avec son set principal, on garde donc le set entier
+    const idx = (await getIdx?.()) || {};
+    const pages = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds].map((sid) => idx[sid]?.parent || sid))];
+    const sets = pages;
+    const partsOf = (sid) => [sid, ...(idx[sid]?.children || [])];
+    let i = 0, kept = 0;
+    const missed = [];
     for (const sid of sets) {
       prog(`${++i}/${sets.length}`);
-      const st = await getSet(sid).catch(() => null);
-      if (!st?.cards) continue;
-      await pool(st.cards, 3, async (c) => {
-        if (navigator.onLine === false) return;
-        await getCard(c.id).catch(() => null);
-        const src = cardImage({ ...c, s: sid }, 'low');
-        if (src) await fetch(src, { mode: 'no-cors' }).catch(() => null);
-      });
+      let ok = true;
+      for (const part of partsOf(sid)) {
+        // un set ne compte comme gardé que s'il est vraiment là, avec ses cartes (3 essais)
+        let st = null;
+        for (let t = 0; t < 3 && !st?.cards; t++) {
+          st = await getSet(part, t ? { force: true } : undefined).catch(() => null);
+          if (!st?.cards && t < 2) await new Promise((r) => setTimeout(r, 1500 * (t + 1)));
+        }
+        if (!st?.cards) { ok = false; continue; }
+        await pool(st.cards, 3, async (c) => {
+          if (navigator.onLine === false) return;
+          await getCard(c.id).catch(() => null);
+          const src = cardImage({ ...c, s: part }, 'low');
+          if (src) await fetch(src, { mode: 'cors', credentials: 'omit' }).catch(() => null);
+        });
+        // « gardé » = chaque fiche vraiment écrite sur le téléphone (une écriture refusée, mémoire pleine, ne compte pas)
+        const saved = st._local || await idbGet(`set:${part}`).catch(() => null);
+        let missing = 0;
+        for (const c of st.cards) if (!(await idbGet(`card:${c.id}`).catch(() => null))) missing++;
+        if (!saved || missing > Math.max(1, st.cards.length * 0.02)) ok = false;
+      }
+      if (ok) kept++; else missed.push(sid);
     }
-    localStorage.setItem(k, String(Date.now()));
-    localStorage.setItem('pm.offline.n', String(sets.length));
+    localStorage.setItem('pm.offline.n', String(kept));
+    localStorage.setItem('pm.offline.total', String(sets.length));
+    localStorage.setItem('pm.offline.miss', JSON.stringify(missed));
+    // tout n'est pas là : on réessaiera au prochain lancement (pas dans 20 h)
+    if (!missed.length) localStorage.setItem(k, String(Date.now()));
+    else localStorage.setItem('pm.offline.part', String(Date.now()));
     prog('');
-  } catch { /* on réessaiera au prochain lancement */ }
+  } catch { /* on réessaiera au prochain lancement */ try { localStorage.setItem('pm.offline.prog', ''); } catch { /* rien */ } }
 }
 /** Garde l'index du scanner (même cache que le scanner) pour qu'il marche hors ligne sans avoir été ouvert. */
 async function warmScanIndex(prog) {
@@ -706,5 +754,9 @@ const offlineSubs = new Set();
 export function useOfflineStatus() {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((x) => x + 1); offlineSubs.add(f); return () => offlineSubs.delete(f); }, []);
-  return { scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
+  let miss = [];
+  try { miss = JSON.parse(localStorage.getItem('pm.offline.miss') || '[]'); } catch { /* rien */ }
+  return { running: !!offlineRun, scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '',
+    at: +localStorage.getItem('pm.offline.at') || +localStorage.getItem('pm.offline.part') || 0, full: !!+localStorage.getItem('pm.offline.at'),
+    n: +localStorage.getItem('pm.offline.n') || 0, total: +localStorage.getItem('pm.offline.total') || 0, miss };
 }

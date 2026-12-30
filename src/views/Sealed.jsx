@@ -24,7 +24,7 @@ function useCatalogTree(tree, catalog) {
       const sets = s.sets.filter((st) => !st.parent).map((st) => ({ ...st, serieId: s.id, serieName: s.name }))
         .filter((st) => productsFor(st, catalog).length);
       const g = catalog?.generic?.[s.id]?.length
-        ? [{ id: genericSetId(s.id), name: 'Coffrets et collections hors extension', serieId: s.id, serieName: s.name, generic: true, logo: null }]
+        ? [{ id: genericSetId(s.id), name: 'Coffrets et collections hors set', serieId: s.id, serieName: s.name, generic: true, logo: null }]
         : [];
       return { ...s, csets: [...sets, ...g] };
     }).filter((s) => s.csets.length);
@@ -65,7 +65,8 @@ export default function Sealed({ treeState, sub = [] }) {
       {top && owned.length && !sum.cost ? <p className="muted small note">Pour voir la plus-value, touche un produit puis « Ajouter un achat » avec le prix payé.</p> : null}
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
-      {(loading && !tree) || cat.loading ? <Spinner label="Chargement du catalogue" /> : null}
+      {/* le chargement du catalogue passe sous « Mes produits » : rien ne saute quand il se termine */}
+      {!(top && owned.length) && ((loading && !tree) || cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
 
       {top && owned.length ? (
         <section className="sealed-mine-top">
@@ -74,6 +75,7 @@ export default function Sealed({ treeState, sub = [] }) {
           <Mine owned={owned} idx={idx} sp={sp} catalog={cat.data} onOpen={setOpen} limit={4} />
         </section>
       ) : null}
+      {top && owned.length && ((loading && !tree) || cat.loading) ? <Spinner label="Chargement du catalogue" /> : null}
       {level === 'mes' ? (
         <>
           <header className="page-head sub-head">
@@ -124,9 +126,9 @@ function Mine({ owned, idx, sp, catalog, onOpen, limit }) {
       <li key={e.id}>
         <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n, img: catImg[e.p] || null })}>
           <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
-          <span className="smain"><strong>{e.n}</strong><small className="muted">{TYPES[e.type]?.label || 'Produit'}{r.src ? ` · ${r.src}` : ''}</small></span>
+          <span className="smain"><strong>{e.n}</strong><small className="muted">{[(() => { const t = TYPES[e.type]?.label || 'Produit'; return String(e.n || '').toLowerCase().includes(t.toLowerCase()) ? null : t; })(), st?.name && !String(e.n || '').includes(st.name) ? st.name : null, r.src && r.src !== 'Cardmarket' ? r.src : null].filter(Boolean).join(' · ') || '\u00a0'}</small></span>
           <span className="sqty">×{e.qty}</span>
-          <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
+          <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}{r.unit && r.src === 'Cardmarket' ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
         </button>
       </li>
     );
@@ -201,7 +203,7 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly, onAd
 
   const search = (
     <div className="searchbar small"><Icon name="search" size={18} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit (ETB Dracaufeu, Noctali…)" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit (ETB, coffret…)" />
       {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
     </div>
   );

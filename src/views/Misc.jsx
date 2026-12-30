@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login, useOfflineStatus } from '../lib/store.js';
+import { useApp, settingsOf, updateSettings, syncNow, refreshPrices, logout, login, useOfflineStatus, downloadOfflineNow } from '../lib/store.js';
 import { PRICE_FIELDS, CONDITIONS } from '../lib/value.js';
 import { clearCatalogCache } from '../lib/tcgdex.js';
 import { ago, fmtInt } from '../lib/format.js';
@@ -14,7 +14,8 @@ const FIELD_HELP = {
   low: 'Dernier plus bas prix relevé. Estimation prudente.',
 };
 
-export function Settings() {
+export function Settings({ idx } = {}) {
+  const idxName = (sid) => idx?.[sid]?.name || sid;
   const settings = useApp(settingsOf);
   const sync = useApp((s) => s.sync);
   const job = useApp((s) => s.priceJob);
@@ -24,6 +25,8 @@ export function Settings() {
   const [cleared, setCleared] = useState(false);
   const [tipsReset, setTipsReset] = useState(false);
   const off = useOfflineStatus();
+  const [online, setOnline] = useState(typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => { const a = () => setOnline(true), b = () => setOnline(false); window.addEventListener('online', a); window.addEventListener('offline', b); return () => { window.removeEventListener('online', a); window.removeEventListener('offline', b); }; }, []);
   return (
     <div className="page settings">
       <PageSlab back={{ onClick: () => (history.length > 1 ? history.back() : go('accueil')), label: 'Retour' }} title="Réglages" meta={<><span>Enregistrés et synchronisés</span><span>{fmtInt(nOwned)} cartes différentes</span></>} cell="v0.2" cellSub="PokeMonaca" />
@@ -68,13 +71,37 @@ export function Settings() {
           <button className="btn ghost" disabled={!!job} onClick={() => refreshPrices({ force: true })}>
             <Icon name="refresh" size={18} /> {job ? `Prix ${job.done}/${job.total}` : 'Actualiser tous les prix'}
           </button>
-          <button className="btn ghost" onClick={async () => { await clearCatalogCache(); setCleared(true); }}>
-            <Icon name="trash" size={18} /> {cleared ? 'Cache vidé' : 'Vider le cache du catalogue'}
-          </button>
+          {/* vider le cache efface aussi ce qui est gardé hors ligne : on prévient, puis on retélécharge tout seul */}
+          {cleared === 'ask' ? (
+            <div className="confirm-row" role="alert">
+              <p className="small">Les sets gardés pour la boutique seront effacés puis retéléchargés (quelques minutes, avec du réseau).</p>
+              <button className="btn ghost small" onClick={() => setCleared(false)}>Garder</button>
+              <button className="btn danger small" onClick={async () => {
+                await clearCatalogCache();
+                ['pm.offline.at', 'pm.offline.part', 'pm.offline.n', 'pm.offline.miss', 'pm.offline.total'].forEach((k) => localStorage.removeItem(k));
+                setCleared(true);
+                if (navigator.onLine !== false) downloadOfflineNow();
+              }}><Icon name="trash" size={16} /> Vider</button>
+            </div>
+          ) : (
+            <button className="btn ghost" onClick={() => setCleared('ask')} disabled={cleared === true}>
+              <Icon name="trash" size={18} /> {cleared === true ? 'Cache vidé · retéléchargement en cours' : 'Vider le cache du catalogue'}
+            </button>
+          )}
         </div>
       </LabelSection>
 
-      <LabelSection title="Hors ligne" meta={off.prog === 'scanner' ? 'Téléchargement en cours · scanner' : off.prog ? `Téléchargement en cours · set ${off.prog}` : `Le scanner, ${off.n ? `${off.n} sets` : 'tes sets'}, ta wishlist, ton panier et les sets ouverts ce mois-ci`} cell={off.prog ? 'En cours' : off.at ? ago(off.at) : 'Bientôt'} cellSub={off.prog ? (off.prog === 'scanner' ? 'scanner' : off.prog) : off.at ? 'mis à jour' : 'démarre seul'} />
+      <LabelSection title="Hors ligne" meta={`Le scanner, ${off.n ? `${off.n} sets` : 'tes sets'}, ta wishlist et les sets ouverts ce mois-ci`}
+        cell={off.prog || off.running ? 'En cours' : off.at ? ago(off.at) : '—'} cellSub={off.prog ? (off.prog === 'scanner' ? 'scanner' : `set ${off.prog}`) : off.at ? 'mis à jour' : 'pas encore'}>
+        {off.scan && off.full && !off.miss.length && !off.prog && !off.running
+          ? <p className="ok small offline-ready"><Icon name="check" size={16} /> Prêt pour la boutique : scanner et {fmtInt(off.n)} set{off.n > 1 ? 's' : ''} gardés sur ce téléphone.</p>
+          : off.at && off.miss.length && !off.prog && !off.running
+          ? <p className="warn small">{fmtInt(off.n)} set{off.n > 1 ? 's' : ''} sur {fmtInt(off.total)} gardé{off.n > 1 ? 's' : ''} : {off.miss.map((sid) => idxName(sid)).join(', ')} pas encore (réseau). Touche « Réessayer ».</p>
+          : <p className="muted small">{off.prog || off.running ? `Téléchargement en cours${off.prog === 'scanner' ? ' : scanner' : off.prog ? ` : set ${off.prog}` : '…'}. Tu peux continuer à utiliser l'app.` : 'Se télécharge tout seul peu après l\u2019ouverture de l\u2019app, avec du réseau.'}</p>}
+        <button className="btn ghost small" disabled={off.running || !online} onClick={() => downloadOfflineNow()}>
+          <Icon name="download" size={16} /> {off.running ? 'Téléchargement…' : !online ? 'Hors ligne' : off.miss.length ? 'Réessayer' : off.at ? 'Mettre à jour maintenant' : 'Télécharger maintenant'}
+        </button>
+      </LabelSection>
 
       <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
         <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>

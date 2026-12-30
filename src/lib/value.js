@@ -101,17 +101,28 @@ function pick(cm) {
 const mp = (x) => (x && typeof x === 'object' ? num(x.marketPrice) : num(x));
 const isFirstEd = (vk) => /(^|-)1re-edition(-|$)/.test(vk);
 
+/**
+ * Produit Cardmarket de base de chaque carte connue. Une version dont le produit est la carte de base d'une AUTRE carte
+ * est une erreur de la source (ex. Aéromite 29 1re éd. pointant vers Aéromite 13 holo) : on l'ignore et on estime.
+ */
+export const BASE_PRODUCTS = new Map();
+export function registerBaseProducts(prices) {
+  for (const [id, pe] of Object.entries(prices || {})) if (pe?.b?.p) BASE_PRODUCTS.set(pe.b.p, id);
+}
+const foreignProduct = (p, own) => !!p && BASE_PRODUCTS.has(p) && p !== own;
+
 /** Prix compact d'une carte à partir de son détail TCGdex (un prix par produit Cardmarket distinct). */
 export function compactPrice(detail, variants) {
   const b = pick(detail?.pricing?.cardmarket);
   const out = { u: detail?.pricing?.cardmarket?.updated || null, f: Date.now(), b };
+  if (b?.p && detail?.id) BASE_PRODUCTS.set(b.p, detail.id);
   const vd = detail?.variants_detailed || [];
   if (variants && vd.length) {
     const v = {};
     vd.forEach((raw, i) => {
       const cm = raw.pricing?.cardmarket;
       const key = variants.find((x) => x.rawIndex === i)?.key;
-      if (cm && key && (!b || cm.idProduct !== b.p)) v[key] = pick(cm);
+      if (cm && key && (!b || cm.idProduct !== b.p) && !(BASE_PRODUCTS.has(cm.idProduct) && BASE_PRODUCTS.get(cm.idProduct) !== detail.id)) v[key] = pick(cm);
     });
     if (Object.keys(v).length) out.v = v;
   }
@@ -140,15 +151,17 @@ export function compactPrice(detail, variants) {
 
 /** Prix Cardmarket (toutes langues confondues) d'une variante. */
 function cmUnit(pe, vk, type, k) {
-  const p = (pe.v && pe.v[vk]) || pe.b;
+  const vp = pe.v && pe.v[vk];
+  const foreign = !!vp && foreignProduct(vp.p, pe.b?.p); // prix d'une autre carte : écarté
+  const p = (!foreign && vp) || pe.b;
   if (!p) return null;
-  const own = !!(pe.v && pe.v[vk]);
+  const own = !!vp && !foreign;
   const main = p[k], foil = p[k + 'H'];
   let price;
   if (type === 'reverse') price = foil || main;
   else if (type === 'holo' && pe.n && !own) price = foil || (main && pe.r?.hn ? main * pe.r.hn : main);
   else price = main || foil;
-  if (price && isFirstEd(vk) && pe.e?.[vk]) {
+  if (price && isFirstEd(vk) && !own) { // 1re édition sans prix propre : prix illimité × écart 1re édition
     const h = type === 'holo' ? 'h' : 'n';
     price *= pe.r?.[h + '1'] || FIRST_ED_RATIO[pe.s]?.[h] || FIRST_ED_DEFAULT[h];
   }
@@ -188,6 +201,9 @@ export function unitPrice(pe, vk, type, field = 'trend') {
   }
   return price ? +price.toFixed(2) : null;
 }
+
+/** Vrai quand le prix d'une 1re édition est estimé (pas de produit Cardmarket propre). */
+export const firstEdEstimated = (pe, vk) => !!pe && isFirstEd(vk) && !(pe.v && pe.v[vk] && !foreignProduct(pe.v[vk].p, pe.b?.p));
 
 /** Origine du prix d'une variante : 'fr' (cartes françaises), 'fr~' (FR + écart de variante), 'cm' (toutes langues). */
 export function priceSource(pe, vk, type, field = 'trend') {
@@ -305,6 +321,7 @@ export function sealedValue(item, cm) {
 
 /** Résumé global de la collection. */
 export function summarize(state, prices = {}, sealedPrices = {}) {
+  registerBaseProducts(prices);
   const settings = { ...DEFAULT_SETTINGS, ...(state?.settings || {}) };
   let cards = 0, unique = 0, cardsValue = 0, unpriced = 0, cardsCost = 0, cardsCosted = 0, intlValue = 0, intlCards = 0;
   let cardsBought = 0, boosterCards = 0, boosterValue = 0;

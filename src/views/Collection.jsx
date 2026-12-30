@@ -110,11 +110,11 @@ export default function Collection({ idx, openCard }) {
 
   return (
     <div className="page collection-page">
-      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Mes cartes" meta={<><span>valeur {money(total)}</span><span>par extension ou en grille</span></>} cell={fmtInt(shown.length)} cellSub="différentes" />
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Mes cartes" meta={<><span>valeur {money(total)}</span><span>par set ou en grille</span></>} cell={fmtInt(shown.length)} cellSub="différentes" />
 
       <label className="searchbar">
         <Icon name="search" />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer : nom ou extension" aria-label="Filtrer ma collection" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer : nom ou set" aria-label="Filtrer ma collection" />
         {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
       </label>
 
@@ -132,7 +132,7 @@ export default function Collection({ idx, openCard }) {
           ) : null}
         </div>
         <div className="toolbar-right">
-          <Segmented small value={mode} onChange={setMode} options={[{ value: 'sets', icon: 'list2', title: 'Par extension' }, { value: 'grid', icon: 'grid', title: 'Grille triable' }]} />
+          <Segmented small value={mode} onChange={setMode} options={[{ value: 'sets', icon: 'list2', title: 'Par set' }, { value: 'grid', icon: 'grid', title: 'Grille triable' }]} />
           {mode === 'grid' ? (
             <select className="version-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Trier par">
               {SORTS.map((s) => <option key={s.value} value={s.value}>Tri : {s.label}</option>)}

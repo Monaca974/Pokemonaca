@@ -1,14 +1,15 @@
 // Bilan des dépenses : ce que la collection a coûté, ce que valent ces achats, la part venue des boosters.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAsync, go, money } from '../lib/hooks.js';
+import { useAsync, go, money, moneyHidden } from '../lib/hooks.js';
 import { useApp, settingsOf, fetchHistory } from '../lib/store.js';
 import { summarize, cardValue, sealedValue, paidOf, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { Segmented, CardImg, EyeToggle, PageSlab } from '../ui/bits.jsx';
+import { Segmented, CardImg, EyeToggle, PageSlab, Spinner } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
-const pct = (gain, cost) => (cost > 0 ? `${gain >= 0 ? '+' : ''}${Math.round((gain / cost) * 100)} %` : '');
+// montants masqués : dans le Bilan, rien qui permette de refaire un total (prix d'un booster, payé / vaut, %)
+const pct = (gain, cost) => (cost > 0 && !moneyHidden() ? `${gain >= 0 ? '+' : ''}${Math.round((gain / cost) * 100)} %` : '');
 const signed = (x) => `${money(x, true)}`;
 const monthOf = (d) => (d ? new Date(d).toLocaleDateString('fr-CA').slice(0, 7) : null);
 const monthLabel = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
@@ -79,11 +80,14 @@ export function useBilan(idx) {
 
 export default function Bilan({ idx, openCard }) {
   const B = useBilan(idx);
+  // tout premier chargement (collection pas encore arrivée) : on attend au lieu d'afficher des zéros
+  const firstSync = useApp((s) => !s.sync.at && s.sync.state !== 'ok' && !Object.keys(s.coll.cards).length);
   const { sum } = B;
   const cardsGain = sum.cardsCosted - sum.cardsCost;
   const sealedGain = sum.sealedCosted - sum.sealedCost;
   const totalGain = cardsGain + sealedGain;
   const tileOf = (d) => ({ id: d.id, name: d.e.n, localId: d.e.l, image: d.e.img, s: d.e.s });
+  if (firstSync) return <div className="page bilan"><PageSlab back={{ onClick: () => go('stats'), label: 'Retour aux stats' }} title="Bilan" meta="Chargement de ta collection…" /><Spinner label="Chargement" /></div>;
   return (
     <div className="page bilan">
       <PageSlab back={{ onClick: () => go('stats'), label: 'Retour aux stats' }} title="Bilan" meta="Ce que t'a coûté ta collection, ce que valent ces achats" action={<EyeToggle />} />
@@ -100,7 +104,7 @@ export default function Bilan({ idx, openCard }) {
       <section className="panel">
         <h2 className="sec">Boosters ouverts <small className="muted">dépense à part</small></h2>
         {!B.boosters.length ? (
-          <p className="muted small">Note tes boosters ouverts depuis la page de chaque extension (« Boosters »), avec le prix moyen d'un booster : leur coût apparaîtra ici.</p>
+          <p className="muted small">Note tes boosters ouverts depuis la page de chaque set (« Boosters »), avec le prix moyen d'un booster : leur coût apparaîtra ici.</p>
         ) : (
           <>
             <div className="bilan-boost">
@@ -112,7 +116,7 @@ export default function Bilan({ idx, openCard }) {
               <tbody>
                 {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
                   <tr key={s.id}>
-                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
+                    <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${money(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
                     <td>{s.boosterSpent != null ? money(s.boosterSpent) : '—'}</td>
                     <td>{money(s.boosterValue)}</td>
                   </tr>
@@ -140,8 +144,8 @@ export default function Bilan({ idx, openCard }) {
                       <li key={d.id + d.vk + d.paid}>
                         <button className="var-row" onClick={() => openCard(tileOf(d))}>
                           <CardImg src={cardImage(tileOf(d), 'low', idx)} alt="" label={d.e.l} className="thumb" />
-                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {fmtEur(d.paid)} · vaut {fmtEur(d.value)}</small></span>
-                          <span className="row-price"><strong className={d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
+                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {money(d.paid)} · vaut {money(d.value)}</small></span>
+                          <span className="row-price"><strong className={moneyHidden() ? '' : d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
                         </button>
                       </li>
                     ))}
@@ -173,7 +177,7 @@ function KpiRow({ title, spent, value, gain, sub }) {
       <th scope="row">{title}{sub ? <small className="muted">{sub}</small> : null}</th>
       <td>{empty ? '—' : money(spent)}</td>
       <td>{empty ? '—' : money(value)}</td>
-      <td className={empty || !gain ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
+      <td className={empty || !gain || moneyHidden() ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
     </tr>
   );
 }
@@ -186,7 +190,7 @@ function BlocRow({ b }) {
       <button className="bl-row head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="bl-name"><Icon name="chevron" size={14} className={`chev ${open ? 'open' : ''}`} /> {b.name}</span>
         <span className="bl-num"><small>dépensé</small>{money(b.cost)}</span>
-        <span className="bl-num"><small>plus-value</small><b className={gain >= 0 ? 'up' : 'down'}>{b.cost || b.costedValue ? signed(gain) : '—'}</b></span>
+        <span className="bl-num"><small>plus-value</small>{b.cost || b.costedValue ? <b className={moneyHidden() ? '' : gain >= 0 ? 'up' : 'down'}>{signed(gain)}</b> : <b className="muted">—</b>}</span>
         <span className="bl-num"><small>sans prix</small><b className="gold">{money(b.boosterValue)}</b></span>
       </button>
       {open ? (
@@ -198,7 +202,7 @@ function BlocRow({ b }) {
                 <button className="bl-row" onClick={() => go('set', s.id)}>
                   <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${money(s.boosterSpent)}` : ''}</small> : null}</span>
                   <span className="bl-num"><small>dépensé</small>{money(s.cost)}</span>
-                  <span className="bl-num"><small>plus-value</small><b className={g >= 0 ? 'up' : 'down'}>{s.cost || s.costedValue ? signed(g) : '—'}</b></span>
+                  <span className="bl-num"><small>plus-value</small>{s.cost || s.costedValue ? <b className={moneyHidden() ? '' : g >= 0 ? 'up' : 'down'}>{signed(g)}</b> : <b className="muted">—</b>}</span>
                   <span className="bl-num"><small>sans prix</small><b className="gold">{money(s.boosterValue)}</b></span>
                 </button>
               </li>
@@ -224,7 +228,7 @@ function useWidth() {
 
 /** Dépensé et valeur des achats au fil du temps (relevé chaque nuit). */
 function ProfitChart({ live }) {
-  const { data } = useAsync(() => fetchHistory().catch(() => []), []);
+  const { data, loading } = useAsync(() => fetchHistory().catch(() => []), []);
   const [ref, w] = useWidth();
   const [hover, setHover] = useState(null);
   const pts = useMemo(() => {
@@ -251,8 +255,8 @@ function ProfitChart({ live }) {
     <section className="panel chart-panel">
       <h2 className="sec">Rentabilité dans le temps</h2>
       {pts.length >= 2 && !flat ? <div className="legend small"><span><i className="sw spent" /> Dépensé</span><span><i className="sw worth" /> Valeur de ces achats</span></div> : null}
-      <div className={`chart ${pts.length < 2 || flat ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        {pts.length < 2 || flat ? (
+      <div className={`chart ${!loading && (pts.length < 2 || flat) ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)} style={loading && !data ? { minHeight: H } : undefined}>
+        {loading && !data ? <span className="sr-only">Chargement de l'historique</span> : pts.length < 2 || flat ? (
           <p className="muted small chart-empty">{pts.length < 2 ? "Aujourd'hui" : `Depuis le ${new Date(pts[0].d).toLocaleDateString('fr-FR')}, rien n'a bougé`} : {money(live.cost)} dépensés pour des achats qui valent {money(live.costedValue)}. La courbe apparaîtra quand les valeurs bougeront.</p>
         ) : (
           <svg width={w} height={H} role="img" aria-label={`Dépensé ${money(live.cost)}, valeur de ces achats ${money(live.costedValue)}`}>
