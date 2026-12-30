@@ -670,14 +670,15 @@ export function bestPrice(id, d) {
 let offlineDeps = null, offlineRun = null;
 /** Bouton « Télécharger maintenant » des Réglages : même téléchargement, sans attendre. */
 export function downloadOfflineNow() { return offlineDeps ? keepOwnedSetsOffline({ ...offlineDeps, force: true }) : Promise.resolve(); }
+export function registerOfflineDeps(deps) { offlineDeps = { ...deps }; }
 export function keepOwnedSetsOffline(deps) {
-  offlineDeps = { cardImage: deps.cardImage, getSet: deps.getSet, getAllCards: deps.getAllCards };
+  offlineDeps = { ...deps };
   if (offlineRun) return offlineRun; // déjà en cours
   offlineRun = keepOffline(deps).finally(() => { offlineRun = null; offlineSubs.forEach((f) => f()); });
   offlineSubs.forEach((f) => f());
   return offlineRun;
 }
-async function keepOffline({ cardImage, getSet, getAllCards, force }) {
+async function keepOffline({ cardImage, getSet, getAllCards, getIdx, force }) {
   try {
     if (typeof navigator !== 'undefined' && (navigator.onLine === false || (navigator.connection?.saveData && !force))) return;
     const prog = (t) => { try { localStorage.setItem('pm.offline.prog', t); } catch { /* rien */ } offlineSubs.forEach((f) => f()); };
@@ -692,31 +693,37 @@ async function keepOffline({ cardImage, getSet, getAllCards, force }) {
     let recent = {};
     try { recent = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); } catch { /* rien */ }
     const recentIds = Object.entries(recent).filter(([, t]) => Date.now() - t < 30 * 24 * 3600e3).map(([sid]) => sid);
-    const sets = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds])];
+    // par page de set : un sous-set (ex. Galerie) s'ouvre avec son set principal, on garde donc le set entier
+    const idx = (await getIdx?.()) || {};
+    const pages = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds].map((sid) => idx[sid]?.parent || sid))];
+    const sets = pages;
+    const partsOf = (sid) => [sid, ...(idx[sid]?.children || [])];
     let i = 0, kept = 0;
     const missed = [];
     for (const sid of sets) {
       prog(`${++i}/${sets.length}`);
-      // un set ne compte comme gardé que s'il est vraiment là, avec ses cartes (3 essais)
-      let st = null;
-      for (let t = 0; t < 3 && !st?.cards; t++) {
-        st = await getSet(sid, t ? { force: true } : undefined).catch(() => null);
-        if (!st?.cards && t < 2) await new Promise((ok) => setTimeout(ok, 1500 * (t + 1)));
+      let ok = true;
+      for (const part of partsOf(sid)) {
+        // un set ne compte comme gardé que s'il est vraiment là, avec ses cartes (3 essais)
+        let st = null;
+        for (let t = 0; t < 3 && !st?.cards; t++) {
+          st = await getSet(part, t ? { force: true } : undefined).catch(() => null);
+          if (!st?.cards && t < 2) await new Promise((r) => setTimeout(r, 1500 * (t + 1)));
+        }
+        if (!st?.cards) { ok = false; continue; }
+        await pool(st.cards, 3, async (c) => {
+          if (navigator.onLine === false) return;
+          await getCard(c.id).catch(() => null);
+          const src = cardImage({ ...c, s: part }, 'low');
+          if (src) await fetch(src, { mode: 'cors', credentials: 'omit' }).catch(() => null);
+        });
+        // « gardé » = chaque fiche vraiment écrite sur le téléphone (une écriture refusée, mémoire pleine, ne compte pas)
+        const saved = st._local || await idbGet(`set:${part}`).catch(() => null);
+        let missing = 0;
+        for (const c of st.cards) if (!(await idbGet(`card:${c.id}`).catch(() => null))) missing++;
+        if (!saved || missing > Math.max(1, st.cards.length * 0.02)) ok = false;
       }
-      if (!st?.cards) { missed.push(sid); continue; }
-      let fails = 0;
-      await pool(st.cards, 3, async (c) => {
-        if (navigator.onLine === false) { fails++; return; }
-        const d = await getCard(c.id).catch(() => null);
-        if (!d) fails++;
-        const src = cardImage({ ...c, s: sid }, 'low');
-        if (src) await fetch(src, { mode: 'cors', credentials: 'omit' }).catch(() => null);
-      });
-      // « gardé » = vraiment écrit sur le téléphone (une écriture refusée, mémoire pleine, ne compte pas)
-      const saved = st._local || await idbGet(`set:${sid}`).catch(() => null);
-      const probe = st.cards[st.cards.length - 1];
-      const savedCard = probe ? await idbGet(`card:${probe.id}`).catch(() => null) : true;
-      if (fails > st.cards.length * 0.1 || !saved || !savedCard) missed.push(sid); else kept++;
+      if (ok) kept++; else missed.push(sid);
     }
     localStorage.setItem('pm.offline.n', String(kept));
     localStorage.setItem('pm.offline.total', String(sets.length));

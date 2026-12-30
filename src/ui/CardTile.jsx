@@ -44,10 +44,10 @@ function CardTile({ card, entry, price, intl, sub, onOpen, onLong, entryMode, im
 
         {bonus ? <span className="bonus-tag on-art" title="Hors pourcentage du set">Bonus</span> : null}
         {picked ? <span className="picked-mark"><Icon name="cart" size={14} />{picked > 1 ? ` ${picked}` : ''}</span> : null}
-        {price != null && price > 0 && price < 0.5 ? <span className={`price low ${intl === true ? 'intl' : ''}`}>{String(price.toFixed(2)).replace('.', ',')} €{intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">…</i> : intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</span> : null}
+        {price != null && price > 0 && price < 0.5 ? <span className={`price low ${intl === true ? 'intl' : ''}`}>{String(price.toFixed(2)).replace('.', ',')} €{intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">FR…</i> : intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</span> : null}
         {price != null && price >= 0.5 ? (
           <span className={`price ${price >= 20 ? 'hot' : ''} ${intl === true ? 'intl' : ''}`} title={intl === 'wait' ? 'Recherche du prix FR…' : intl ? 'Pas de prix FR : prix Cardmarket toutes langues' : undefined}>
-            {fmtEurShort(price)}{intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">…</i> : intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}
+            {fmtEurShort(price)}{intl === 'wait' ? <i className="intl-mark wait" aria-label="prix FR en cours de vérification">FR…</i> : intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}
           </span>
         ) : null}
       </div>

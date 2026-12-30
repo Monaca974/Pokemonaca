@@ -84,7 +84,7 @@ export function Lists({ idx, openCard }) {
       <LabelSection title="Mes listes" meta="À la main, ou toutes les cartes d'un Pokémon" cell={cols.length ? fmtInt(cols.length) : null}
         action={creating ? null : <button className="btn small primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Créer une liste</button>}>
         {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
-        {!cols.length && !creating ? <p className="muted small">Aucune liste. Ajoute des cartes depuis leur fiche avec « Listes », ou crée une liste « Ronflex » qui suit toutes les cartes Ronflex.</p> : null}
+        {!cols.length && !creating ? <p className="muted small">Aucune liste. Ajoute des cartes depuis leur fiche avec « Listes », ou crée une liste « Ronflex » qui suit toutes les cartes Ronflex.</p> : null}
         {cols.length ? <div className="sets">{cols.map((c) => <CollectionCard key={c.id} col={c} />)}</div> : null}
       </LabelSection>
 

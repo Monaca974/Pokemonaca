@@ -42,7 +42,7 @@ export function CardImg({ src, alt, label, className = '', eager = false, fallba
         else setFailed(true);
       }} />
   );
-  return en ? <span className="cimg-en">{img}<i className="en-tag" title="Pas d'image française : image de la carte anglaise">image EN</i></span> : img;
+  return en ? <span className="cimg-en">{img}<i className="en-tag" title="Pas d'image française : image de la carte anglaise" aria-label="image de la carte anglaise">EN</i></span> : img;
 }
 
 export function Logo({ src, alt, className = '', fallback }) {

@@ -203,7 +203,7 @@ function Catalog({ tree, catalog, sealed, sp, onOpen, level, arg, mineOnly, onAd
 
   const search = (
     <div className="searchbar small"><Icon name="search" size={18} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit (ETB Dracaufeu, Noctali…)" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un produit (ETB, coffret…)" />
       {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
     </div>
   );

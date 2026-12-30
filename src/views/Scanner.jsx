@@ -557,7 +557,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
       <span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span>
       {flash.graded ? <b className="sg-badge">{GRADER_LABEL[flash.graded.gc] || flash.graded.gc || 'Gradée'} {flash.graded.gn || ''}</b> : null}
       <b className={`sg-badge ${st ? (st.fresh ? 'fresh' : 'have') : 'wait'}`}>{st ? st.text : '…'}{flash.merged ? ` · ${flash.qty} dans la liste` : ''}</b>
-      {!flash.graded ? <span className="sg-price">{price}</span> : null}
+      <span className="sg-price">{price}{flash.graded && f.unit ? ' · carte brute' : ''}</span>
       {flash.maybe ? <span className="sg-check">Boîtier détecté, étiquette illisible</span> : null}
       {flash.alt ? <span className="sg-check">à vérifier</span> : null}
     </span>
@@ -574,7 +574,7 @@ function LastResult({ last, idx }) {
       <span className="muted"> · {idx?.[setOf(last.id)]?.name || ''}</span>
       {last.graded ? <span className="badge-v"> {GRADER_LABEL[last.graded.gc] || last.graded.gc} {last.graded.gn || ''}</span>
         : st ? <span className={`badge-v ${st.fresh ? 'fresh' : 'have'}`}> {st.text}</span> : null}
-      {f.unit && !last.graded ? <span> · {fmtEur(f.unit)} {SRC_TAG[f.src] || ''}</span> : null}
+      {f.unit ? <span> · {fmtEur(f.unit)} {SRC_TAG[f.src] || ''}{last.graded ? ' · carte brute' : ''}</span> : null}
     </span>
   );
 }
@@ -838,11 +838,11 @@ function ScanRow({ it, idx, openCard, onRemove }) {
   useEffect(() => { if (needCheck) setExpanded(true); }, [needCheck]);
   const sid = setOf(it.id), st = idx?.[sid];
   const card = d || { id: it.id, name: it.name, localId: localOf(it.id), s: sid };
-  const status = statusOf(f);
+  const status = statusOf(f, it.graded?.gc ? it.graded : null);
   const setGraded = (on) => { updateScan(it.k, { graded: on ? { gc: '', gk: null, gn: null, gcn: '' } : null, cond: null, maybeGraded: false }); if (on) setMore(true); };
   // versions : toutes si elles tiennent (4 au plus), sinon la choisie et « +N versions »
   const shownVs = allVersions || vs.length <= 4 ? vs : vs.filter((x) => x.key === v?.key);
-  const price = it.graded ? null : f.unit ? (it.qty > 1 ? `${it.qty} × ${fmtEur(f.unit)}` : fmtEur(f.unit)) : '—';
+  const price = f.unit ? (it.qty > 1 ? `${it.qty} × ${fmtEur(f.unit)}` : fmtEur(f.unit)) : '—';
   return (
     <article className={`scan-row ${expanded ? 'open' : ''} ${needCheck ? 'check' : ''} ${it.qty > 1 ? 'multi' : ''}`} data-k={it.k}>
       <button className="scan-thumb" onClick={() => openCard(card, [card])} aria-label={`Ouvrir la fiche de ${it.name}`}>
@@ -856,7 +856,8 @@ function ScanRow({ it, idx, openCard, onRemove }) {
             <span>{st?.name || sid} · {displayNum(sid, localOf(it.id))}{st?.cardCount?.official ? `/${st.cardCount.official}` : ''}</span>
           </span>
           <span className="scan-meta">
-            {it.graded ? <SlabTag g={it.graded} /> : <><b className="price-v">{price}</b>{f.src ? <span className="ptag" title={SRC_TITLE[f.src]}>{SRC_TAG[f.src]}</span> : null}</>}
+            {it.graded ? <SlabTag g={it.graded} /> : null}
+            <b className="price-v">{price}</b>{f.src ? <span className="ptag" title={SRC_TITLE[f.src]}>{SRC_TAG[f.src]}</span> : null}{it.graded && f.unit ? <span className="muted v-now">carte brute</span> : null}
             {status ? <span className={`badge-v ${status.fresh ? 'fresh' : 'have'}`}>{status.text}</span> : null}
             {!expanded && v && vs.length > 1 ? <span className="muted v-now">{shortVariant(v.label)}</span> : null}
             {it.maybeGraded && !it.graded ? <span className="badge-v ask">Gradée ?</span> : null}

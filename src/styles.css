@@ -2120,3 +2120,15 @@ body:has(.net-chip) .page { padding-top: 40px; }
 }
 .srows .smain small { min-height: 1.3em; display: block; }
 .srows .smain strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* « … » prix FR en cours : lisible (contraste AA) */
+.intl-mark.wait { opacity: 1; color: var(--muted); }
+.price .intl-mark.wait { color: inherit; opacity: .85; }
+/* « EN » : coin haut-gauche libre, jamais sur le prix (sous la mention Bonus si elle est là) */
+.tile-art .en-tag, .pocket .en-tag { top: 6px; bottom: auto; left: 6px; }
+.tile-art:has(.bonus-tag) .en-tag { top: 32px; }
+.holo-card .en-tag { top: 10px; bottom: auto; left: 10px; }
+/* « FR… » pendant la vérification : du texte, pas un bouton */
+.intl-mark.wait { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 0 0 3px; font-style: italic; letter-spacing: 0; }
+/* Toast d'annulation : jamais sur le pied de la Saisie rapide ; bouton à 44 px */
+body:has(.quick-foot) .undo-toast { bottom: calc(var(--safe-b) + 92px); }
+.undo-toast button { min-height: 44px; }

@@ -213,11 +213,13 @@ export default function SetView({ id, idx, openCard }) {
   const tipRef = useRef(null);
   const tipSeen = (id) => { try { return JSON.parse(localStorage.getItem(`pm.pref.tip.${id}`) || 'false'); } catch { return false; } };
   const tipNow = (() => {
+    if (tipRef.current === 'none') return null;
     if (tipRef.current && !tipSeen(tipRef.current)) return tipRef.current;
     if (tipRef.current) return null; // fermée : la suivante viendra à la prochaine visite
     if (!info) return null;
+    // choisie une seule fois, à l'ouverture : une astuce qui apparaît plus tard ferait sauter la grille
     const cand = [info.rows.some((r) => r.intl === true) && 'tl', info.bonus && 'bonus', info.rows.some((r) => r.partial) && 'incompletes'].filter(Boolean).find((id) => !tipSeen(id));
-    if (cand) tipRef.current = cand;
+    tipRef.current = cand || 'none';
     return cand || null;
   })();
 

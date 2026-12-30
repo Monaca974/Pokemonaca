@@ -1,6 +1,6 @@
 // Coût d'achat d'un ensemble de cartes : prix FR (ou toutes langues à défaut) × coefficient de l'état choisi.
 import { useState } from 'react';
-import { useApp, getApp, settingsOf } from '../lib/store.js';
+import { useApp, getApp, settingsOf, frChecked } from '../lib/store.js';
 import { unitPrice, priceSource, CONDITIONS, PRICE_FIELDS } from '../lib/value.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
 import { Segmented } from '../ui/bits.jsx';
@@ -78,7 +78,14 @@ export function CostSummary({ res, label = 'Coût estimé' }) {
         {res.intl ? ` · ${fmtInt(res.intl)} toutes langues (${fmtEur(res.intlValue)})` : ''}
         {res.none ? ` · ${fmtInt(res.none)} sans prix` : ''}
       </p>
-      {fr ? <p className="muted small">Relevé des prix FR en cours… {fmtInt(fr.done)} / {fmtInt(fr.total)}</p> : null}
+      {(() => {
+        // progression propre à ce calcul : cartes de la liste dont le prix FR a été vérifié
+        const ids = [...new Set(res.lines.map((l) => l.id))];
+        const left = ids.filter((id) => !frChecked(id)).length;
+        if (fr && left) return <p className="muted small">Prix FR vérifiés : {fmtInt(ids.length - left)} / {fmtInt(ids.length)}</p>;
+        if (!fr && res.intl) return <p className="muted small">{fmtInt(res.intl)} sans prix FR : comptée{res.intl > 1 ? 's' : ''} au prix toutes langues.</p>;
+        return null;
+      })()}
     </div>
   );
 }
