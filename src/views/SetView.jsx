@@ -13,6 +13,7 @@ import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
 import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper, FirstTip } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
+import { toast } from '../lib/toast.js';
 import Binder from './Binder.jsx';
 import InfoTip from '../ui/InfoTip.jsx';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
@@ -82,10 +83,12 @@ export default function SetView({ id, idx, openCard }) {
   const [quick, setQuick] = useState(false);
   const [entering, setEntering] = useState(false); // séance classeur : un toucher sur une carte = +1
   const [lastAdd, setLastAdd] = useState(null);   // dernier ajout de la séance (affiché dans la barre du bas)
+  const stack = useRef([]);                       // ajouts de la séance, pour annuler l'un après l'autre
+  const [sessN, setSessN] = useState(0);
   const [bpage, setBpage] = useState(0), [bpages, setBpages] = useState(1); // séance en vue classeur : page physique
   useEffect(() => {
     document.body.classList.toggle('entry-session', entering);
-    if (!entering) setLastAdd(null);
+    if (!entering) { setLastAdd(null); stack.current = []; setSessN(0); }
     return () => document.body.classList.remove('entry-session');
   }, [entering]);
   const [showOpts, setShowOpts] = useState(false);
@@ -206,9 +209,21 @@ export default function SetView({ id, idx, openCard }) {
   const addOne = (r) => {
     if (!r.d || !r.vars?.length) return;
     const v = (version && r.vars.find((x) => versionCat(x).id === version)) || r.vars[0];
-    clearUndo(); // chaque toucher a son propre Annuler
+    clearUndo(); // la séance gère sa propre pile d'annulations
     addQty(r.d, v, 1);
+    clearUndo();
+    stack.current.push({ d: r.d, v, name: r.c.name });
+    setSessN(stack.current.length);
     setLastAdd({ name: r.c.name, label: v.label, n: getApp().coll.cards[r.c.id]?.q?.[v.key] || 1, t: Date.now() });
+  };
+
+  const undoOne = () => {
+    const x = stack.current.pop();
+    if (!x) return;
+    addQty(x.d, x.v, -1); clearUndo();
+    setSessN(stack.current.length);
+    const prev = stack.current[stack.current.length - 1];
+    setLastAdd({ name: x.name, label: x.v.label, undone: true, more: stack.current.length, t: Date.now(), prev: prev?.name });
   };
 
   const togglePick = (r) => {
@@ -236,15 +251,18 @@ export default function SetView({ id, idx, openCard }) {
 
       {error && (error.offline || navigator.onLine === false) ? (
         <section className="offline-set">
-          <p><b>Ce set n'est pas encore gardé hors ligne.</b> Il le sera au prochain passage en Wi-Fi, comme tous les sets où tu as des cartes.</p>
           {(() => {
-            const mine = Object.entries(cards).filter(([, e]) => e.s === id && qtyOf(e) > 0);
+            const mine = Object.entries(cards).filter(([, e]) => (e.s === id || children.includes(e.s)) && qtyOf(e) > 0);
+            const head = mine.length
+              ? <p><b>Ce set n'est pas encore gardé hors ligne.</b> Il le sera au prochain lancement avec du réseau, comme tous les sets où tu as des cartes.</p>
+              : <p><b>Ce set n'est pas gardé hors ligne</b> : seuls les sets où tu as au moins une carte le sont. Il s'affichera dès que le réseau revient.</p>;
             return mine.length ? (
               <>
+                {head}
                 <h2 className="sec">Tes cartes de ce set ({mine.length})</h2>
                 <div className="tiles">{mine.map(([cid, e]) => { const t = { id: cid, name: e.n, localId: e.l, image: e.img, s: e.s }; return <CardTile key={cid} card={t} entry={e} img={cardImage(t, 'low', idx)} onOpen={() => openCard(t)} />; })}</div>
               </>
-            ) : <p className="muted small">Tu n'as aucune carte de ce set pour l'instant.</p>;
+            ) : head;
           })()}
           <button className="btn ghost small" onClick={reload}><Icon name="refresh" size={16} /> Réessayer</button>
         </section>
@@ -273,7 +291,7 @@ export default function SetView({ id, idx, openCard }) {
                     <VersionOptions list={versions.filter((v) => !baseLabel || v.label !== baseLabel)} />
                   </select>
                 </label>
-                <button className="btn small primary" onClick={() => setEntering(false)}>Terminer</button>
+                <button className="btn small primary" onClick={() => { const n = stack.current.length; setEntering(false); if (n) toast(`Séance terminée : +${n} carte${n > 1 ? 's' : ''} · ${set?.name || 'set'} à ${pctDone(info.owned, info.total)} %`); }}>Terminer</button>
               </div>
             ) : mini ? (
               <div className="sticky-id" aria-hidden="true">
@@ -319,6 +337,7 @@ export default function SetView({ id, idx, openCard }) {
 
           {info.rows.some((r) => r.intl) ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
           {info.bonus ? <FirstTip id="bonus" after={info.rows.some((r) => r.intl) ? 'tl' : undefined}>Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
+          {info.rows.some((r) => r.partial) ? <FirstTip id="incompletes" after={info.bonus ? 'bonus' : info.rows.some((r) => r.intl) ? 'tl' : undefined}><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -385,16 +404,16 @@ export default function SetView({ id, idx, openCard }) {
             <div className="dock-pager">
               <button className="icon-btn" disabled={bpage <= 0} onClick={() => setBpage(bpage - 1)} aria-label="Page précédente"><Icon name="back" size={20} /></button>
               <span><b>Page {bpage + 1} / {bpages}</b>
-                {lastAdd ? (lastAdd.undone ? <small key={lastAdd.t}>{lastAdd.name} retirée</small> : (
-                  <small key={lastAdd.t}>{lastAdd.name} +1 · {lastAdd.n} au total · <button className="link dock-undo" onClick={() => { undoLast(); setLastAdd({ ...lastAdd, undone: true, t: Date.now() }); }}>Annuler</button></small>
+                {lastAdd ? (lastAdd.undone ? <small key={lastAdd.t}>{lastAdd.name} retirée{stack.current.length ? <> · <button className="link dock-undo" onClick={undoOne}>Annuler encore</button></> : null}</small> : (
+                  <small key={lastAdd.t}>{lastAdd.name} +1 · séance +{sessN} · <button className="link dock-undo" onClick={undoOne}>Annuler</button></small>
                 )) : <small>touche une poche : +1</small>}</span>
               <button className="icon-btn" disabled={bpage >= bpages - 1} onClick={() => setBpage(bpage + 1)} aria-label="Page suivante"><Icon name="chevron" size={20} /></button>
             </div>
           ) : entering ? (
             lastAdd ? (
               <>
-                <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}>{lastAdd.undone ? <><b>{lastAdd.name} retirée</b>{lastAdd.label}</> : <><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total</>}</span>
-                <button className="btn small ghost" onClick={() => { undoLast(); setLastAdd({ ...lastAdd, undone: true, t: Date.now() }); }} disabled={lastAdd.undone}><Icon name="back" size={16} /> Annuler</button>
+                <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}>{lastAdd.undone ? <><b>{lastAdd.name} retirée</b>{lastAdd.more ? `encore ${lastAdd.more} à annuler` : lastAdd.label}</> : <><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total · séance +{sessN} · {fmtInt(info?.owned || 0)}/{fmtInt(info?.total || 0)}</>}</span>
+                <button className="btn small ghost" onClick={undoOne} disabled={!stack.current.length}><Icon name="back" size={16} /> Annuler</button>
               </>
             ) : <span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span>
           ) : (
@@ -487,7 +506,7 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
         {found.length ? (
           <div className="quick-preview">
             {found.map((c, i) => (
-              <span key={c.id + i} className="qp"><CardImg src={cardImage(c, 'low', idx)} alt="" label={c.localId} /><small>{c.localId}</small></span>
+              <span key={c.id + i} className="qp"><CardImg src={cardImage(c, 'low', idx)} alt="" label={c.localId} /><small>{c.localId} {c.name}</small><small className={qtyOf(getApp().coll.cards[c.id]) ? 'have-line' : 'muted'}>{qtyOf(getApp().coll.cards[c.id]) ? `✓ ${qtyOf(getApp().coll.cards[c.id])}` : 'manquante'}</small></span>
             ))}
           </div>
         ) : null}

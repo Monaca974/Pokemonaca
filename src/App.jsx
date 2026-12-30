@@ -65,7 +65,7 @@ function NetChip() {
   if (!off && sync.state !== 'error') return null;
   return (
     <button className={`net-chip ${off ? 'off' : 'err'}`} onClick={() => go('reglages')} role="status">
-      <i />{off ? 'Hors ligne · tes ajouts partiront au retour du réseau' : 'Synchro en erreur · nouvel essai en cours'}
+      <i />{off ? (document.body.classList.contains('scan-check') ? 'Hors ligne · réponses d\'après ta collection et tes sets gardés' : 'Hors ligne · tes ajouts partiront au retour du réseau') : 'Synchro en erreur · nouvel essai en cours'}
     </button>
   );
 }

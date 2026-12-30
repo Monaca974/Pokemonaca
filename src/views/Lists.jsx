@@ -85,7 +85,7 @@ export function Lists({ idx, openCard }) {
         action={dupes.length ? <button className="btn ghost small" onClick={() => go('doublons')}><Icon name="binder" size={16} /> Classeur</button> : null}>
         {dupes.length ? (
           <div className="hscroll">{dupes.slice(0, 40).map((d) => (
-            <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
+            <CardTile key={d.id} card={tileOf(d.id, d.e)} entry={d.e} price={d.value / Math.max(1, d.extra)} sub={`+${d.extra} en trop`} img={cardImage(tileOf(d.id, d.e), 'low', idx)} onOpen={openCard} />
           ))}</div>
         ) : <p className="muted small">Aucun doublon.</p>}
       </LabelSection>
@@ -313,7 +313,7 @@ export function CardList({ title, sub, list, idx, openCard, actions }) {
       <div className="tiles">
         {shown.map((r) => (
           <CardTile key={r.c.id} card={r.c} entry={r.e} sub={r.st?.name} img={cardImage(r.c, 'low', idx)}
-            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
+            price={qtyOf(r.e) ? cardValue(r.e, prices[r.c.id], settings).value / qtyOf(r.e) : null} onOpen={(c) => openCard(c, shown.map((x) => x.c))} />
         ))}
       </div>
       {list && !rows.length ? <p className="empty">Aucune carte pour le moment.</p> : null}

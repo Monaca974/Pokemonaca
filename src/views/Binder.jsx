@@ -5,7 +5,7 @@ import { useAsync, usePref } from '../lib/hooks.js';
 import { getSet, cardImage, cached } from '../lib/tcgdex.js';
 import { useApp, setBinderPrefs } from '../lib/store.js';
 import { qtyOf } from '../lib/value.js';
-import { CardImg, Segmented, Sheet } from '../ui/bits.jsx';
+import { CardImg, Segmented, Sheet, FirstTip } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 const SIZES = { 4: 2, 9: 3, 12: 4 };
@@ -137,6 +137,7 @@ export default function Binder({ setId, rows, idx, onOpen, session, page = 0, se
         {promo ? <button className="chip" onClick={() => setPicker(true)}><Icon name="plus" size={14} /> Choisir des promos{prefs.add.length ? ` (${prefs.add.length})` : ''}</button> : null}
       </div>
 
+      {extra?.energy?.length || linkedCount ? <FirstTip id="binderends">Énergies et promos du set sont rangées à la fin du classeur, hors master set. Décoche-les si tu ne les ranges pas.</FirstTip> : null}
       <div className="binder" ref={el} onScroll={onScroll}>
         {pages.map((pg, i) => (
           <div key={i} className={`binder-page cols-${SIZES[size]}`} aria-label={`Page ${i + 1}`}>

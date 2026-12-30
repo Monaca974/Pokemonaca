@@ -1892,7 +1892,24 @@ body:has(.net-chip) .page { padding-top: 40px; }
 .mini-load { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--surface3); overflow: hidden; vertical-align: middle; }
 .mini-load i { display: block; height: 100%; background: var(--muted); transition: width .3s; }
 
-.slab-meta > span + span::before { content: '·'; margin-right: 10px; color: var(--faint); }
+.slab-meta > span { white-space: nowrap; }
+.slab-meta > span:not(:last-child)::after { content: ' ·'; color: var(--faint); }
 .slab-meta { gap: 0 8px; }
 .tile .price.low { opacity: .75; font-weight: 600; }
 .cp-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.cp-band.prev, .cp-band.wait { background: var(--surface2); border: 1px dashed var(--line2); color: var(--muted); flex-wrap: wrap; font-size: 15px; }
+.cp-band.prev b, .cp-band.wait b { color: var(--ink); font-weight: 700; }
+.cp-band.prev small, .cp-band.wait small { margin-left: 0; flex: 1 0 100%; }
+.cp-band.wait small { order: 2; }
+.cp-band.part { background: #fff4dc; border: 2px solid #e0a31a; color: #3a2600; }
+.scan-hint .scan-got.slim { gap: 6px; padding: 6px 14px; }
+.check-panel .slab-tag { justify-self: start; }
+/* Cibles tactiles d'au moins 44 px (un pouce, debout en boutique) */
+.seg.small button { min-height: 44px; }
+.set-page .set-tools > .seg button { min-height: 44px; }
+.info-btn::after { inset: -13px; }
+.link, .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
+.bl-row { min-height: 44px; }
+.hero .link, .hero button.link { min-height: 44px; }
+@media (pointer: coarse) { .kbd-hint { display: none !important; } }
+.qp small { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }

@@ -4,7 +4,7 @@ import { useApp, getApp, settingsOf, addQty, saveCopy, snapshotCards, restoreCar
 import { useAsync, usePref, go } from '../lib/hooks.js';
 import { getCard, cardImage } from '../lib/tcgdex.js';
 import { variantsOf } from '../lib/variants.js';
-import { compactPrice, unitPrice, priceSource, qtyOf, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES } from '../lib/value.js';
+import { compactPrice, unitPrice, priceSource, qtyOf, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo } from '../lib/value.js';
 import { displayNum } from '../lib/order.js';
 import { fmtEur, fmtInt, norm } from '../lib/format.js';
 import { useScanList, pushScan, updateScan, removeScan, clearScans, switchScan, restoreScans, replaceScans, findSlab, pushUnknown, setScanCard, dropRecentUnknown } from '../lib/scanList.js';
@@ -221,7 +221,9 @@ export default function Scanner({ idx, openCard }) {
   const videoRef = useRef(null), guideRef = useRef(null);
   const [mode, setMode] = usePref('scanMode', 'card');
   const modeRef = useRef(mode); modeRef.current = mode;
+  useEffect(() => { document.body.classList.toggle('scan-check', mode === 'check'); return () => document.body.classList.remove('scan-check'); }, [mode]);
   const pendingUnknown = useRef(null);
+  const stillUnknown = useRef(null);
   const [subOn, setSubOn] = useState(true); // rappel du mode, le temps de le lire
   useEffect(() => { setSubOn(true); const t = setTimeout(() => setSubOn(false), 3500); return () => clearTimeout(t); }, [mode]);
   const [sound, setSound] = useState(soundOn);
@@ -273,12 +275,20 @@ export default function Scanner({ idx, openCard }) {
     const pick = pool[0];
     const alt = pool.slice(1).filter((g) => pick.s - g.s < 0.08);
     clearTimeout(pendingUnknown.current); pendingUnknown.current = null;
-    dropRecentUnknown(); // la carte « non reconnue » d'il y a quelques secondes, c'était elle
+    // la carte « non reconnue » encore devant la caméra il y a un instant, c'était elle
+    if (stillUnknown.current && Date.now() - stillUnknown.current.at < 12000) removeScan(stillUnknown.current.k);
+    stillUnknown.current = null;
     // Vérifier : réponse à « je l'ai ? », rien n'entre dans la liste
     if (modeRef.current === 'check') {
       beep(); haptic();
       const info = { id: pick.id, name: pick.name, alt: alt.length, check: true, t: Date.now() };
       setFlash(info); setLast(info);
+      const q0 = m?.quad || m?.used;
+      if (q0 && frameCanvas) readSlabLabel(frameCanvas, q0).then((g) => {
+        if (!g?.gc) return;
+        setFlash((f) => (f && f.t === info.t ? { ...f, graded: g } : f));
+        setLast((l) => (l && l.t === info.t ? { ...l, graded: g } : l));
+      }).catch(() => {});
       return;
     }
     // même carte revenue tout de suite : on ne compte pas un 2e exemplaire sans le demander
@@ -320,7 +330,8 @@ export default function Scanner({ idx, openCard }) {
     const go = () => {
       pendingUnknown.current = null;
       if (modeRef.current === 'check') { if (stillThere) setFlash({ unknown: true, t: Date.now() }); return; }
-      pushUnknown(thumb);
+      const u = pushUnknown(thumb);
+      stillUnknown.current = stillThere ? { k: u.k, at: Date.now() } : null;
       if (stillThere) setFlash({ unknown: true, listed: true, t: Date.now() });
     };
     clearTimeout(pendingUnknown.current);
@@ -428,7 +439,7 @@ export default function Scanner({ idx, openCard }) {
         ) : null}
       </div>
       {mode === 'check'
-        ? <CheckPanel modes={modes} last={last?.check ? last : null} stale={!flash || flash.id !== last?.id} idx={idx} openCard={openCard} onSearch={() => setSearch({ check: true })}
+        ? <CheckPanel modes={modes} last={last?.check ? last : null} stale={!flash || flash.id !== last?.id} reading={!!live.quad && (!flash || flash.id !== last?.id)} idx={idx} openCard={openCard} onSearch={() => setSearch({ check: true })}
           onAdd={(l) => { pushScan({ id: l.id, name: l.name }); say(`${l.name} mise dans la liste à valider`); }} />
         : <Tray modes={modes} items={items} idx={idx} openCard={openCard} open={open} setOpen={setOpen} flashKey={flash?.t} say={say} last={last?.check ? null : last}
           onSearch={(k) => setSearch({ k })} />}
@@ -466,11 +477,19 @@ function useSteady(value, ms, immediate) {
 }
 
 /** Possession, dite comme une réponse : « Tu l'as ✓2 », « Pas dans ta collection »… */
-function ownLine(f) {
-  if (f.offline) return f.ownedAll ? { text: `Tu l'as ✓${f.ownedAll}`, have: true } : { text: 'Pas dans ta collection', have: false };
+function ownLine(f, graded) {
+  // boîtier gradé : la question est « ce boîtier-là », pas seulement la carte
+  if (graded?.gc && (f.d || f.offline)) {
+    const lab = `${GRADER_LABEL[graded.gc] || graded.gc} ${graded.gn || ''}`.trim();
+    const same = (f.entry?.c || []).filter((c) => c.gc === graded.gc && (!graded.gn || (String(c.gn) === String(graded.gn) || String(gradeInfo(c).k) === String(graded.gk || graded.gn))));
+    if (same.length) return { text: `Tu l'as en ${lab} · ${same.length} ex.`, have: true };
+    if (f.ownedAll) return { text: `Tu l'as en brut · pas en ${lab}`, have: false, part: true };
+    return { text: 'Pas dans ta collection', have: false };
+  }
+  if (f.offline) return f.ownedAll ? { text: `Tu l'as · ${f.ownedAll} ex.`, have: true } : { text: 'Pas dans ta collection', have: false };
   if (!f.d) return null;
-  if (f.ownedV) return { text: `Tu l'as ✓${f.ownedV}${f.ownedAll > f.ownedV ? ` (+${f.ownedAll - f.ownedV} autre version)` : ''}`, have: true };
-  if (f.ownedAll) return { text: `Autre version ✓${f.ownedAll}, pas celle-ci`, have: false };
+  if (f.ownedV) return { text: `Tu l'as · ${f.ownedV} ex.${f.ownedAll > f.ownedV ? ` (+${f.ownedAll - f.ownedV} autre version)` : ''}`, have: true };
+  if (f.ownedAll) return { text: `Autre version · ${f.ownedAll} ex., pas celle-ci`, have: false, part: true };
   return { text: 'Pas dans ta collection', have: false };
 }
 
@@ -498,7 +517,8 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
   }
   const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}` : f.d ? 'sans prix' : f.offline ? 'prix indisponible hors ligne' : '…';
   if (flash.check) {
-    const o = ownLine(f);
+    const o = ownLine(f, flash.graded);
+    if (o) return <span className={`scan-got check slim ${o.have ? 'owned' : ''}`}><Icon name={o.have ? 'check' : 'scan'} size={16} /><span className="sg-name">{flash.name}</span><span className="sg-set">{idx?.[setOf(flash.id)]?.name || ''}</span></span>;
     return (
       <span className={`scan-got check ${o?.have ? 'owned' : ''}`}>
         <span className="sg-name">{flash.name}</span>
@@ -540,11 +560,11 @@ function LastResult({ last, idx }) {
 }
 
 /** Mode Vérifier : la dernière carte vue, en grand, avec sa fiche à portée de pouce. Rien n'entre dans la liste. */
-function CheckPanel({ modes, last, stale, idx, openCard, onSearch }) {
+function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
   const [, tick] = useState(0);
   useEffect(() => { if (!stale) return undefined; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [stale]);
   const f = useCardFacts(last?.id || null, null);
-  const o = last ? ownLine(f) : null;
+  const o = last ? ownLine(f, last.graded) : null;
   const sid = last ? setOf(last.id) : null;
   const card = last ? (f.d || { id: last.id, name: last.name, localId: localOf(last.id), s: sid }) : null;
   const wl = useApp((s) => (last ? s.coll.lists[`wish:${last.id}`] : null));
@@ -554,19 +574,25 @@ function CheckPanel({ modes, last, stale, idx, openCard, onSearch }) {
       {modes}
       <div className="cp-main">
       {last ? (<div className="cp-body">
-        <div className={`cp-band ${o ? (o.have ? 'have' : 'miss') : 'wait'} ${stale ? 'stale' : ''}`} role="status">
-          {o ? (o.have ? <Icon name="check" size={20} /> : <Icon name="close" size={18} />) : null}
-          <b>{o ? o.text : 'Lecture…'}</b>{f.offline ? <small>hors ligne · d'après ta collection</small> : null}
-        </div>
+        {reading ? (
+          <div className="cp-band wait" role="status"><b>Lecture…</b><small>Précédente : {last.name}{o ? ` — ${o.have ? 'tu l\'as' : o.part ? 'en brut seulement' : 'pas à toi'}` : ''}</small></div>
+        ) : stale ? (
+          <div className="cp-band prev" role="status"><small>Carte précédente · il y a {Math.max(1, Math.round((Date.now() - last.t) / 1000))} s</small><b>{o ? o.text : '…'}</b></div>
+        ) : (
+          <div className={`cp-band ${o ? (o.have ? 'have' : o.part ? 'part' : 'miss') : 'wait'}`} role="status">
+            {o ? (o.have ? <Icon name="check" size={20} /> : <Icon name="close" size={18} />) : null}
+            <b>{o ? o.text : 'Lecture…'}</b>{f.offline ? <small>hors ligne · d'après ta collection</small> : null}
+          </div>
+        )}
         <div className={`cp-row ${stale ? 'stale' : ''}`}>
           <button className="scan-thumb" onClick={() => openCard(card, [card])} aria-label={`Ouvrir la fiche de ${last.name}`}>
             <CardImg src={cardImage(card, 'low', idx)} alt="" label={card.localId} />
           </button>
           <div className="cp-info">
-            {stale ? <small className="cp-prev">Carte précédente · il y a {Math.max(1, Math.round((Date.now() - last.t) / 1000))} s</small> : null}
             <strong>{last.name}</strong>
             <small className="muted">{idx?.[sid]?.name || ''} · {displayNum(sid, localOf(last.id))}</small>
-            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
+            {last.graded?.gc ? <SlabTag g={last.graded} /> : null}
+            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{last.graded?.gc ? ' · prix carte brute' : f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
           </div>
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>
@@ -724,11 +750,12 @@ function Tray({ modes, items, idx, openCard, open, setOpen, flashKey, say, onSea
         <>
           {real.length > 1 ? (
             <div className="tray-bulk">
-              <small className="muted">Pour toutes :</small>
-              <button className="chip" onClick={() => forAll({ bp: '' }, 'Toutes en booster')}>Booster</button>
-              <button className="chip" onClick={() => forAll({ bp: '0' }, 'Toutes gratuites')}>Gratuites</button>
-              <button className="chip" onClick={() => forAll({ cond: 'NM' }, 'Toutes en Near Mint')}>Near Mint</button>
-              <button className="chip" onClick={() => forAll({ cond: 'GD' }, 'Toutes en Good')}>Good</button>
+              <small className="muted">Toutes · origine</small>
+              <button className="chip" onClick={() => forAll({ bp: '' }, 'Toutes : booster')}>Booster</button>
+              <button className="chip" onClick={() => forAll({ bp: '0' }, 'Toutes : gratuites')}>Gratuite</button>
+              <small className="muted">· état</small>
+              <button className="chip" onClick={() => forAll({ cond: 'NM' }, 'Toutes : Near Mint')}>NM</button>
+              <button className="chip" onClick={() => forAll({ cond: 'GD' }, 'Toutes : Good')}>Good</button>
             </div>
           ) : null}
           <div className="tray-list" ref={listRef}>

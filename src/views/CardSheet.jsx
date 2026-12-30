@@ -219,8 +219,8 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
           </p>
           <div className="owned-sum">
-            {total ? <div><small>Possédées</small><strong>{total}</strong></div> : <PriceStat pe={pe} variants={baseVariants} settings={settings} />}
-            {total ? <div><small>Valeur · {PRICE_FIELDS[settings.priceField].short.toLowerCase()}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas dans ta collection</strong></div>}
+            <PriceStat pe={pe} variants={baseVariants} settings={settings} />
+            {total ? <div className="span2"><small>Tes {total} exemplaire{total > 1 ? 's' : ''} valent</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>

@@ -50,8 +50,11 @@ export function Settings() {
           <span><strong>Ajuster la valeur selon l'état</strong><small>S'applique aux exemplaires pour lesquels tu as renseigné un état. Sans état, la carte est comptée Near Mint.</small></span>
         </label>
         <div className="coefs">
-          {CONDITIONS.map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}
+          {CONDITIONS.filter((c) => ['M', 'NM', 'EX', 'GD'].includes(c.k)).map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}
         </div>
+        <details className="more-help"><summary className="small">Autres états (sous Good)</summary>
+          <div className="coefs">{CONDITIONS.filter((c) => !['M', 'NM', 'EX', 'GD'].includes(c.k)).map((c) => <span key={c.k}><b>{c.k}</b> {Math.round(c.coef * 100)} %</span>)}</div>
+        </details>
       </LabelSection>
 
       <LabelSection title="Synchronisation" meta="Entre l'iPhone et l'ordinateur" cell={sync.state === 'syncing' ? '…' : sync.state === 'offline' ? 'Hors ligne' : sync.state === 'error' ? 'Erreur' : 'OK'} cellSub={sync.state === 'ok' || !sync.state ? ago(sync.at) : null}>
@@ -69,6 +72,8 @@ export function Settings() {
           </button>
         </div>
       </LabelSection>
+
+      <LabelSection title="Hors ligne" meta="Sets où tu as des cartes, gardés une fois par jour" cell={(() => { const t = +localStorage.getItem('pm.offline.at') || 0; return t ? ago(t) : '—'; })()} cellSub="mis à jour" />
 
       <LabelSection title="Aide" meta="Les explications courtes montrées une seule fois">
         <p className="small"><b>TL</b> : pas de prix FR, prix Cardmarket toutes langues. Sans mention : prix FR. <b>FR estimé</b> : prix FR de la carte ajusté pour cette version. <b>Bonus</b> : cartes hors %, hors master set.</p>

@@ -110,7 +110,7 @@ export default function Collection({ idx, openCard }) {
 
   return (
     <div className="page collection-page">
-      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Mes cartes" meta={<><span>{fmtInt(shown.length)} carte{shown.length > 1 ? 's' : ''} différente{shown.length > 1 ? 's' : ''}</span><span>valeur {money(total)}</span></>} cell={fmtInt(shown.length)} cellSub="cartes" />
+      <PageSlab back={{ onClick: () => go('collection'), label: 'Retour à Collection' }} title="Mes cartes" meta={<><span>valeur {money(total)}</span><span>par extension ou en grille</span></>} cell={fmtInt(shown.length)} cellSub="différentes" />
 
       <label className="searchbar">
         <Icon name="search" />
@@ -159,7 +159,7 @@ export default function Collection({ idx, openCard }) {
           </div>
           {open ? (
             <div className="tiles">
-              {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
+              {g.rows.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value / Math.max(1, qtyOf(r.e))} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
             </div>
           ) : null}
           {open && g.st ? (
@@ -173,7 +173,7 @@ export default function Collection({ idx, openCard }) {
         );
       }) : (
         <div className="tiles">
-          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
+          {flat.map((r) => <CardTile key={r.id} card={r.t} entry={r.e} price={r.value / Math.max(1, qtyOf(r.e))} sub={idx?.[r.e.s]?.name} img={cardImage(r.c, 'low', idx)} partial={!!r.partial} versions={r.versions} onOpen={() => openCard(r.c, allRefs)} />)}
         </div>
       )}
     </div>

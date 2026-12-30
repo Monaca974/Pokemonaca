@@ -114,7 +114,7 @@ export default function Dashboard({ idx, openCard }) {
           <section>
             <h2 className="sec">Mes cartes les plus précieuses</h2>
             <HScroll>
-              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
+              {d.top.map((o) => <CardTile key={o.id} card={tileOf(o)} entry={o.e} price={o.value / Math.max(1, qtyOf(o.e))} intl={o.intl} sub={idx?.[o.e.s]?.name} img={cardImage(tileOf(o), 'low', idx)} onOpen={openCard} />)}
             </HScroll>
           </section>
           <Variations coll={coll} prices={prices} settings={settings} idx={idx} openCard={openCard} />

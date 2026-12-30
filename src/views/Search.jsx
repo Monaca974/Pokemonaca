@@ -132,7 +132,7 @@ export default function Search({ idx, openCard, initial = '' }) {
       <div className="tiles">
         {results.map((r) => (
           <CardTile key={r.c.id} card={r.c} entry={cards[r.c.id]} sub={r.st?.name || r.c.name} img={cardImage(r.c, 'low', idx)}
-            price={scope === 'owned' ? r.value : null} onOpen={(c) => openCard(c, results.map((x) => x.c))} />
+            price={scope === 'owned' ? r.value / Math.max(1, qtyOf(cards[r.c.id])) : null} onOpen={(c) => openCard(c, results.map((x) => x.c))} />
         ))}
       </div>
     </div>
