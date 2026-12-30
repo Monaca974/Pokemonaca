@@ -115,7 +115,7 @@ function Main() {
   else if (page === 'doublons') view = <Duplicates idx={idx} openCard={openCard} />;
   else if (page === 'etrangeres') view = <Foreign idx={idx} openCard={openCard} />;
   else if (page === 'gradees') view = <Graded idx={idx} openCard={openCard} />;
-  else if (page === 'reglages') view = <Settings />;
+  else if (page === 'reglages') view = <Settings idx={idx} />;
   else if (page === 'bilan') view = <Bilan idx={idx} openCard={openCard} />;
   else if (page === 'stats') view = <Dashboard idx={idx} openCard={openCard} />;
   else if (page === 'mescartes') view = <Collection idx={idx} openCard={openCard} />;

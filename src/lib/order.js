@@ -32,7 +32,14 @@ export function cmpOrder(a, b) {
 }
 
 /** Numéro affiché (avec préfixe pour un sous-ensemble intégré, ex. « CC 004 »). */
-export const displayNum = (setId, localId) => (PREFIX[setId] ? `${PREFIX[setId]} ${localId}` : localId);
+export const displayNum = (setId, localId) => {
+  const p = PREFIX[setId];
+  if (!p) return localId;
+  const l = String(localId ?? '');
+  // déjà préfixé par la source (« CC002 ») : on remet seulement l'espace, jamais « CC CC002 »
+  const m = l.match(new RegExp(`^${p}\\s?(.*)$`, 'i'));
+  return m ? `${p} ${m[1]}` : `${p} ${l}`;
+};
 
 const FIRST_ED = /(^|-)1re-edition(-|$)/;
 

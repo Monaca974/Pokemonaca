@@ -30,7 +30,8 @@ export function CardImg({ src, alt, label, className = '', eager = false, fallba
       </div>
     );
   }
-  const en = !!src && cur !== src && cur === englishFallback(src); // image de la carte anglaise (pas d'image FR)
+  // image de la carte anglaise (pas d'image FR) : repli après erreur, ou source anglaise d'emblée
+  const en = !!cur && ((!!src && cur !== src && cur === englishFallback(src)) || /pokemontcg\.io|scrydex\.com|tcgdex\.net\/en\//.test(cur));
   const img = (
     <img className={`cimg ${className}`} src={cur} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
       onError={() => {
@@ -170,7 +171,7 @@ export function EyeToggle({ className = '' }) {
   const [hidden, setHidden] = usePref('hideValue', true);
   return (
     <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} title={hidden ? 'Montants masqués : touche pour les afficher' : 'Touche pour masquer les montants'} aria-pressed={hidden}>
-      <Icon name={hidden ? 'eye' : 'eyeoff'} size={20} />
+      <Icon name={hidden ? 'eye' : 'eyeoff'} size={20} /><small>{hidden ? 'Afficher' : 'Masquer'}</small>
     </button>
   );
 }

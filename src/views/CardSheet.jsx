@@ -163,16 +163,17 @@ function Carousel({ list, pos, cardRef, idx, onGo, ord }) {
 }
 
 /** Carte pas encore possédée : la question en boutique est « combien ? », pas « combien elle me rapporte ». */
-function PriceStat({ pe, variants, settings, mine }) {
+function PriceStat({ pe, variants, settings, mine, focus }) {
   const ps = variants.map((v) => ({ v, u: unitPrice(pe, v.key, v.type, settings.priceField) })).filter((x) => x.u != null);
   if (!ps.length) return <div><small>Prix</small><strong className="muted">—</strong></div>;
-  const base = ps.find((x) => x.v.key === variants[0]?.key) || ps[0];
+  // la version que tu as (s'il n'y en a qu'une), sinon la version principale
+  const base = (focus && ps.find((x) => x.v.key === focus)) || ps.find((x) => x.v.key === variants[0]?.key) || ps[0];
   const src = priceSource(pe, base.v.key, base.v.type, settings.priceField);
   const lo = Math.min(...ps.map((x) => x.u)), hi = Math.max(...ps.map((x) => x.u));
   return (
     <div className="span2 price-stat">
       <small>Prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} · {base.v.label.toLowerCase()}</small>
-      <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? 'TL' : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
+      <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? (firstEdEstimated(pe, base.v.key) ? 'TL estimé' : 'TL') : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
       {mine ? <small className="muted">C'est la valeur de ton exemplaire</small> : null}
       {ps.length > 1 && hi > lo ? <small className="muted">{ps.length} versions, de {fmtEur(lo)} à {fmtEur(hi)}</small> : null}
     </div>
@@ -206,8 +207,11 @@ function CardBody({ card, entry, idx, carousel, stale }) {
   const val = entry ? cardValue(entry, pe, settings) : null;
   const total = Object.values(entry?.q || {}).reduce((s, n) => s + n, 0);
   // un seul exemplaire, de la version principale, sans ajustement d'état : sa valeur EST le prix affiché, pas besoin de la répéter
-  const baseU = baseVariants[0] ? unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) : null;
-  const sameAsBase = total === 1 && baseU != null && val && Math.abs((val.value || 0) - baseU) < 0.005 && (entry?.q?.[baseVariants[0].key] || 0) === 1;
+  const heldKeys = Object.keys(entry?.q || {}).filter((k) => entry.q[k] > 0);
+  const focus = heldKeys.length === 1 ? heldKeys[0] : null;
+  const fv = baseVariants.find((v) => v.key === (focus || baseVariants[0]?.key));
+  const baseU = fv ? unitPrice(pe, fv.key, fv.type, settings.priceField) : null;
+  const sameAsBase = total === 1 && baseU != null && val && Math.abs((val.value || 0) - baseU) < 0.005;
   const setName = card.set?.name || idx?.[card.set?.id]?.name;
   const official = card.set?.cardCount?.official;
   const { data: enName } = useAsync(() => (card.lang === 'en' ? card.name : getEnName(card.id)), [card.id]);
@@ -223,7 +227,7 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
           </p>
           <div className="owned-sum">
-            <PriceStat pe={pe} variants={baseVariants} settings={settings} mine={sameAsBase} />
+            <PriceStat pe={pe} variants={baseVariants} settings={settings} mine={sameAsBase} focus={focus} />
             {total && !sameAsBase ? <div className="span2"><small>{total > 1 ? `Tes ${total} exemplaires valent` : 'Ton exemplaire vaut'}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>

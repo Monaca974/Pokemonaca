@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAsync, go, money } from '../lib/hooks.js';
-import { getAllCards, cardImage, extraCards } from '../lib/tcgdex.js';
+import { getAllCards, cardImage, extraCards, getCard } from '../lib/tcgdex.js';
 import { setIdOf } from '../lib/tcgdexCore.js';
 import {
   useApp, settingsOf, setWishTarget, setWish, createCollection, updateCollection, setForSale, toggleInCollection,
@@ -14,6 +14,7 @@ import { fmtEur, fmtInt, norm, cmpLocal, pctDone, pctLabel } from '../lib/format
 import { Progress, Segmented, Spinner, ErrorBox, CardImg, Stepper, LabelSection, PageSlab } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import { useResultPrices } from './Home.jsx';
+import { variantsOf } from '../lib/variants.js';
 import { displayNum } from '../lib/order.js';
 import { useCardIndex, searchIndex } from './Search.jsx';
 import Icon from '../ui/icons.jsx';
@@ -80,7 +81,7 @@ export function Lists({ idx, openCard }) {
     <div className="page lists">
       <PageSlab title="Listes" meta={<><span>Ce que je cherche</span><span>ce que j'ai en trop</span></>} cell={fmtInt(wishes.length)} cellSub="à trouver" />
 
-      <LabelSection title="Mes listes" meta="À la main, ou toutes les cartes d'un Pokémon" cell={fmtInt(cols.length)}
+      <LabelSection title="Mes listes" meta="À la main, ou toutes les cartes d'un Pokémon" cell={cols.length ? fmtInt(cols.length) : null}
         action={creating ? null : <button className="btn small primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Créer une liste</button>}>
         {creating ? <NewCollection onDone={(id) => { setCreating(false); if (id) go('liste', id); }} /> : null}
         {!cols.length && !creating ? <p className="muted small">Aucune liste. Ajoute des cartes depuis leur fiche avec « Listes », ou crée une liste « Ronflex » qui suit toutes les cartes Ronflex.</p> : null}
@@ -98,7 +99,7 @@ export function Lists({ idx, openCard }) {
         ) : <p className="muted small">Aucun doublon.</p>}
       </LabelSection>
 
-      <LabelSection title="À vendre ou échanger" meta={forSale.length ? `valeur ${money(forSale.reduce((s, d) => s + d.value, 0))}` : 'Bouton « À vendre » sur la fiche d\'une carte'} cell={fmtInt(forSale.length)} cellSub={forSale.length > 1 ? 'cartes' : 'carte'}>
+      <LabelSection title="À vendre ou échanger" meta={forSale.length ? `valeur ${money(forSale.reduce((s, d) => s + d.value, 0))}` : 'Bouton « À vendre » sur la fiche d\'une carte'} cell={forSale.length ? fmtInt(forSale.length) : null} cellSub={forSale.length > 1 ? 'cartes' : 'carte'}>
         {forSale.length ? (
           <ul className="rows">{forSale.map((d) => (
             <li key={d.id}>
@@ -235,14 +236,16 @@ function Wishlist({ wishes, prices, settings, prefs, setPrefs, idx, openCard }) 
   }).sort((a, b) => (b.hit - a.hit) || ((b.p || 0) - (a.p || 0)));
   const tile = (w) => ({ id: w.id, name: w.n, localId: w.l, image: w.img, s: w.s });
   return (
-    <LabelSection title="Wishlist" meta="Prix cible : la carte passe en vert quand elle descend dessous" cell={fmtInt(rows.length)} cellSub={rows.length > 1 ? 'cartes' : 'carte'}>
+    <LabelSection title="Wishlist" meta="Prix cible : la carte passe en vert quand elle descend dessous" cell={rows.length ? fmtInt(rows.length) : null} cellSub={rows.length > 1 ? 'cartes' : 'carte'}>
       {rows.length ? (() => {
         const all = costOf(wishes.map((w) => ({ id: w.id, vk: w.vk, vt: w.vt || 'normal' })), prices, prefs);
         return <p className="wish-total small">Tout acheter : <strong className="gold">{fmtEur(all.total)}</strong>
           <span className="muted"> · {CONDITION_LABEL[prefs.cond] || prefs.cond}, {PRICE_FIELDS[prefs.field].short}{all.intl ? ` · ${all.intl} TL` : ''}{all.none ? ` · ${all.none} sans prix` : ''}</span></p>;
       })() : null}
       {rows.length ? <details className="cost-prefs"><summary className="muted small">État et prix utilisés pour le total</summary><CostControls prefs={prefs} onChange={setPrefs} /></details> : null}
-      {!rows.length ? <p className="muted small">Wishlist vide. Bouton « Wishlist » dans la fiche d'une carte.</p> : (
+      <ListAdder idx={idx} ids={new Set(wishes.map((w) => w.id))} empty="Wishlist vide. Cherche une carte pour l'ajouter, ou bouton « Wishlist » sur sa fiche."
+        onToggle={async (r, on) => { const d = await getCard(r.c.id).catch(() => null); if (d) setWish(d, variantsOf(d)[0], !on); }} />
+      {!rows.length ? null : (
         <ul className="rows">
           {rows.map(({ w, p, hit }) => (
             <li key={w.id} className={hit ? 'hit' : ''}>
@@ -300,7 +303,7 @@ export function CardList({ title, sub, list, idx, openCard, actions, adder }) {
   const rp = useResultPrices(missingRows);
   return (
     <div className="page">
-      <PageSlab back={{ onClick: () => go('listes'), label: 'Retour aux listes' }} title={title} meta={sub || null} cell={list ? `${fmtInt(owned.length)}/${fmtInt(rows.length)}` : null} cellSub={list ? 'cartes' : null} />
+      <PageSlab back={{ onClick: () => go('listes'), label: 'Retour aux listes' }} title={title} meta={sub || null} />
       {adder}
       {list && !list.length && adder ? null : list ? (
         <section className="set-stats">
@@ -368,24 +371,25 @@ export function CollectionView({ id, idx, openCard }) {
 }
 
 /** Ajouter des cartes à une liste sans passer par chaque fiche : chercher, toucher pour ajouter ou retirer. */
-function ListAdder({ col, idx }) {
+function ListAdder({ col, idx, ids, onToggle, empty }) {
   const [q, setQ] = useState('');
   const { index } = useCardIndex(idx, true);
   const res = useMemo(() => (q.trim().length >= 2 ? searchIndex(index, q, 24) : []), [index, q]);
-  const inList = new Set((col.cards || []).map((c) => c.id));
+  const inList = ids || new Set((col?.cards || []).map((c) => c.id));
+  const toggle = onToggle || ((r) => toggleInCollection(col.id, { ...r.c, s: r.st?.id }));
   return (
     <section className="list-adder">
       <label className="searchbar"><Icon name="search" size={18} />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ajouter des cartes : nom, numéro, set" aria-label="Chercher une carte à ajouter à la liste" enterKeyHint="search" />
       </label>
-      {!col.cards?.length && !q ? <p className="muted small">Liste vide. Cherche une carte puis touche-la pour l'ajouter ; retouche pour la retirer.</p> : null}
+      {!inList.size && !q ? <p className="muted small">{empty || 'Liste vide. Cherche une carte puis touche-la pour l\'ajouter ; retouche pour la retirer.'}</p> : null}
       {res.length ? (
         <ul className="adder-res">
           {res.map((r) => {
             const on = inList.has(r.c.id);
             return (
               <li key={r.c.id}>
-                <button className={`adder-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleInCollection(col.id, { ...r.c, s: r.st?.id })}>
+                <button className={`adder-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggle(r, on)}>
                   <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
                   <span className="row-main"><strong>{r.c.name}</strong><small className="muted">{r.st?.name} · {displayNum(r.st?.id, r.c.localId)}</small></span>
                   <span className={`adder-mark ${on ? 'on' : ''}`}>{on ? <><Icon name="check" size={16} /> Dans la liste</> : <><Icon name="plus" size={16} /> Ajouter</>}</span>

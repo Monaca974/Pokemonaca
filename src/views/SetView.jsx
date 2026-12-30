@@ -67,8 +67,10 @@ export function vAbbr(v) {
 export default function SetView({ id, idx, openCard }) {
   const children = idx?.[id]?.children || [];
   const { data: groups, error, loading, reload } = useAsync(async () => {
-    const all = await Promise.all([id, ...children].map((sid) => getSet(sid)));
-    return all.filter(Boolean);
+    // le set principal est indispensable ; un sous-set manquant (hors ligne) n'empêche pas d'afficher le reste
+    const [main, ...subs] = await Promise.allSettled([id, ...children].map((sid) => getSet(sid)));
+    if (main.status === 'rejected') throw main.reason;
+    return [main.value, ...subs.filter((r) => r.status === 'fulfilled').map((r) => r.value)].filter(Boolean);
   }, [id, children.join(',')]);
   const set = groups?.[0] || null;
   const allCards = useMemo(() => (groups || []).flatMap((g) => g.cards.map((c) => ({ ...c, g: g.id }))), [groups]);
@@ -332,10 +334,10 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><RevealMoney v={info.value} /></p>
-              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted mini-load-txt">{fmtInt(info.rows.filter((r) => r.vars).length)}/{fmtInt(info.rows.length)} cartes lues</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted mini-load-txt">Calcul… {fmtInt(info.rows.filter((r) => r.vars).length)}/{fmtInt(info.rows.length)}</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
-              <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="cart" size={16} /> Compléter</button>
+              <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="target" size={16} /> Compléter</button>
             </div>
           </section>
 
@@ -392,7 +394,7 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
-          {frJob && frJob.total > 12 && info.rows.some((r) => r.intl === 'wait') ? <p className="fr-prog" role="status">Prix FR : {fmtInt(frJob.done)}/{fmtInt(frJob.total)}</p> : null}
+          {!entering && frJob && frJob.total > 12 && info.rows.some((r) => r.intl === 'wait') ? <p className="fr-prog" role="status">Prix FR en cours · {fmtInt(info.rows.filter((r) => r.intl === 'wait').length)} restants</p> : null}
           {tipNow === 'tl' ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
           {tipNow === 'bonus' ? <FirstTip id="bonus">Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
           {tipNow === 'incompletes' ? <FirstTip id="incompletes"><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
@@ -459,14 +461,19 @@ export default function SetView({ id, idx, openCard }) {
       {info && !quick ? (
         <div className={`set-dock ${entering ? 'entering' : ''} ${dockAway && !entering ? 'away' : ''}`}>
           {entering && view === 'binder' ? (
-            <div className="dock-pager">
-              <button className="icon-btn" disabled={bpage <= 0} onClick={() => setBpage(bpage - 1)} aria-label="Page précédente"><Icon name="back" size={20} /></button>
-              <span><b>Page {bpage + 1} / {bpages}</b>
-                {lastAdd ? (lastAdd.undone ? <small key={lastAdd.t}>{lastAdd.name} retirée{stack.current.length ? <> · <button className="link dock-undo" onClick={undoOne}>Annuler encore</button></> : null}</small> : (
-                  <small key={lastAdd.t}>{lastAdd.name} +1 · séance +{sessN} · <button className="link dock-undo" onClick={undoOne}>Annuler</button></small>
-                )) : <small>touche une poche : +1</small>}</span>
-              <button className="icon-btn" disabled={bpage >= bpages - 1} onClick={() => setBpage(bpage + 1)} aria-label="Page suivante"><Icon name="chevron" size={20} /></button>
-              <button className="btn small primary dock-end" onClick={finishSession}>{sessN ? 'Terminer' : 'Fermer'}</button>
+            <div className="dock-bin">
+              {/* ligne 1 : le dernier ajout et son Annuler (vrai bouton, jamais coupé) */}
+              <div className="dock-bin-msg" role="status" aria-live="polite">
+                {lastAdd ? <span key={lastAdd.t}>{lastAdd.undone ? <>{lastAdd.name} retirée</> : <><b>{lastAdd.name} +1</b> · séance +{sessN}</>}</span> : <span>Touche une poche : +1</span>}
+                {stack.current.length ? <button className="btn small ghost" onClick={undoOne}><Icon name="back" size={16} /> Annuler</button> : null}
+              </div>
+              {/* ligne 2 : les pages et la fin de séance */}
+              <div className="dock-pager">
+                <button className="icon-btn" disabled={bpage <= 0} onClick={() => setBpage(bpage - 1)} aria-label="Page précédente"><Icon name="back" size={20} /></button>
+                <span><b>Page {bpage + 1} / {bpages}</b></span>
+                <button className="icon-btn" disabled={bpage >= bpages - 1} onClick={() => setBpage(bpage + 1)} aria-label="Page suivante"><Icon name="chevron" size={20} /></button>
+                <button className="btn small primary dock-end" onClick={finishSession}>{sessN ? 'Terminer' : 'Fermer'}</button>
+              </div>
             </div>
           ) : entering ? (
             lastAdd ? (
@@ -550,25 +557,12 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
     <Sheet onClose={onClose} title="Saisie rapide">
       <div className="quick">
         <h2>Saisie rapide</h2>
-        <p className="muted">Tape les numéros des cartes de <strong>{set.name}</strong> à ajouter, séparés par des espaces ou des virgules. Les plages marchent aussi : <code>45-48</code>. Une carte tapée deux fois est ajoutée deux fois.</p>
+        <p className="muted small">Numéros de <strong>{set.name}</strong> séparés par des espaces · plages : <code>45-48</code> · <code>cc3</code> pour un sous-set.</p>
         {groups.length > 1 ? (
           <Segmented small value={gid} onChange={(v) => { setGid(v); setDone(null); }} options={groups.map((g, i) => ({ value: g.id, label: i ? g.name.replace(groups[0].name, '').trim() || g.name : 'Set principal' }))} />
         ) : null}
         <textarea ref={taRef} rows={2} value={text} onChange={(e) => { setText(e.target.value); setDone(null); }}
           placeholder="1 12 45-48 101" inputMode="none" aria-label="Numéros des cartes" />
-        <div className="keypad" role="group" aria-label="Pavé numérique">
-          {['7', '8', '9', '4', '5', '6', '1', '2', '3', ' ', '0', '⌫', '-'].map((k) => (
-            <button key={k} type="button" className={k === ' ' ? 'kp-space' : k === '⌫' ? 'kp-del' : ''} onClick={() => key(k)}
-              aria-label={k === ' ' ? 'Espace, carte suivante' : k === '⌫' ? 'Effacer' : k === '-' ? 'Tiret, pour une plage' : k}>{k === ' ' ? 'espace' : k === '-' ? 'à (–)' : k}</button>
-          ))}
-        </div>
-        <label className="field">
-          <span>Version ajoutée</span>
-          <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="base">{baseLabel || 'Version de base'}</option>
-            <VersionOptions list={kinds} />
-          </select>
-        </label>
         {found.length ? (
           <div className="quick-preview">
             {found.map((c, i) => (
@@ -578,7 +572,20 @@ function QuickAdd({ groups, details, idx, versions, baseLabel, onClose }) {
         ) : null}
         {unknown.length ? <p className="warn">Numéros introuvables dans ce set : {unknown.join(', ')}</p> : null}
         {done ? <p className="ok"><Icon name="check" size={16} /> {done.n} carte{done.n > 1 ? 's' : ''} ajoutée{done.n > 1 ? 's' : ''}{done.skipped ? ` · ${done.skipped} sans cette variante` : ''}.</p> : null}
-        <div className="row-end">
+        <label className="field">
+          <span>Version ajoutée</span>
+          <select value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="base">{baseLabel || 'Version de base'}</option>
+            <VersionOptions list={kinds} />
+          </select>
+        </label>
+        <div className="keypad" role="group" aria-label="Pavé numérique">
+          {['7', '8', '9', '4', '5', '6', '1', '2', '3', ' ', '0', '⌫', '-'].map((k) => (
+            <button key={k} type="button" className={k === ' ' ? 'kp-space' : k === '⌫' ? 'kp-del' : ''} onClick={() => key(k)}
+              aria-label={k === ' ' ? 'Espace, carte suivante' : k === '⌫' ? 'Effacer' : k === '-' ? 'Tiret, pour une plage' : k}>{k === ' ' ? 'espace' : k === '-' ? 'à (–)' : k}</button>
+          ))}
+        </div>
+        <div className="row-end quick-foot">
           <button className="btn ghost" onClick={onClose}>Fermer</button>
           <button className="btn primary" disabled={!found.length || busy} onClick={apply}>
             {busy ? 'Ajout…' : found.length ? `Ajouter ${found.length} carte${found.length > 1 ? 's' : ''}` : 'Ajouter'}
@@ -629,8 +636,14 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
           <label className="toggle small-toggle"><input type="checkbox" checked={withBonus} onChange={(e) => setWithBonus(e.target.checked)} />
             <span>Compter les cartes bonus ({info.bonus - info.bonusOwned} manquante{info.bonus - info.bonusOwned > 1 ? 's' : ''})</span></label>
         ) : null}
-        {!info.masterReady ? <p className="muted small">Chargement des cartes… {loadedCount} / {info.rows.length}</p> : null}
-        {!items.length && info.masterReady ? <p className="empty">Rien ne manque, bravo !</p> : (
+        {/* tant que toutes les cartes ne sont pas lues, pas de total : un budget faux est pire qu'une attente */}
+        {!info.masterReady ? (
+          <div className="cost-wait" role="status">
+            <p><b>{fmtInt(info.rows.filter((r) => !r.q && (withBonus || !isBonus(r.c.id))).length)} carte{info.rows.filter((r) => !r.q).length > 1 ? 's' : ''} manquante{info.rows.filter((r) => !r.q).length > 1 ? 's' : ''}</b> · total en calcul…</p>
+            <span className="mini-load" role="progressbar" aria-valuenow={loadedCount} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * loadedCount / Math.max(1, info.rows.length))}%` }} /></span>
+            <small className="muted">{fmtInt(loadedCount)} / {fmtInt(info.rows.length)} cartes lues</small>
+          </div>
+        ) : !items.length ? <p className="empty">Rien ne manque, bravo !</p> : (
           <>
             <CostSummary res={res} label={mode === 'set' ? `${res.n} carte${res.n > 1 ? 's' : ''} manquante${res.n > 1 ? 's' : ''}` : `${res.n} variante${res.n > 1 ? 's' : ''} manquante${res.n > 1 ? 's' : ''}`} />
             {top.length ? (

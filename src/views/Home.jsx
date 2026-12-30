@@ -235,7 +235,7 @@ export function HomeSearch({ idx, openCard }) {
           {results.length ? (
             <div className="row-between search-head">
               <h3 className="sub">{results.length >= 60 ? 'Cartes : 60+' : `Cartes : ${results.length}`}</h3>
-              <Segmented small value={own} onChange={setOwn} label="Filtrer les résultats" options={[{ value: 'all', label: 'Toutes' }, { value: 'have', label: 'À moi' }, { value: 'miss', label: 'Manquantes' }]} />
+              <Segmented small value={own} onChange={setOwn} label="Filtrer les résultats" options={[{ value: 'all', label: 'Toutes' }, { value: 'have', label: 'Possédées' }, { value: 'miss', label: 'Manquantes' }]} />
             </div>
           ) : null}
           <div className="tiles">

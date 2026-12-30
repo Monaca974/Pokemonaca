@@ -14,7 +14,8 @@ const FIELD_HELP = {
   low: 'Dernier plus bas prix relevé. Estimation prudente.',
 };
 
-export function Settings() {
+export function Settings({ idx } = {}) {
+  const idxName = (sid) => idx?.[sid]?.name || sid;
   const settings = useApp(settingsOf);
   const sync = useApp((s) => s.sync);
   const job = useApp((s) => s.priceJob);
@@ -70,19 +71,35 @@ export function Settings() {
           <button className="btn ghost" disabled={!!job} onClick={() => refreshPrices({ force: true })}>
             <Icon name="refresh" size={18} /> {job ? `Prix ${job.done}/${job.total}` : 'Actualiser tous les prix'}
           </button>
-          <button className="btn ghost" onClick={async () => { await clearCatalogCache(); setCleared(true); }}>
-            <Icon name="trash" size={18} /> {cleared ? 'Cache vidé' : 'Vider le cache du catalogue'}
-          </button>
+          {/* vider le cache efface aussi ce qui est gardé hors ligne : on prévient, puis on retélécharge tout seul */}
+          {cleared === 'ask' ? (
+            <div className="confirm-row" role="alert">
+              <p className="small">Les sets gardés pour la boutique seront effacés puis retéléchargés (quelques minutes, avec du réseau).</p>
+              <button className="btn ghost small" onClick={() => setCleared(false)}>Garder</button>
+              <button className="btn danger small" onClick={async () => {
+                await clearCatalogCache();
+                ['pm.offline.at', 'pm.offline.part', 'pm.offline.n', 'pm.offline.miss', 'pm.offline.total'].forEach((k) => localStorage.removeItem(k));
+                setCleared(true);
+                if (navigator.onLine !== false) downloadOfflineNow();
+              }}><Icon name="trash" size={16} /> Vider</button>
+            </div>
+          ) : (
+            <button className="btn ghost" onClick={() => setCleared('ask')} disabled={cleared === true}>
+              <Icon name="trash" size={18} /> {cleared === true ? 'Cache vidé · retéléchargement en cours' : 'Vider le cache du catalogue'}
+            </button>
+          )}
         </div>
       </LabelSection>
 
       <LabelSection title="Hors ligne" meta={`Le scanner, ${off.n ? `${off.n} sets` : 'tes sets'}, ta wishlist et les sets ouverts ce mois-ci`}
         cell={off.prog || off.running ? 'En cours' : off.at ? ago(off.at) : '—'} cellSub={off.prog ? (off.prog === 'scanner' ? 'scanner' : `set ${off.prog}`) : off.at ? 'mis à jour' : 'pas encore'}>
-        {off.scan && off.at && !off.prog && !off.running
+        {off.scan && off.full && !off.miss.length && !off.prog && !off.running
           ? <p className="ok small offline-ready"><Icon name="check" size={16} /> Prêt pour la boutique : scanner et {fmtInt(off.n)} set{off.n > 1 ? 's' : ''} gardés sur ce téléphone.</p>
+          : off.at && off.miss.length && !off.prog && !off.running
+          ? <p className="warn small">{fmtInt(off.n)} set{off.n > 1 ? 's' : ''} sur {fmtInt(off.total)} gardé{off.n > 1 ? 's' : ''} : {off.miss.map((sid) => idxName(sid)).join(', ')} pas encore (réseau). Touche « Réessayer ».</p>
           : <p className="muted small">{off.prog || off.running ? `Téléchargement en cours${off.prog === 'scanner' ? ' : scanner' : off.prog ? ` : set ${off.prog}` : '…'}. Tu peux continuer à utiliser l'app.` : 'Se télécharge tout seul peu après l\u2019ouverture de l\u2019app, avec du réseau.'}</p>}
         <button className="btn ghost small" disabled={off.running || !online} onClick={() => downloadOfflineNow()}>
-          <Icon name="download" size={16} /> {off.running ? 'Téléchargement…' : !online ? 'Hors ligne' : off.at ? 'Mettre à jour maintenant' : 'Télécharger maintenant'}
+          <Icon name="download" size={16} /> {off.running ? 'Téléchargement…' : !online ? 'Hors ligne' : off.miss.length ? 'Réessayer' : off.at ? 'Mettre à jour maintenant' : 'Télécharger maintenant'}
         </button>
       </LabelSection>
 

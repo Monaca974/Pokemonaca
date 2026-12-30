@@ -120,7 +120,7 @@ export default function Search({ idx, openCard, initial = '' }) {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ronflex, Dracaufeu 151, Pikachu 25…" autoFocus enterKeyHint="search" />
         {q ? <button className="icon-btn" onClick={() => setQ('')} aria-label="Effacer"><Icon name="close" size={18} /></button> : null}
       </div>
-      <Segmented small value={scope} onChange={setScope} options={[{ value: 'all', label: 'Toutes les cartes' }, { value: 'owned', label: 'Ma collection' }]} />
+      <Segmented small value={scope} onChange={setScope} options={[{ value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }]} />
 
       {scope === 'all' && all.loading && !all.data ? <Spinner label="Téléchargement du catalogue (une fois par semaine)" /> : null}
       {scope === 'all' && all.error ? <ErrorBox error={all.error} onRetry={all.reload} /> : null}

@@ -198,12 +198,17 @@ function useCardFacts(id, vk) {
   // hors ligne, sans le détail de la carte : la collection locale sait quand même si tu l'as
   const offline = !d && !!id && (!!err || (typeof navigator !== 'undefined' && navigator.onLine === false));
   if (offline) {
-    const pe1 = getApp().prices[id];
+    // dernier prix vu en ligne (fiche, recherche, set) ou relevé gardé : le plus récent des deux, avec sa date
+    const A = getApp(), lv = A.live?.[id], pr = A.prices[id];
+    const pe1 = lv && (!pr || (lv.f || 0) > (pr.f || 0)) ? (pr?.fr ? { ...lv, fr: pr.fr } : lv) : pr;
     const k = Object.keys(entry?.q || {}).find((x) => entry.q[x] > 0);
     const u1 = pe1 && k ? unitPrice(pe1, k, entry?.vt?.[k] || 'normal', settings.priceField) : pe1?.b?.t ?? null;
-    return { d: null, vs: [], v: null, unit: u1, src: u1 != null ? priceSource(pe1, k || 'normal', entry?.vt?.[k] || 'normal', settings.priceField) : null, ownedV: 0, ownedAll: qtyOf(entry), entry, offline: true };
+    return { d: null, vs: [], v: null, unit: u1, src: u1 != null ? priceSource(pe1, k || 'normal', entry?.vt?.[k] || 'normal', settings.priceField) : null, seen: u1 != null ? pe1?.fr?.d || pe1?.f || null : null, ownedV: 0, ownedAll: qtyOf(entry), entry, offline: true };
   }
-  return { d, vs, v, unit, src, ownedV: d ? ownedV : 0, ownedAll: d ? qtyOf(entry) : 0, entry };
+  // hors ligne avec la fiche gardée : le prix est celui de la dernière fois, on dit de quand
+  const off = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const seen = off && unit != null ? (src === 'fr' ? pe?.fr?.d : Date.parse(d?.pricing?.cardmarket?.updated || '') || null) : null;
+  return { d, vs, v, unit, src, seen, ownedV: d ? ownedV : 0, ownedAll: d ? qtyOf(entry) : 0, entry };
 }
 const SRC_TAG = { fr: 'FR', 'fr~': 'FR estimé', cm: 'TL' };
 const SRC_TITLE = { fr: 'Prix des cartes françaises', 'fr~': 'Prix français ajusté pour cette version', cm: 'Prix toutes langues (Cardmarket)' };
@@ -524,7 +529,7 @@ function FlashPill({ flash, idx, onAgain, onSearch }) {
       </span>
     );
   }
-  const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}` : f.d ? 'sans prix' : f.offline ? 'prix indisponible hors ligne' : '…';
+  const price = f.unit ? `${fmtEur(f.unit)} ${SRC_TAG[f.src] || ''}${f.seen ? ` · vu le ${new Date(f.seen).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : ''}` : f.d ? 'sans prix' : f.offline ? 'pas de prix vu pour cette carte' : '…';
   if (flash.check) {
     const o = flash.lp ? null : ownLine(f, flash.graded);
     if (flash.lp) return <span className="scan-got check slim"><Icon name="scan" size={16} /><span className="sg-name">{flash.name}</span><span className="sg-set">lecture de l'étiquette…</span></span>;
@@ -602,7 +607,7 @@ function CheckPanel({ modes, last, stale, reading, idx, openCard, onSearch }) {
             <strong>{last.name}</strong>
             <small className="muted">{idx?.[sid]?.name || ''} · {displayNum(sid, localOf(last.id))}</small>
             {last.graded?.gc ? <span className="cp-slab"><SlabTag g={last.graded} /><small className="muted">prix de la carte brute</small></span> : null}
-            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{!last.graded?.gc && f.v ? ` · ${shortVariant(f.v.label)}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Prix indisponible hors ligne</small> : '…'}</span>
+            <span className="cp-price">{f.unit ? <>{fmtEur(f.unit)} <small className="muted">{SRC_TAG[f.src] || ''}{!last.graded?.gc && f.v ? ` · ${shortVariant(f.v.label)}` : ''}{f.seen ? ` · vu le ${new Date(f.seen).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : ''}</small></> : f.d ? <small className="muted">Pas de prix connu</small> : f.offline ? <small className="muted">Pas de prix vu pour cette carte</small> : '…'}</span>
           </div>
           <div className="cp-acts">
             <button className="btn small" onClick={() => openCard(card, [card])}>Fiche</button>

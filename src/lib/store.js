@@ -417,6 +417,8 @@ let started = false;
 export async function start() {
   if (S.key == null) return;
   try {
+    const seen = await idbGet('pm.live').catch(() => null);
+    if (seen) S = { ...S, live: { ...seen, ...(S.live || {}) } };
     const local = await idbGet('pm.prices');
     if (local) { registerBaseProducts(local); setS({ prices: { ...local, ...S.prices } }); }
   } catch { /* rien */ }
@@ -644,6 +646,13 @@ export function notePrice(d) {
   if (cur && (cur.u || '') >= u) return;
   S = { ...S, live: { ...(S.live || {}), [d.id]: compactPrice(d, variantsOf(d)) } };
   clearTimeout(liveTimer); liveTimer = setTimeout(emit, 250);
+  clearTimeout(liveSaveTimer); liveSaveTimer = setTimeout(saveLiveLocal, 3000);
+}
+// derniers prix vus en ligne, gardés sur le téléphone : hors ligne, l'app les affiche avec leur date
+let liveSaveTimer = null;
+function saveLiveLocal() {
+  const all = Object.entries(S.live || {}).sort((a, b) => (b[1].f || 0) - (a[1].f || 0)).slice(0, 6000);
+  idbSet('pm.live', Object.fromEntries(all)).catch(() => {});
 }
 /** Entrée de prix la plus récente pour cette carte (détail donné, relevé vu ailleurs, prix enregistré), avec le prix FR. */
 export function bestPrice(id, d) {
@@ -683,20 +692,33 @@ async function keepOffline({ cardImage, getSet, getAllCards, force }) {
     try { recent = JSON.parse(localStorage.getItem('pm.recentSets') || '{}'); } catch { /* rien */ }
     const recentIds = Object.entries(recent).filter(([, t]) => Date.now() - t < 30 * 24 * 3600e3).map(([sid]) => sid);
     const sets = [...new Set([...Object.values(S.coll.cards).filter((e) => qtyOf(e) > 0).map((e) => e.s).filter(Boolean), ...recentIds])];
-    let i = 0;
+    let i = 0, kept = 0;
+    const missed = [];
     for (const sid of sets) {
       prog(`${++i}/${sets.length}`);
-      const st = await getSet(sid).catch(() => null);
-      if (!st?.cards) continue;
+      // un set ne compte comme gardé que s'il est vraiment là, avec ses cartes (3 essais)
+      let st = null;
+      for (let t = 0; t < 3 && !st?.cards; t++) {
+        st = await getSet(sid, t ? { force: true } : undefined).catch(() => null);
+        if (!st?.cards && t < 2) await new Promise((ok) => setTimeout(ok, 1500 * (t + 1)));
+      }
+      if (!st?.cards) { missed.push(sid); continue; }
+      let fails = 0;
       await pool(st.cards, 3, async (c) => {
-        if (navigator.onLine === false) return;
-        await getCard(c.id).catch(() => null);
+        if (navigator.onLine === false) { fails++; return; }
+        const d = await getCard(c.id).catch(() => null);
+        if (!d) fails++;
         const src = cardImage({ ...c, s: sid }, 'low');
         if (src) await fetch(src, { mode: 'no-cors' }).catch(() => null);
       });
+      if (fails > st.cards.length * 0.1) missed.push(sid); else kept++;
     }
-    localStorage.setItem(k, String(Date.now()));
-    localStorage.setItem('pm.offline.n', String(sets.length));
+    localStorage.setItem('pm.offline.n', String(kept));
+    localStorage.setItem('pm.offline.total', String(sets.length));
+    localStorage.setItem('pm.offline.miss', JSON.stringify(missed));
+    // tout n'est pas là : on réessaiera au prochain lancement (pas dans 20 h)
+    if (!missed.length) localStorage.setItem(k, String(Date.now()));
+    else localStorage.setItem('pm.offline.part', String(Date.now()));
     prog('');
   } catch { /* on réessaiera au prochain lancement */ try { localStorage.setItem('pm.offline.prog', ''); } catch { /* rien */ } }
 }
@@ -720,5 +742,9 @@ const offlineSubs = new Set();
 export function useOfflineStatus() {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((x) => x + 1); offlineSubs.add(f); return () => offlineSubs.delete(f); }, []);
-  return { running: !!offlineRun, scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '', at: +localStorage.getItem('pm.offline.at') || 0, n: +localStorage.getItem('pm.offline.n') || 0 };
+  let miss = [];
+  try { miss = JSON.parse(localStorage.getItem('pm.offline.miss') || '[]'); } catch { /* rien */ }
+  return { running: !!offlineRun, scan: !!localStorage.getItem('pm.offline.scan'), prog: localStorage.getItem('pm.offline.prog') || '',
+    at: +localStorage.getItem('pm.offline.at') || +localStorage.getItem('pm.offline.part') || 0, full: !!+localStorage.getItem('pm.offline.at'),
+    n: +localStorage.getItem('pm.offline.n') || 0, total: +localStorage.getItem('pm.offline.total') || 0, miss };
 }

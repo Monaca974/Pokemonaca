@@ -6,7 +6,8 @@ import { fmtEur, fmtInt } from '../lib/format.js';
 import { Segmented } from '../ui/bits.jsx';
 
 const LSK = 'pm.cost';
-const BUY_CONDS = CONDITIONS.filter((c) => c.k !== 'M');
+// tu achètes en Good minimum : les états sous Good ne sont pas proposés
+const BUY_CONDS = CONDITIONS.filter((c) => ['NM', 'EX', 'GD'].includes(c.k));
 const COEF = Object.fromEntries(CONDITIONS.map((c) => [c.k, c.coef]));
 
 /** Préférences du calcul (état et champ de prix), gardées sur l'appareil. */
