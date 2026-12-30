@@ -5,7 +5,7 @@ import { useApp, settingsOf, fetchHistory } from '../lib/store.js';
 import { summarize, cardValue, sealedValue, paidOf, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { Segmented, CardImg, EyeToggle, PageSlab } from '../ui/bits.jsx';
+import { Segmented, CardImg, EyeToggle, PageSlab, Spinner } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 // montants masqués : dans le Bilan, rien qui permette de refaire un total (prix d'un booster, payé / vaut, %)
@@ -80,11 +80,14 @@ export function useBilan(idx) {
 
 export default function Bilan({ idx, openCard }) {
   const B = useBilan(idx);
+  // tout premier chargement (collection pas encore arrivée) : on attend au lieu d'afficher des zéros
+  const firstSync = useApp((s) => !s.sync.at && s.sync.state !== 'ok' && !Object.keys(s.coll.cards).length);
   const { sum } = B;
   const cardsGain = sum.cardsCosted - sum.cardsCost;
   const sealedGain = sum.sealedCosted - sum.sealedCost;
   const totalGain = cardsGain + sealedGain;
   const tileOf = (d) => ({ id: d.id, name: d.e.n, localId: d.e.l, image: d.e.img, s: d.e.s });
+  if (firstSync) return <div className="page bilan"><PageSlab back={{ onClick: () => go('stats'), label: 'Retour aux stats' }} title="Bilan" meta="Chargement de ta collection…" /><Spinner label="Chargement" /></div>;
   return (
     <div className="page bilan">
       <PageSlab back={{ onClick: () => go('stats'), label: 'Retour aux stats' }} title="Bilan" meta="Ce que t'a coûté ta collection, ce que valent ces achats" action={<EyeToggle />} />

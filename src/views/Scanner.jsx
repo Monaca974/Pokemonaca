@@ -1,6 +1,6 @@
 // Scanner de cartes : caméra, reconnaissance en continu, liste à valider avant l'ajout à la collection.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, getApp, settingsOf, addQty, saveCopy, snapshotCards, restoreCards, clearUndo, setWish, priceFromDetail, notePrice, bestPrice } from '../lib/store.js';
+import { useApp, getApp, settingsOf, addQty, saveCopy, snapshotCards, restoreCards, clearUndo, setWish, priceFromDetail, notePrice, bestPrice, ensureFrPrices, frChecked } from '../lib/store.js';
 import { useAsync, usePref, go } from '../lib/hooks.js';
 import { getCard, cardImage } from '../lib/tcgdex.js';
 import { variantsOf } from '../lib/variants.js';
@@ -184,6 +184,9 @@ function useCardFacts(id, vk) {
   // jamais les infos de la carte d'avant sous le nom de la nouvelle : rien tant que le bon détail n'est pas là
   const d = d0 && d0.id === id ? d0 : null;
   useEffect(() => { if (d) notePrice(d); }, [d]);
+  // en ligne : le prix FR de la carte vue est demandé tout de suite, avant le reste de la file
+  useEffect(() => { if (d && navigator.onLine !== false) ensureFrPrices([d.id]); }, [d]);
+  useApp((s) => s.frJob);
   const entry = useApp((s) => (id ? s.coll.cards[id] : null));
   useApp((s) => (id ? s.live?.[id] : null));
   useApp((s) => (id ? s.prices[id] : null));
@@ -193,7 +196,9 @@ function useCardFacts(id, vk) {
   const ready = useApp((s) => (id ? !!s.live?.[id] || !!s.prices[id] : false));
   const pe = d && ready ? bestPrice(id, d) : null;
   const unit = v ? unitPrice(pe, v.key, v.type, settings.priceField) : null;
-  const src = v && unit ? priceSource(pe, v.key, v.type, settings.priceField) : null;
+  const src0 = v && unit ? priceSource(pe, v.key, v.type, settings.priceField) : null;
+  // pas encore de réponse sur le prix FR : on ne présente pas le prix toutes langues comme la réponse
+  const src = src0 === 'cm' && d && !frChecked(id) ? 'wait' : src0;
   const ownedV = v ? entry?.q?.[v.key] || 0 : 0;
   // hors ligne, sans le détail de la carte : la collection locale sait quand même si tu l'as
   const offline = !d && !!id && (!!err || (typeof navigator !== 'undefined' && navigator.onLine === false));
@@ -210,7 +215,7 @@ function useCardFacts(id, vk) {
   const seen = off && unit != null ? (src === 'fr' ? pe?.fr?.d : Date.parse(d?.pricing?.cardmarket?.updated || '') || null) : null;
   return { d, vs, v, unit, src, seen, ownedV: d ? ownedV : 0, ownedAll: d ? qtyOf(entry) : 0, entry };
 }
-const SRC_TAG = { fr: 'FR', 'fr~': 'FR estimé', cm: 'TL' };
+const SRC_TAG = { fr: 'FR', 'fr~': 'FR estimé', cm: 'TL', wait: '· prix FR en cours…' };
 const SRC_TITLE = { fr: 'Prix des cartes françaises', 'fr~': 'Prix français ajusté pour cette version', cm: 'Prix toutes langues (Cardmarket)' };
 
 /** Statut de possession d'une version : nouveauté mise en avant, déjà possédée en neutre. */

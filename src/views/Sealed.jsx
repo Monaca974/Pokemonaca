@@ -126,7 +126,7 @@ function Mine({ owned, idx, sp, catalog, onOpen, limit }) {
       <li key={e.id}>
         <button className="srow" onClick={() => onOpen({ id: e.id, p: e.p, s: e.s, type: e.type, n: e.n, img: catImg[e.p] || null })}>
           <span className={`slogo ${photo ? 'prod' : ''}`}>{photo ? <img className="sphoto" src={photo} alt="" loading="lazy" /> : st ? <Logo src={st.logo} alt={st.name} fallback={<Icon name="box" size={26} />} /> : <Icon name="box" size={26} />}</span>
-          <span className="smain"><strong>{e.n}</strong><small className="muted">{[(() => { const t = TYPES[e.type]?.label || 'Produit'; return String(e.n || '').toLowerCase().includes(t.toLowerCase()) ? null : t; })(), st?.name, r.src && r.src !== 'Cardmarket' ? r.src : null].filter(Boolean).join(' · ')}</small></span>
+          <span className="smain"><strong>{e.n}</strong><small className="muted">{[(() => { const t = TYPES[e.type]?.label || 'Produit'; return String(e.n || '').toLowerCase().includes(t.toLowerCase()) ? null : t; })(), st?.name && !String(e.n || '').includes(st.name) ? st.name : null, r.src && r.src !== 'Cardmarket' ? r.src : null].filter(Boolean).join(' · ') || '\u00a0'}</small></span>
           <span className="sqty">×{e.qty}</span>
           <span className="sval"><strong className="gold">{r.unit ? fmtEur(r.value) : '—'}{r.unit && r.src === 'Cardmarket' ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>{r.unit && e.qty > 1 ? <small className="muted">{fmtEur(r.unit)} /u</small> : null}</span>
         </button>

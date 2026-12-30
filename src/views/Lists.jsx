@@ -377,6 +377,7 @@ function ListAdder({ col, idx, ids, onToggle, empty }) {
   const res = useMemo(() => (q.trim().length >= 2 ? searchIndex(index, q, 24) : []), [index, q]);
   const inList = ids || new Set((col?.cards || []).map((c) => c.id));
   const toggle = onToggle || ((r) => toggleInCollection(col.id, { ...r.c, s: r.st?.id }));
+  const owned = useApp((s) => s.coll.cards);
   return (
     <section className="list-adder">
       <label className="searchbar"><Icon name="search" size={18} />
@@ -391,7 +392,7 @@ function ListAdder({ col, idx, ids, onToggle, empty }) {
               <li key={r.c.id}>
                 <button className={`adder-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggle(r, on)}>
                   <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
-                  <span className="row-main"><strong>{r.c.name}</strong><small className="muted">{r.st?.name} · {displayNum(r.st?.id, r.c.localId)}</small></span>
+                  <span className="row-main"><strong>{r.c.name}</strong><small className="muted">{r.st?.name} · {displayNum(r.st?.id, r.c.localId)} · {qtyOf(owned[r.c.id]) ? `✓ ${qtyOf(owned[r.c.id])}` : 'manquante'}</small></span>
                   <span className={`adder-mark ${on ? 'on' : ''}`}>{on ? <><Icon name="check" size={16} /> Dans la liste</> : <><Icon name="plus" size={16} /> Ajouter</>}</span>
                 </button>
               </li>

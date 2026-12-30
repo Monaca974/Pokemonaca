@@ -375,6 +375,7 @@ export function ensureFrPrices(ids) {
 /** Vrai quand on sait si la carte a un prix FR (relevé reçu, ou demande faite sans résultat). */
 export const frChecked = (id) => !!S.prices[id]?.fr || frTried.has(id) || (typeof navigator !== 'undefined' && navigator.onLine === false);
 export async function refreshFrPrices(only) {
+  if (only) only.forEach((id) => frPrio.add(id)); // demandé par l'écran affiché : passe devant
   (only || trackedIds().filter((id) => frStale(S.prices[id]?.fr))).forEach((id) => frQueue.add(id));
   if (frJob || !frQueue.size) return;
   if (S.key == null || !navigator.onLine) { frQueue.forEach((id) => frTried.add(id)); return; }
@@ -709,9 +710,13 @@ async function keepOffline({ cardImage, getSet, getAllCards, force }) {
         const d = await getCard(c.id).catch(() => null);
         if (!d) fails++;
         const src = cardImage({ ...c, s: sid }, 'low');
-        if (src) await fetch(src, { mode: 'no-cors' }).catch(() => null);
+        if (src) await fetch(src, { mode: 'cors', credentials: 'omit' }).catch(() => null);
       });
-      if (fails > st.cards.length * 0.1) missed.push(sid); else kept++;
+      // « gardé » = vraiment écrit sur le téléphone (une écriture refusée, mémoire pleine, ne compte pas)
+      const saved = st._local || await idbGet(`set:${sid}`).catch(() => null);
+      const probe = st.cards[st.cards.length - 1];
+      const savedCard = probe ? await idbGet(`card:${probe.id}`).catch(() => null) : true;
+      if (fails > st.cards.length * 0.1 || !saved || !savedCard) missed.push(sid); else kept++;
     }
     localStorage.setItem('pm.offline.n', String(kept));
     localStorage.setItem('pm.offline.total', String(sets.length));

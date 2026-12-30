@@ -334,7 +334,7 @@ export default function SetView({ id, idx, openCard }) {
           <section className="set-sum">
             <div className="set-sum-row">
               <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><RevealMoney v={info.value} /></p>
-              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted mini-load-txt">Calcul… {fmtInt(info.rows.filter((r) => r.vars).length)}/{fmtInt(info.rows.length)}</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
+              <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : <span className="mini-load-wrap"><span className="muted mini-load-txt">Calcul…</span><span className="mini-load" role="progressbar" aria-label="Calcul du master set" aria-valuenow={info.rows.filter((r) => r.vars).length} aria-valuemax={info.rows.length}><i style={{ width: `${Math.round(100 * info.rows.filter((r) => r.vars).length / Math.max(1, info.rows.length))}%` }} /></span></span>}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
               <button className="btn ghost small" onClick={() => setCostOpen(true)}><Icon name="target" size={16} /> Compléter</button>
@@ -355,7 +355,7 @@ export default function SetView({ id, idx, openCard }) {
             ) : mini ? (
               <div className="sticky-id" aria-hidden="true">
                 <b>{set?.abbreviation?.official || ''}</b><span>{set?.name || meta?.name}</span>
-                <span className="sticky-count">{fmtInt(info.owned)}/{fmtInt(info.total)}</span>
+                <span className="sticky-count">{fmtInt(info.owned)}/{fmtInt(info.total)}{frJob && info.rows.some((r) => r.intl === 'wait') ? <small className="fr-mini" title="Prix FR en cours de vérification"> · prix FR…</small> : null}</span>
               </div>
             ) : null}
             {view !== 'binder' ? (
@@ -394,7 +394,6 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
-          {!entering && frJob && frJob.total > 12 && info.rows.some((r) => r.intl === 'wait') ? <p className="fr-prog" role="status">Prix FR en cours · {fmtInt(info.rows.filter((r) => r.intl === 'wait').length)} restants</p> : null}
           {tipNow === 'tl' ? <FirstTip id="tl"><b className="intl-mark">TL</b> = pas de prix FR, prix toutes langues. Sans mention : prix FR.</FirstTip> : null}
           {tipNow === 'bonus' ? <FirstTip id="bonus">Cartes <b>Bonus</b> : hors %, hors master set et hors coût pour compléter.</FirstTip> : null}
           {tipNow === 'incompletes' ? <FirstTip id="incompletes"><b>Incomplètes</b> : cartes que tu as, mais pas dans toutes leurs versions.</FirstTip> : null}
@@ -465,7 +464,7 @@ export default function SetView({ id, idx, openCard }) {
               {/* ligne 1 : le dernier ajout et son Annuler (vrai bouton, jamais coupé) */}
               <div className="dock-bin-msg" role="status" aria-live="polite">
                 {lastAdd ? <span key={lastAdd.t}>{lastAdd.undone ? <>{lastAdd.name} retirée</> : <><b>{lastAdd.name} +1</b> · séance +{sessN}</>}</span> : <span>Touche une poche : +1</span>}
-                {stack.current.length ? <button className="btn small ghost" onClick={undoOne}><Icon name="back" size={16} /> Annuler</button> : null}
+                {stack.current.length ? <button className="btn small ghost" onClick={undoOne}><Icon name="undo" size={16} /> Annuler</button> : null}
               </div>
               {/* ligne 2 : les pages et la fin de séance */}
               <div className="dock-pager">
@@ -479,7 +478,7 @@ export default function SetView({ id, idx, openCard }) {
             lastAdd ? (
               <>
                 <span className="dock-msg" role="status" aria-live="polite" key={lastAdd.t}>{lastAdd.undone ? <><b>{lastAdd.name} retirée</b>{lastAdd.more ? `encore ${lastAdd.more} à annuler` : lastAdd.label}</> : <><b>{lastAdd.name} : +1</b>{lastAdd.label} · {lastAdd.n} au total · séance +{sessN} · {fmtInt(info?.owned || 0)}/{fmtInt(info?.total || 0)}</>}</span>
-                <button className="btn small ghost" onClick={undoOne} disabled={!stack.current.length}><Icon name="back" size={16} /> Annuler</button>
+                <button className="btn small ghost" onClick={undoOne} disabled={!stack.current.length}><Icon name="undo" size={16} /> Annuler</button>
                 <button className="btn small primary" onClick={finishSession}>Terminer</button>
               </>
             ) : <><span className="dock-msg"><b>Touche une carte : +1</b>appui long : sa fiche</span><button className="btn small primary" onClick={finishSession}>Fermer</button></>

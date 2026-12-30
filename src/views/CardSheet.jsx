@@ -6,7 +6,7 @@ import { useAsync } from '../lib/hooks.js';
 import { getCard, getSet, cardImage, getEnName, cardmarketCardUrl } from '../lib/tcgdex.js';
 import { variantsOf, customVariant } from '../lib/variants.js';
 import { firstEdEstimated, compactPrice, unitPrice, priceNote, priceSource, cardValue, paidOf, copyValue, CONDITIONS, GRADERS, GRADER_LABEL, GRADE_SCALES, gradeInfo, PRICE_FIELDS } from '../lib/value.js';
-import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, createCollection, setForSale, addPaidCopy, setNicknames, notePrice, bestPrice } from '../lib/store.js';
+import { useApp, setQty, saveCopy, deleteCopy, setManualPrice, addCustomVariant, priceFromDetail, refreshFrPrices, settingsOf, setWish, setWishTarget, toggleInCollection, createCollection, setForSale, addPaidCopy, setNicknames, notePrice, bestPrice, frChecked } from '../lib/store.js';
 import { fmtEur } from '../lib/format.js';
 import { getSearchData, nicknamesOf } from '../lib/search.js';
 
@@ -163,7 +163,7 @@ function Carousel({ list, pos, cardRef, idx, onGo, ord }) {
 }
 
 /** Carte pas encore possédée : la question en boutique est « combien ? », pas « combien elle me rapporte ». */
-function PriceStat({ pe, variants, settings, mine, focus }) {
+function PriceStat({ pe, variants, settings, mine, focus, wait, seen }) {
   const ps = variants.map((v) => ({ v, u: unitPrice(pe, v.key, v.type, settings.priceField) })).filter((x) => x.u != null);
   if (!ps.length) return <div><small>Prix</small><strong className="muted">—</strong></div>;
   // la version que tu as (s'il n'y en a qu'une), sinon la version principale
@@ -173,7 +173,8 @@ function PriceStat({ pe, variants, settings, mine, focus }) {
   return (
     <div className="span2 price-stat">
       <small>Prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} · {base.v.label.toLowerCase()}</small>
-      <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? (firstEdEstimated(pe, base.v.key) ? 'TL estimé' : 'TL') : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
+      <strong className="gold">{fmtEur(base.u)} {src === 'cm' && wait ? <i className="intl-mark wait" title="Recherche du prix FR">… prix FR en cours</i> : <i className="intl-mark">{src === 'cm' ? (firstEdEstimated(pe, base.v.key) ? 'TL estimé' : 'TL') : src === 'fr~' ? 'FR estimé' : 'FR'}</i>}</strong>
+      {seen ? <small className="muted">Hors ligne : prix vu le {new Date(seen).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</small> : null}
       {mine ? <small className="muted">C'est la valeur de ton exemplaire</small> : null}
       {ps.length > 1 && hi > lo ? <small className="muted">{ps.length} versions, de {fmtEur(lo)} à {fmtEur(hi)}</small> : null}
     </div>
@@ -206,6 +207,11 @@ function CardBody({ card, entry, idx, carousel, stale }) {
   }, [baseVariants, entry]);
   const val = entry ? cardValue(entry, pe, settings) : null;
   const total = Object.values(entry?.q || {}).reduce((s, n) => s + n, 0);
+  // prix FR pas encore vérifié (en ligne) : « … » plutôt qu'un « TL » définitif ; hors ligne : date du prix gardé
+  useApp((s) => s.frJob);
+  const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const frWait = !offlineNow && !frChecked(card.id);
+  const offSeen = offlineNow ? (fr?.d || Date.parse(card.pricing?.cardmarket?.updated || '') || null) : null;
   // un seul exemplaire, de la version principale, sans ajustement d'état : sa valeur EST le prix affiché, pas besoin de la répéter
   const heldKeys = Object.keys(entry?.q || {}).filter((k) => entry.q[k] > 0);
   const focus = heldKeys.length === 1 ? heldKeys[0] : null;
@@ -227,15 +233,15 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
           </p>
           <div className="owned-sum">
-            <PriceStat pe={pe} variants={baseVariants} settings={settings} mine={sameAsBase} focus={focus} />
+            <PriceStat pe={pe} variants={baseVariants} settings={settings} mine={sameAsBase} focus={focus} wait={frWait} seen={offSeen} />
             {total && !sameAsBase ? <div className="span2"><small>{total > 1 ? `Tes ${total} exemplaires valent` : 'Ton exemplaire vaut'}</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : null}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
             ) : null}
           </div>
-          {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
-            <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
+          {!frWait && baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
+            <p className="intl-note muted small"><b>TL</b><span>{offlineNow && !fr ? 'Prix FR jamais vu pour cette carte : prix Cardmarket toutes langues.' : 'Aucun prix FR pour cette carte : prix Cardmarket toutes langues.'}{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
           ) : null}
           {baseVariants[0] && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'fr~' ? (
             <FirstTip id="frest"><b>FR estimé</b> : pas de prix FR propre à cette version, l'app part du prix FR de la carte et applique l'écart observé sur Cardmarket.</FirstTip>
