@@ -611,3 +611,7 @@ export function removeSlabPhoto(cardId, copyId, side = 'f') {
 export const slabPhotoUrl = (cardId, c, side = 'f') => (c?.[phField(side)] ? `/api/photo?id=${encodeURIComponent(slabKey(cardId, c.id, side))}&v=${c[phField(side)]}` : null);
 
 export const sealedPhotoUrl = (e) => (e?.photo ? `/api/photo?id=${encodeURIComponent(e.id)}&v=${e.photo}` : null);
+
+/** Copie d'une fiche (scellé, liste…) avant suppression, pour pouvoir l'annuler. */
+export function snapshotEntry(map, id) { const e = S.coll[map]?.[id]; return e ? structuredClone(e) : null; }
+export function restoreEntry(map, id, prev) { if (prev) mutate(map, id, () => structuredClone(prev)); }

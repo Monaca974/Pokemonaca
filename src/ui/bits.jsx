@@ -1,3 +1,4 @@
+import { usePref } from '../lib/hooks.js';
 import { useEffect, useRef, useState } from 'react';
 import Icon from './icons.jsx';
 import { englishFallback } from '../lib/tcgdex.js';
@@ -149,4 +150,55 @@ export function VariantPips({ entry }) {
   const uniq = [...new Set(types)];
   if (uniq.length === 1 && uniq[0] === 'normal') return null; // une version normale seule : rien à signaler
   return <span className="pips">{uniq.map((t) => <i key={t} className={`pip ${t}`} />)}</span>;
+}
+
+// Bouton œil : masque ou affiche les montants de la collection dans toute l'app
+export function EyeToggle({ className = '' }) {
+  const [hidden, setHidden] = usePref('hideValue', true);
+  return (
+    <button className={`eye-btn ${className}`} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Afficher les montants' : 'Masquer les montants'} aria-pressed={hidden}>
+      <Icon name={hidden ? 'eyeoff' : 'eye'} size={20} />
+    </button>
+  );
+}
+
+/** Section façon étiquette de boîtier : bandeau (titre, détail, case de valeur à droite) puis contenu. */
+export function LabelSection({ title, meta, cell, cellSub, action, children, className = '', id }) {
+  const hid = id || `ls-${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return (
+    <section className={`lsec ${className}`} aria-labelledby={hid}>
+      <header className="slab lsec-head">
+        <div className="slab-main">
+          <h2 className="slab-name" id={hid}>{title}</h2>
+          {meta ? <span className="slab-meta">{meta}</span> : null}
+        </div>
+        {action ? <div className="lsec-act">{action}</div> : null}
+        {cell != null ? <div className="slab-grade"><strong>{cell}</strong>{cellSub ? <small>{cellSub}</small> : null}</div> : null}
+      </header>
+      {children ? <div className="lsec-body">{children}</div> : null}
+    </section>
+  );
+}
+
+/** En-tête de page façon étiquette (Réglages, Listes, Scellés). */
+export function PageSlab({ title, meta, cell, cellSub, back }) {
+  return (
+    <header className="slab page-slab">
+      {back ? <button className="slab-back" onClick={back.onClick} aria-label={back.label}><Icon name="back" size={20} /></button> : null}
+      <div className="slab-main"><h1 className="slab-name">{title}</h1>{meta ? <p className="slab-meta">{meta}</p> : null}</div>
+      {cell != null ? <div className="slab-grade"><strong>{cell}</strong>{cellSub ? <small>{cellSub}</small> : null}</div> : null}
+    </header>
+  );
+}
+
+/** Explication montrée la première fois qu'un repère apparaît (TL, FR estimé, bonus…), puis plus jamais. */
+export function FirstTip({ id, children }) {
+  const [seen, setSeen] = usePref(`tip.${id}`, false);
+  if (seen) return null;
+  return (
+    <aside className="first-tip" role="note">
+      <span>{children}</span>
+      <button className="btn small ghost" onClick={() => setSeen(true)}>Compris</button>
+    </aside>
+  );
 }

@@ -71,7 +71,7 @@ function Main() {
   const active = page === 'reglages' ? 'reglages' : TABS.find((t) => t.id === page || t.match?.includes(page))?.id;
 
   let view;
-  if (page === 'blocs' || page === 'collection') view = <Blocs treeState={treeState} />;
+  if (page === 'blocs' || page === 'collection') view = <Blocs treeState={treeState} openCard={openCard} />;
   else if (page === 'bloc') view = <Serie id={arg} treeState={treeState} />;
   else if (page === 'set') {
     const sid = idx?.[arg]?.parent || arg; // un sous-ensemble s'affiche dans la page de son set

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTree, setIndex } from './tcgdex.js';
+import { fmtEur } from './format.js';
 
 export function useAsync(fn, deps) {
   const [st, setSt] = useState({ loading: true, data: null, error: null });
@@ -55,3 +56,9 @@ export function usePref(key, def) {
   };
   return [v, set];
 }
+
+// Montants de la collection (totaux, dépenses) : masqués par le bouton œil, dans toute l'app.
+// Les prix carte par carte et les listes d'achat restent visibles. App se redessine au changement.
+export const MASK = '••• €';
+export const moneyHidden = () => { try { const v = localStorage.getItem('pm.pref.hideValue'); return v == null ? true : JSON.parse(v); } catch { return true; } };
+export const money = (v, sign = false) => (moneyHidden() ? MASK : `${sign && v >= 0 ? '+' : ''}${fmtEur(v)}`);

@@ -1,12 +1,13 @@
 import { bonusCount } from '../lib/order.js';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 import { useMemo } from 'react';
-import { go, usePref } from '../lib/hooks.js';
+import { go, usePref, money } from '../lib/hooks.js';
 import { useApp } from '../lib/store.js';
 import { summarize } from '../lib/value.js';
 import { fmtEur, fmtInt, year } from '../lib/format.js';
-import { Logo, Progress, Spinner, ErrorBox, Segmented } from '../ui/bits.jsx';
+import { Logo, Progress, Spinner, ErrorBox, Segmented, LabelSection } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
+import { HomeSearch } from './Home.jsx';
 
 /** Résumé par set, sous-ensembles cumulés dans leur set parent. */
 export function useBySet(idx) {
@@ -52,7 +53,7 @@ const SHORTCUTS = [
   { id: 'doublons', label: 'Doublons', icon: 'copy2' },
 ];
 
-export function Blocs({ treeState }) {
+export function Blocs({ treeState, openCard }) {
   const { tree, idx, error, loading, reload } = treeState;
   const bySet = useBySet(idx);
   const [mine, setMine] = usePref('blocsMine', false);
@@ -67,15 +68,13 @@ export function Blocs({ treeState }) {
   return (
     <div className="page">
       <HubHead tab="cartes" />
+      <HomeSearch idx={idx} openCard={openCard} />
       <nav className="hub-shortcuts" aria-label="Raccourcis">
         {SHORTCUTS.map((x) => (
           <button key={x.id} onClick={() => go(x.id)}><Icon name={x.icon} size={20} /><span>{x.label}</span></button>
         ))}
       </nav>
-      <div className="row-between hub-bar">
-        <h2 className="sec">Blocs</h2>
-        <OwnedFilter value={mine} onChange={setMine} />
-      </div>
+      <LabelSection title="Blocs" meta={`${fmtInt(blocs.filter((b) => b.owned).length)} entamés sur ${fmtInt(blocs.length)}`} action={<OwnedFilter value={mine} onChange={setMine} />} className="lsec-flush" />
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !tree ? <Spinner label="Chargement du catalogue" /> : null}
       {tree && mine && !shown.length ? <p className="empty">Aucune carte pour l'instant. Retire le filtre pour parcourir les blocs.</p> : null}
@@ -87,7 +86,7 @@ export function Blocs({ treeState }) {
               <strong>{s.name}</strong>
               <span className="muted small">{year(s.releaseDate)} · {main.length} set{main.length > 1 ? 's' : ''}</span>
               <Progress value={owned} max={total} thin />
-              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · <span className="money">{fmtEur(value)}</span></b> : null}</span>
+              <span className="small">{fmtInt(owned)} / {fmtInt(total)} cartes{value ? <b className="gold"> · <span className="money">{money(value)}</span></b> : null}</span>
             </div>
             <Icon name="chevron" size={18} className="muted" />
           </button>
@@ -123,7 +122,7 @@ export function Serie({ id, treeState }) {
                 <Progress value={b?.unique || 0} max={total} thin />
                 <span className="small">
                   <span className={b ? '' : 'muted'}>{fmtInt(b?.unique || 0)} / {fmtInt(total)}</span>
-                  {b ? <b className="gold money">{fmtEur(b.value)}</b> : null}
+                  {b ? <b className="gold money">{money(b.value)}</b> : null}
                 </span>
               </div>
             </button>

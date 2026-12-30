@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo } from '../ui/bits.jsx';
+import { Sheet, CardImg, Stepper, Spinner, ErrorBox, Logo, FirstTip } from '../ui/bits.jsx';
 import { displayNum, isBonus } from '../lib/order.js';
 import Icon from '../ui/icons.jsx';
 import { useAsync } from '../lib/hooks.js';
@@ -44,7 +44,7 @@ export default function CardSheet({ cardRef, list, idx, onNav, onClose }) {
   const core = list ? list.filter((c) => !isBonus(c.id)) : null;
   const cpos = core ? core.findIndex((c) => c.id === cardRef.id) : -1;
   const head = <CardHead cardRef={list && pos >= 0 ? list[pos] : cardRef} card={shown} entry={entry} idx={idx} onClose={onClose} pos={cpos} count={core?.length || 0} bonus={isBonus(cardRef.id)} />;
-  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} />;
+  const carousel = <Carousel list={list} pos={pos} cardRef={cardRef} idx={idx} onGo={go} ord={cpos >= 0 && core?.length > 1 ? `${cpos + 1} / ${core.length}` : null} />;
 
   return (
     <Sheet onClose={onClose} title={cardRef.name} wide head={head}>
@@ -72,10 +72,10 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
   const setName = card?.set?.name || meta?.name || '';
   return (
     <div className="slab card-slab">
-      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="back" size={20} /></button>
+      <button className="slab-back" onClick={onClose} aria-label="Fermer la fiche"><Icon name="close" size={20} /></button>
       <div className="slab-main">
         <span className="slab-name">{card?.name || cardRef.name} <b>{num}{official && /^\d+$/.test(String(card?.localId || '')) ? `/${official}` : ''}</b></span>
-        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : count > 1 && pos >= 0 ? <span>{pos + 1} sur {count}</span> : null}</span>
+        <span className="slab-meta"><span>{setName}</span>{cardRef._where ? <span className="slab-where">{cardRef._where}</span> : bonus ? <span className="slab-where">Carte bonus, hors set</span> : null}</span>
       </div>
       <div className="slab-grade">
         {logo ? <Logo src={logo} alt={setName} className="slab-logo" fallback={<strong>{abbr || ''}</strong>} /> : <strong>{abbr || '—'}</strong>}
@@ -90,7 +90,7 @@ function CardHead({ cardRef, card, entry, idx, onClose, pos, count, bonus }) {
  * Carrousel : jusqu'à deux cartes de chaque côté, chacune gardée à l'écran d'une carte à l'autre (clé = carte).
  * Changer de carte ne fait que déplacer et agrandir les cartes déjà affichées : aucun rechargement visible.
  */
-function Carousel({ list, pos, cardRef, idx, onGo }) {
+function Carousel({ list, pos, cardRef, idx, onGo, ord }) {
   const stage = useRef(null);
   const base = list && pos >= 0 ? list : [cardRef];
   const p = list && pos >= 0 ? pos : 0;
@@ -138,7 +138,6 @@ function Carousel({ list, pos, cardRef, idx, onGo }) {
 
   return (
     <div className="holo-nav">
-      {base.length > 1 ? <button className="nav-arrow l" disabled={!prev} onClick={() => onGo(prev)} aria-label="Carte précédente"><Icon name="back" size={20} /></button> : null}
       <div className="holo-stage" ref={stage} onPointerMove={move} onPointerLeave={leave}
         onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={() => { t0.current = null; setDx(null); }}>
         {slots.map(({ c, o }) => (
@@ -151,7 +150,29 @@ function Carousel({ list, pos, cardRef, idx, onGo }) {
           </div>
         ))}
       </div>
-      {base.length > 1 ? <button className="nav-arrow r" disabled={!next} onClick={() => onGo(next)} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button> : null}
+      {base.length > 1 ? (
+        <div className="holo-pager">
+          <button className="icon-btn" disabled={!prev} onClick={() => onGo(prev)} aria-label="Carte précédente"><Icon name="back" size={20} /></button>
+          <span>{ord || ''}</span>
+          <button className="icon-btn" disabled={!next} onClick={() => onGo(next)} aria-label="Carte suivante"><Icon name="chevron" size={20} /></button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Carte pas encore possédée : la question en boutique est « combien ? », pas « combien elle me rapporte ». */
+function PriceStat({ pe, variants, settings }) {
+  const ps = variants.map((v) => ({ v, u: unitPrice(pe, v.key, v.type, settings.priceField) })).filter((x) => x.u != null);
+  if (!ps.length) return <div><small>Prix</small><strong className="muted">—</strong></div>;
+  const base = ps.find((x) => x.v.key === variants[0]?.key) || ps[0];
+  const src = priceSource(pe, base.v.key, base.v.type, settings.priceField);
+  const lo = Math.min(...ps.map((x) => x.u)), hi = Math.max(...ps.map((x) => x.u));
+  return (
+    <div className="span2 price-stat">
+      <small>Prix {base.v.label.toLowerCase()}</small>
+      <strong className="gold">{fmtEur(base.u)} <i className="intl-mark">{src === 'cm' ? 'TL' : src === 'fr~' ? 'FR estimé' : 'FR'}</i></strong>
+      {ps.length > 1 && hi > lo ? <small className="muted">{ps.length} versions, de {fmtEur(lo)} à {fmtEur(hi)}</small> : null}
     </div>
   );
 }
@@ -195,8 +216,8 @@ function CardBody({ card, entry, idx, carousel, stale }) {
             {card.illustrator ? <span>Illus. {card.illustrator}</span> : null}
           </p>
           <div className="owned-sum">
-            <div><small>Possédées</small><strong>{total}</strong></div>
-            <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div>
+            {total ? <div><small>Possédées</small><strong>{total}</strong></div> : <PriceStat pe={pe} variants={baseVariants} settings={settings} />}
+            {total ? <div><small>Valeur</small><strong className="gold">{fmtEur(val?.value || 0)}</strong></div> : <div className="span2"><small>Possédées</small><strong className="muted">Pas encore</strong></div>}
             {val?.costKnown ? (
               <div className="span2"><small>Payé {fmtEur(val.cost)} pour {val.costKnown} exemplaire{val.costKnown > 1 ? 's' : ''}</small>
                 <strong className={val.costedValue - val.cost >= 0 ? 'up' : 'down'}>{val.costedValue - val.cost >= 0 ? '+' : ''}{fmtEur(val.costedValue - val.cost)}</strong></div>
@@ -205,7 +226,10 @@ function CardBody({ card, entry, idx, carousel, stale }) {
           {baseVariants[0] && unitPrice(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) != null && priceSource(pe, baseVariants[0].key, baseVariants[0].type, settings.priceField) === 'cm' ? (
             <p className="intl-note muted small"><b>TL</b><span>Aucun prix FR pour cette carte : prix Cardmarket toutes langues.{fr && !fr.none ? '' : ' Tu peux saisir un prix manuel dans une variante si tu connais le prix FR.'}</span></p>
           ) : null}
-          <h3 className="sub">Variantes <small>{PRICE_FIELDS[settings.priceField].short} Cardmarket · cartes FR</small></h3>
+          {variants.some((v) => !entry?.mp?.[v.key] && priceSource(pe, v.key, v.type, settings.priceField) === 'fr~') ? (
+            <FirstTip id="frest"><b>FR estimé</b> : pas de prix FR propre à cette version, l'app part du prix FR de la carte et applique l'écart observé sur Cardmarket.</FirstTip>
+          ) : null}
+          <h3 className="sub">Variantes <small>prix {PRICE_FIELDS[settings.priceField].short.toLowerCase()} Cardmarket, FR quand il existe</small></h3>
           <ul className="variants">
             {variants.map((v) => {
               const q = entry?.q?.[v.key] || 0;
@@ -414,7 +438,9 @@ function CardActions({ card, entry, base, variants, pe, settings, cm }) {
   const lists = useApp((s) => s.coll.lists);
   const cols = Object.values(lists).filter((l) => l.kind === 'col' && !l.del && l.rule?.type === 'manual');
   const [showCols, setShowCols] = useState(false);
+  const [more, setMore] = useState(false);
   const wished = wish && !wish.del;
+  const inCol = cols.some((c) => (c.cards || []).some((x) => x.id === card.id));
   const owned = Object.values(entry?.q || {}).some((n) => n > 0);
   const cur = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
   const cartQty = (v) => { const l = lists[`cart:${card.id}:${v.key}`]; return l && !l.del ? l.qty || 1 : 0; };
@@ -425,12 +451,13 @@ function CardActions({ card, entry, base, variants, pe, settings, cm }) {
         <button className={`btn small ${wished ? 'on-wish' : 'ghost'}`} onClick={() => { setWish(card, base, !wished); if (!wished) priceFromDetail(card); }}>
           <Icon name="heart" size={18} fill={wished} /> <span>{wished ? 'Souhaitée' : 'Wishlist'}</span>
         </button>
-        <button className={`btn small ${showCols ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={18} /> <span>Collections</span></button>
-        <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={18} /> <span>{inCart ? `Panier (${inCart})` : 'Panier'}</span></button>
         {owned ? (
           <button className={`btn small ${entry?.fs ? 'on-wish' : 'ghost'}`} onClick={() => setForSale(card, !entry?.fs)}><Icon name="tag" size={18} /> <span>{entry?.fs ? 'En vente' : 'À vendre'}</span></button>
         ) : null}
         <a className="btn small ghost cm-btn" href={cm} target="_blank" rel="noreferrer" aria-label="Voir sur Cardmarket, annonces françaises en état Good ou mieux" title="Annonces FR, état Good ou mieux"><Icon name="external" size={18} /> <span>Cardmarket</span></a>
+        {inCart || more ? <button className={`btn small ${inCart || showCart ? 'on-wish' : 'ghost'}`} onClick={() => setShowCart(!showCart)}><Icon name="cart" size={18} /> <span>{inCart ? `Panier (${inCart})` : 'Panier'}</span></button> : null}
+        {inCol || more ? <button className={`btn small ${showCols || inCol ? 'on-wish' : 'ghost'}`} onClick={() => setShowCols(!showCols)}><Icon name="list2" size={18} /> <span>Collections</span></button> : null}
+        {!more && !(inCart && inCol) ? <button className="btn small ghost more-btn" onClick={() => setMore(true)} aria-label="Plus d'actions : panier, collections"><Icon name="more" size={18} /></button> : null}
       </div>
       {wished ? (
         <label className="field inline">

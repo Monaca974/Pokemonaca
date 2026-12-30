@@ -1,15 +1,15 @@
 // Bilan des dépenses : ce que la collection a coûté, ce que valent ces achats, la part venue des boosters.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAsync, go } from '../lib/hooks.js';
+import { useAsync, go, money } from '../lib/hooks.js';
 import { useApp, settingsOf, fetchHistory } from '../lib/store.js';
 import { summarize, cardValue, sealedValue, paidOf, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
 import { fmtEur, fmtInt } from '../lib/format.js';
-import { Segmented, CardImg } from '../ui/bits.jsx';
+import { Segmented, CardImg, EyeToggle } from '../ui/bits.jsx';
 import Icon from '../ui/icons.jsx';
 
 const pct = (gain, cost) => (cost > 0 ? `${gain >= 0 ? '+' : ''}${Math.round((gain / cost) * 100)} %` : '');
-const signed = (x) => `${x >= 0 ? '+' : ''}${fmtEur(x)}`;
+const signed = (x) => `${money(x, true)}`;
 const monthOf = (d) => (d ? new Date(d).toLocaleDateString('fr-CA').slice(0, 7) : null);
 const monthLabel = (m) => new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
 
@@ -88,7 +88,7 @@ export default function Bilan({ idx, openCard }) {
     <div className="page bilan">
       <header className="page-head">
         <button className="link-back" onClick={() => go('stats')}><Icon name="back" size={16} /> Stats</button>
-        <h1>Bilan</h1>
+        <div className="head-row"><h1>Bilan</h1><EyeToggle /></div>
         <p className="muted small">Ce que t'a coûté ta collection et ce que valent ces achats aujourd'hui.</p>
       </header>
 
@@ -100,30 +100,30 @@ export default function Bilan({ idx, openCard }) {
         </tbody>
         <tfoot><KpiRow title="Total" spent={sum.cost} value={sum.costedValue} gain={totalGain} /></tfoot>
       </table>
-      <p className="bilan-note small muted">Les {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters (sans prix d'achat) valent <strong>{fmtEur(sum.boosterValue)}</strong> : elles ne comptent pas dans la plus-value. Valeur totale de la collection : <strong>{fmtEur(sum.total)}</strong>.</p>
+      <p className="bilan-note small muted">Les {fmtInt(sum.boosterCards)} carte{sum.boosterCards > 1 ? 's' : ''} tirées de boosters (sans prix d'achat) valent <strong>{money(sum.boosterValue)}</strong> : elles ne comptent pas dans la plus-value. Valeur totale de la collection : <strong>{money(sum.total)}</strong>.</p>
       <section className="panel">
         <h2 className="sec">Boosters ouverts <small className="muted">dépense à part</small></h2>
         {!B.boosters.length ? (
-          <p className="muted small">Compte tes boosters ouverts depuis la page de chaque extension (bloc « Boosters ouverts »), avec le prix moyen d'un booster : leur coût apparaîtra ici, comparé à la valeur des cartes tirées.</p>
+          <p className="muted small">Note tes boosters ouverts depuis la page de chaque extension (« Boosters »), avec le prix moyen d'un booster : leur coût apparaîtra ici.</p>
         ) : (
           <>
             <div className="bilan-boost">
               <div><small>Boosters</small><strong>{fmtInt(B.boosterN)}</strong></div>
-              <div><small>Dépensé</small><strong>{fmtEur(B.boosterSpent)}</strong>{B.boosterNoPrice ? <span className="muted small">{B.boosterNoPrice} set{B.boosterNoPrice > 1 ? 's' : ''} sans prix</span> : null}</div>
+              <div><small>Dépensé</small><strong>{money(B.boosterSpent)}</strong>{B.boosterNoPrice ? <span className="muted small">{B.boosterNoPrice} set{B.boosterNoPrice > 1 ? 's' : ''} sans prix</span> : null}</div>
             </div>
             <table className="bilan-table boost-table">
-              <thead><tr><th scope="col">Set</th><th scope="col">Dépensé</th><th scope="col">Cartes tirées</th><th scope="col">Écart</th></tr></thead>
+              <thead><tr><th scope="col">Set</th><th scope="col">Dépensé</th><th scope="col">Cartes sans prix d'achat</th></tr></thead>
               <tbody>
                 {B.blocs.flatMap((b) => b.sets).filter((s) => s.boosters).map((s) => (
                   <tr key={s.id}>
                     <th scope="row"><button className="link-btn row-link" onClick={() => go('set', s.id)}>{s.name}</button><small className="muted">{fmtInt(s.boosters)} booster{s.boosters > 1 ? 's' : ''}{s.boosterPrice != null ? ` × ${fmtEur(s.boosterPrice)}` : ' · prix à saisir'}</small></th>
-                    <td>{s.boosterSpent != null ? fmtEur(s.boosterSpent) : '—'}</td>
-                    <td>{fmtEur(s.boosterValue)}</td>
-                    <td className={s.boosterSpent ? (s.boosterValue - s.boosterSpent >= 0 ? 'up' : 'down') : ''}>{s.boosterSpent ? signed(s.boosterValue - s.boosterSpent) : '—'}</td>
+                    <td>{s.boosterSpent != null ? money(s.boosterSpent) : '—'}</td>
+                    <td>{money(s.boosterValue)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="muted small">L'app ne sait pas de quel booster vient chaque carte : la colonne compte toutes les cartes du set sans prix d'achat.</p>
           </>
         )}
       </section>
@@ -144,7 +144,7 @@ export default function Bilan({ idx, openCard }) {
                       <li key={d.id + d.vk + d.paid}>
                         <button className="var-row" onClick={() => openCard(tileOf(d))}>
                           <CardImg src={cardImage(tileOf(d), 'low', idx)} alt="" label={d.e.l} className="thumb" />
-                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {fmtEur(d.paid)} · vaut {fmtEur(d.value)}</small></span>
+                          <span className="row-main"><strong>{d.e.n}</strong><small className="muted">{idx?.[d.e.s]?.name || d.e.s} · payé {money(d.paid)} · vaut {money(d.value)}</small></span>
                           <span className="row-price"><strong className={d.gain >= 0 ? 'up' : 'down'}>{signed(d.gain)}</strong><small className="muted">{pct(d.gain, d.paid)}</small></span>
                         </button>
                       </li>
@@ -170,8 +170,8 @@ function KpiRow({ title, spent, value, gain, sub }) {
   return (
     <tr className={empty ? 'empty-row' : ''}>
       <th scope="row">{title}{sub ? <small className="muted">{sub}</small> : null}</th>
-      <td>{empty ? '—' : fmtEur(spent)}</td>
-      <td>{empty ? '—' : fmtEur(value)}</td>
+      <td>{empty ? '—' : money(spent)}</td>
+      <td>{empty ? '—' : money(value)}</td>
       <td className={empty || !gain ? '' : gain > 0 ? 'up' : 'down'}>{empty ? '—' : <>{signed(gain)}{spent ? <small>{pct(gain, spent)}</small> : null}</>}</td>
     </tr>
   );
@@ -184,9 +184,9 @@ function BlocRow({ b }) {
     <div className="bloc-bilan">
       <button className="bl-row head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="bl-name"><Icon name="chevron" size={14} className={`chev ${open ? 'open' : ''}`} /> {b.name}</span>
-        <span className="bl-num"><small>dépensé</small>{fmtEur(b.cost)}</span>
+        <span className="bl-num"><small>dépensé</small>{money(b.cost)}</span>
         <span className="bl-num"><small>plus-value</small><b className={gain >= 0 ? 'up' : 'down'}>{b.cost || b.costedValue ? signed(gain) : '—'}</b></span>
-        <span className="bl-num"><small>booster</small><b className="gold">{fmtEur(b.boosterValue)}</b></span>
+        <span className="bl-num"><small>tirées en booster</small><b className="gold">{money(b.boosterValue)}</b></span>
       </button>
       {open ? (
         <ul className="bilan-rows sub">
@@ -195,10 +195,10 @@ function BlocRow({ b }) {
             return (
               <li key={s.id}>
                 <button className="bl-row" onClick={() => go('set', s.id)}>
-                  <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${fmtEur(s.boosterSpent)}` : ''}</small> : null}</span>
-                  <span className="bl-num"><small>dépensé</small>{fmtEur(s.cost)}</span>
+                  <span className="bl-name">{s.name}{s.boosters ? <small className="muted">{fmtInt(s.boosters)} boosters ouverts{s.boosterSpent != null ? ` · ${money(s.boosterSpent)}` : ''}</small> : null}</span>
+                  <span className="bl-num"><small>dépensé</small>{money(s.cost)}</span>
                   <span className="bl-num"><small>plus-value</small><b className={g >= 0 ? 'up' : 'down'}>{s.cost || s.costedValue ? signed(g) : '—'}</b></span>
-                  <span className="bl-num"><small>booster</small><b className="gold">{fmtEur(s.boosterValue)}</b></span>
+                  <span className="bl-num"><small>tirées en booster</small><b className="gold">{money(s.boosterValue)}</b></span>
                 </button>
               </li>
             );
@@ -252,9 +252,9 @@ function ProfitChart({ live }) {
       {pts.length >= 2 && !flat ? <div className="legend small"><span><i className="sw spent" /> Dépensé</span><span><i className="sw worth" /> Valeur de ces achats</span></div> : null}
       <div className={`chart ${pts.length < 2 || flat ? 'is-empty' : ''}`} ref={ref} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         {pts.length < 2 || flat ? (
-          <p className="muted small chart-empty">{pts.length < 2 ? "Aujourd'hui" : `Depuis le ${new Date(pts[0].d).toLocaleDateString('fr-FR')}, rien n'a bougé`} : {fmtEur(live.cost)} dépensés pour des achats qui valent {fmtEur(live.costedValue)}. La courbe apparaîtra quand les valeurs bougeront.</p>
+          <p className="muted small chart-empty">{pts.length < 2 ? "Aujourd'hui" : `Depuis le ${new Date(pts[0].d).toLocaleDateString('fr-FR')}, rien n'a bougé`} : {money(live.cost)} dépensés pour des achats qui valent {money(live.costedValue)}. La courbe apparaîtra quand les valeurs bougeront.</p>
         ) : (
-          <svg width={w} height={H} role="img" aria-label={`Dépensé ${fmtEur(live.cost)}, valeur de ces achats ${fmtEur(live.costedValue)}`}>
+          <svg width={w} height={H} role="img" aria-label={`Dépensé ${money(live.cost)}, valeur de ces achats ${money(live.costedValue)}`}>
             <path d={line('cost')} className="ln spent" />
             <path d={line('costed')} className="ln worth" />
             {hp ? (
@@ -271,7 +271,7 @@ function ProfitChart({ live }) {
         {hp ? (
           <div className="tip" style={{ left: Math.min(Math.max(x(hover), 85), w - 85) }}>
             <b>{new Date(hp.d).toLocaleDateString('fr-FR')}</b>
-            <span>Dépensé {fmtEur(hp.cost)}</span><span>Valeur {fmtEur(hp.costed)}</span>
+            <span>Dépensé {money(hp.cost)}</span><span>Valeur {money(hp.costed)}</span>
             <span className={hp.costed - hp.cost >= 0 ? 'up' : 'down'}>{signed(hp.costed - hp.cost)}</span>
           </div>
         ) : null}
@@ -304,7 +304,7 @@ function MonthlySpend({ months }) {
     return (
       <section className="panel chart-panel">
         <h2 className="sec">Dépenses par mois</h2>
-        <p className="muted small">{m ? `Un seul mois avec des achats pour l'instant : ${monthLabel(m.m)}, ${fmtEur(m.cards)} de cartes${m.sealed ? ` et ${fmtEur(m.sealed)} de scellés` : ''}. Le graphique apparaîtra à partir de deux mois.` : 'Aucun achat avec prix renseigné pour l\'instant.'}</p>
+        <p className="muted small">{m ? `Un seul mois avec des achats pour l'instant : ${monthLabel(m.m)}, ${money(m.cards)} de cartes${m.sealed ? ` et ${money(m.sealed)} de scellés` : ''}. Le graphique apparaîtra à partir de deux mois.` : 'Aucun achat avec prix renseigné pour l\'instant.'}</p>
       </section>
     );
   }
@@ -337,7 +337,7 @@ function MonthlySpend({ months }) {
         )}
         {hm ? (
           <div className="tip" style={{ left: Math.min(Math.max(hover * bw + bw / 2, 75), w - 75) }}>
-            <b>{monthLabel(hm.m)}</b><span>Cartes {fmtEur(hm.cards)}</span><span>Scellés {fmtEur(hm.sealed)}</span>
+            <b>{monthLabel(hm.m)}</b><span>Cartes {money(hm.cards)}</span><span>Scellés {money(hm.sealed)}</span>
           </div>
         ) : null}
       </div>

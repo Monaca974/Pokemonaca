@@ -56,6 +56,12 @@ export function findSlab(gc, gcn, except) {
   return items.find((x) => x.k !== except && x.graded?.gcn === gcn && (!gc || !x.graded.gc || x.graded.gc === gc)) || null;
 }
 /** Carte non reconnue : une ligne avec la photo, à chercher à la main. */
+/** Retire les lignes « non reconnue » des dernières secondes (la même carte, reconnue juste après). */
+export function dropRecentUnknown(ms = 6000) {
+  const n = items.length;
+  items = items.filter((x) => !(x.unknown && Date.now() - (x.t || 0) < ms));
+  if (items.length !== n) save();
+}
 export function pushUnknown(thumb) {
   items = [{ k: uid(), id: null, name: 'Carte non reconnue', unknown: true, thumb, alt: [], qty: 1, vk: null, cond: null, bp: '', graded: null, t: Date.now() }, ...items];
   save();

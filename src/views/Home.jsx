@@ -1,6 +1,6 @@
 // Accueil : valeur de la collection (masquable), accès à « Ma collection », recherches de carte et d'extension, derniers ajouts.
 import { useDeferredValue, useMemo, useState } from 'react';
-import { go, usePref } from '../lib/hooks.js';
+import { go, usePref, money, MASK } from '../lib/hooks.js';
 import { useApp, settingsOf } from '../lib/store.js';
 import { summarize, qtyOf } from '../lib/value.js';
 import { cardImage } from '../lib/tcgdex.js';
@@ -41,7 +41,7 @@ export default function Home({ idx, openCard }) {
         <button className="icon-btn hero-gear" onClick={() => go('reglages')} aria-label="Réglages"><Icon name="gear" /></button>
         <button className="hero-main" onClick={() => go('stats')} aria-label="Voir les statistiques">
           <span className="eyebrow">Valeur estimée de la collection</span>
-          <span className={`hero-value ${hidden ? 'masked' : ''}`}>{hidden ? '•••••• €' : fmtEur(sum.total)}</span>
+          <span className={`hero-value ${hidden ? 'masked' : ''}`}>{hidden ? MASK : fmtEur(sum.total)}</span>
           <span className="muted small hero-split">
             {hidden ? <>{fmtInt(sum.cards)} carte{sum.cards > 1 ? 's' : ''}{sum.sealedCount ? ` et ${fmtInt(sum.sealedCount)} scellé${sum.sealedCount > 1 ? 's' : ''}` : ''}</>
               : <>dont cartes {fmtEur(sum.cardsValue)}{sum.sealedCount ? ` · scellés ${fmtEur(sum.sealedValue)}` : ''}</>}
@@ -112,7 +112,7 @@ function SetsInProgress({ idx }) {
               <div className="set-card-info">
                 <strong>{st.name}{done ? <CompleteTag small /> : null}</strong>
                 <Progress value={b.unique} max={total} thin />
-                <span className="small"><span>{fmtInt(b.unique)} / {fmtInt(total)}</span><b className="gold">{fmtEur(b.value)}</b></span>
+                <span className="small"><span>{fmtInt(b.unique)} / {fmtInt(total)}</span><b className="gold">{money(b.value)}</b></span>
               </div>
             </button>
           );
@@ -123,7 +123,7 @@ function SetsInProgress({ idx }) {
 }
 
 /** Une seule recherche : extensions (par nom, sigle ou bloc) puis cartes. Touche « / » sur ordinateur. */
-function HomeSearch({ idx, openCard }) {
+export function HomeSearch({ idx, openCard }) {
   const [q, setQ] = useState('');
   const dq = useDeferredValue(q);
   const [active, setActive] = useState(false);

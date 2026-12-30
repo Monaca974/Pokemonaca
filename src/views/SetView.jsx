@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAsync, go } from '../lib/hooks.js';
+import { useAsync, go, money } from '../lib/hooks.js';
 import { getSet, getCard, cardImage } from '../lib/tcgdex.js';
 import { pool } from '../lib/tcgdexCore.js';
 import { variantsOf } from '../lib/variants.js';
@@ -10,7 +10,7 @@ import { useCostPrefs, costOf, CostControls, CostSummary } from './Cost.jsx';
 
 const withFr = (pe, fr) => (fr ? { ...pe, fr } : pe);
 import { fmtEur, fmtInt, cmpLocal, year, pctDone } from '../lib/format.js';
-import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper } from '../ui/bits.jsx';
+import { Logo, Segmented, Spinner, ErrorBox, Sheet, CardImg, Stepper, FirstTip } from '../ui/bits.jsx';
 import CardTile from '../ui/CardTile.jsx';
 import Icon from '../ui/icons.jsx';
 import Binder from './Binder.jsx';
@@ -18,6 +18,34 @@ import InfoTip from '../ui/InfoTip.jsx';
 import { CompleteTag, isComplete } from '../ui/Complete.jsx';
 
 const LSK = 'pm.view';
+
+/** Rond autour du pourcentage : il se ferme à 100 %. */
+function ProgressRing({ value, max, children }) {
+  const r = 27, c = 2 * Math.PI * r;
+  const f = max ? Math.min(1, value / max) : 0;
+  return (
+    <span className="pring" role="img" aria-label={`${value} cartes sur ${max}`}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle className="pring-track" cx="32" cy="32" r={r} />
+        <circle className="pring-fill" cx="32" cy="32" r={r} strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 32 32)" />
+      </svg>
+      <span className="pring-val">{children}</span>
+    </span>
+  );
+}
+
+/** Version en deux ou trois lettres, pour les compteurs de la vue Liste. */
+export function vAbbr(v) {
+  const l = v.label || '';
+  if (/1re|first/i.test(l)) return '1re';
+  if (/sans ombre|shadowless/i.test(l)) return 'SO';
+  if (/illimit|unlimited/i.test(l)) return 'Ill.';
+  if (/copyright|©/i.test(l)) { const m = l.match(/(\d{2})(?!.*\d)/); return `©${m ? m[1] : ''}`; }
+  if (/tampon|stamp|logo/i.test(l)) return 'Tamp.';
+  if (v.type === 'reverse' || /reverse/i.test(l)) return 'Rev.';
+  if (v.type === 'holo' || /holo/i.test(l)) return 'Holo';
+  return 'Norm.';
+}
 
 export default function SetView({ id, idx, openCard }) {
   const children = idx?.[id]?.children || [];
@@ -36,6 +64,7 @@ export default function SetView({ id, idx, openCard }) {
   const [sort, setSort] = useState('num');
   const [details, setDetails] = useState({});
   const [quick, setQuick] = useState(false);
+  const [entering, setEntering] = useState(false); // mode saisie : un toucher sur une carte = +1
   const [showOpts, setShowOpts] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -77,13 +106,13 @@ export default function SetView({ id, idx, openCard }) {
     const rows = allCards.map((c) => {
       const d = details[c.id];
       const vars = d ? variantsOf(d) : null;
-      const pe = d ? withFr(compactPrice(d, vars), prices[c.id]?.fr) : prices[c.id];
+      const pe = d ? withFr(compactPrice(d, vars), prices[c.id]?.fr) : null;
       const base = vars?.[0];
       const unit = base ? unitPrice(pe, base.key, base.type, settings.priceField) : null;
       const intl = unit != null && priceSource(pe, base.key, base.type, settings.priceField) === 'cm';
       const e = cards[c.id];
       const q = qtyOf(e);
-      const cv = q ? cardValue(e, prices[c.id] || pe, settings) : null;
+      const cv = q ? cardValue(e, prices[c.id] || pe || {}, settings) : null;
       const value = cv ? cv.value : 0;
       const ownedVariants = vars ? vars.filter((v) => e?.q?.[v.key] > 0).length : 0;
       const partial = q > 0 && !!vars && vars.some((v) => !(e?.q?.[v.key] > 0));
@@ -139,6 +168,12 @@ export default function SetView({ id, idx, openCard }) {
   const total = info ? info.total : 0;
   const isEn = set?.lang === 'en' || meta?.lang === 'en';
 
+  const addOne = (r) => {
+    if (!r.d || !r.vars?.length) return;
+    const v = (version && r.vars.find((x) => versionCat(x).id === version)) || r.vars[0];
+    addQty(r.d, v, 1);
+  };
+
   const togglePick = (r) => {
     const v = r.vars?.[0];
     if (!v) return;
@@ -156,7 +191,9 @@ export default function SetView({ id, idx, openCard }) {
           <p className="slab-meta">{isEn ? <span className="badge">EN</span> : null}<span>{set?.serie?.name || meta?.serieName}</span>{set?.releaseDate ? <span>{year(set.releaseDate)}</span> : null}{set?.abbreviation?.official ? <span>{set.abbreviation.official}</span> : null}</p>
         </div>
         {info ? (
-          <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées"><strong>{info.owned && pctDone(info.owned, info.total) === 0 ? '<1' : pctDone(info.owned, info.total)} %</strong><small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
+          <div className={`slab-grade ${isComplete(info.owned, info.total) ? 'is-complete' : ''}`} title="Cartes possédées">
+            <ProgressRing value={info.owned} max={info.total}><strong>{info.owned && pctDone(info.owned, info.total) === 0 ? '<1' : pctDone(info.owned, info.total)} %</strong></ProgressRing>
+            <small>{fmtInt(info.owned)}/{fmtInt(info.total)}</small>{isComplete(info.owned, info.total) ? <CompleteTag /> : null}</div>
         ) : null}
       </header>
 
@@ -167,7 +204,7 @@ export default function SetView({ id, idx, openCard }) {
         <>
           <section className="set-sum">
             <div className="set-sum-row">
-              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{fmtEur(info.value)}</strong></p>
+              <p><small>Valeur <InfoTip label="la valeur">Prix des cartes françaises sur Cardmarket. Sans prix français, l'app prend le prix toutes langues : la carte porte alors la mention <b>TL</b>.</InfoTip></small><strong className="money">{money(info.value)}</strong></p>
               <p><small>Master set <InfoTip label="le master set">Toutes les versions de chaque carte : normale, reverse, holo, tampons… Les cartes bonus n'y comptent pas.</InfoTip></small><strong>{info.masterReady ? `${fmtInt(info.masterOwned)} / ${fmtInt(info.masterTotal)}` : '…'}</strong>
                 {info.bonus ? <em className="bonus-mini" title="Mew R, G et B : hors pourcentage et hors master set">+ bonus {fmtInt(info.bonusOwned)}/{fmtInt(info.bonus)}</em> : null}</p>
               <BoosterStat setId={set.id} info={info} onOpen={() => setBoostOpen(true)} />
@@ -175,7 +212,13 @@ export default function SetView({ id, idx, openCard }) {
             </div>
           </section>
 
-          <div className="toolbar-zone set-tools">
+          <div className={`toolbar-zone set-tools ${mini ? 'stuck' : ''}`}>
+            {mini ? (
+              <div className="sticky-id" aria-hidden="true">
+                <b>{set?.abbreviation?.official || ''}</b><span>{set?.name || meta?.name}</span>
+                <span className="sticky-count">{fmtInt(info.owned)}/{fmtInt(info.total)}</span>
+              </div>
+            ) : null}
             {view !== 'binder' ? (
               <Segmented small value={filter} onChange={setFilter} label="Filtrer les cartes" options={[
                 { value: 'all', label: 'Toutes' }, { value: 'owned', label: 'Possédées' }, { value: 'missing', label: 'Manquantes' },
@@ -186,6 +229,7 @@ export default function SetView({ id, idx, openCard }) {
               aria-label={`Affichage : ${view === 'grid' ? 'grille' : view === 'list' ? 'liste' : 'classeur'}${sort === 'price' && view !== 'binder' ? ', tri par prix' : ''}${version && view !== 'binder' ? ', une version' : ''}`}>
               <Icon name={view} size={18} />
             </button>
+            <button className={`btn small quick-inline ${entering ? 'on-entry' : 'ghost'}`} onClick={() => setEntering(!entering)} aria-pressed={entering}><Icon name="tap" size={16} /> {entering ? 'Mode saisie : actif' : 'Mode saisie'}</button>
             <button className="btn ghost small quick-inline" onClick={() => setQuick(true)}><Icon name="bolt" size={16} /> Saisie rapide</button>
             {showOpts ? (
               <Sheet onClose={() => setShowOpts(false)} title="Affichage">
@@ -211,6 +255,8 @@ export default function SetView({ id, idx, openCard }) {
             ) : null}
           </div>
 
+          {info.rows.some((r) => r.intl) ? <FirstTip id="tl"><b className="intl-mark">TL</b> sur une carte : pas de prix FR connu, c'est le prix Cardmarket toutes langues.</FirstTip> : null}
+          {info.bonus ? <FirstTip id="bonus">Les cartes <b>Bonus</b> de ce set sont à part : elles ne comptent ni dans le %, ni dans le master set, ni dans le coût pour compléter.</FirstTip> : null}
           {picking ? (
             <div className="pick-bar">
               <span><Icon name="cart" size={16} /> Touche les cartes à ajouter au panier (version de base). Retouche pour retirer.</span>
@@ -221,7 +267,7 @@ export default function SetView({ id, idx, openCard }) {
           {view === 'binder' ? (
             <section className="group">
               <Binder setId={id} idx={idx} rows={[...info.rows].sort((a, b) => cmpOrder(a.key, b.key))}
-                onOpen={(c, list) => (picking ? togglePick(info.rows.find((r) => r.c.id === c.id) || { c }) : openCard(c, list))} />
+                onOpen={(c, list) => (picking ? togglePick(info.rows.find((r) => r.c.id === c.id) || { c }) : entering ? addOne(info.rows.find((r) => r.c.id === c.id) || {}) : openCard(c, list))} />
             </section>
           ) : null}
           {view !== 'binder' && !shown.length ? <p className="empty">{filter === 'owned' ? 'Aucune carte ne correspond pour le moment.' : filter === 'partial' ? 'Aucune carte avec une version manquante.' : version ? 'Aucune carte ne correspond.' : 'Set complet, bravo !'}</p> : null}
@@ -232,14 +278,16 @@ export default function SetView({ id, idx, openCard }) {
                 <div className="tiles">
                   {rows.map((r) => (
                     <CardTile key={r.c.id} card={r.t} entry={r.e} price={r.unit} intl={r.intl} img={cardImage(r.c, 'low', idx)} partial={r.partial} versions={r.vars ? [r.ownedVariants, r.vars.length] : null} bonus={isBonus(r.c.id)}
-                      picked={inCart[r.c.id]} onOpen={picking ? () => togglePick(r) : () => openCard(r.c, rows.map((x) => x.c))} />
+                      picked={inCart[r.c.id]} entryMode={entering}
+                      onOpen={picking ? () => togglePick(r) : entering ? () => addOne(r) : () => openCard(r.c, rows.map((x) => x.c))}
+                      onLong={() => openCard(r.c, rows.map((x) => x.c))} />
                   ))}
                 </div>
               ) : (
                 <ul className="rows">
                   {rows.map((r) => (
                     <li key={r.c.id} className={r.q ? 'owned' : 'missing'}>
-                      <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : openCard(r.c, rows.map((x) => x.c)))}>
+                      <button className={`row ${inCart[r.c.id] ? 'picked' : ''}`} onClick={() => (picking ? togglePick(r) : entering ? addOne(r) : openCard(r.c, rows.map((x) => x.c)))}>
                         <span className="num">{r.t.localId}</span>
                         <CardImg src={cardImage(r.c, 'low', idx)} alt="" label={r.c.localId} className="thumb" />
                         <span className="row-main">
@@ -247,12 +295,12 @@ export default function SetView({ id, idx, openCard }) {
                           <small className="muted">{r.d?.rarity || ''}</small>
                           <span className="vchips">
                             {(r.vars || []).map((v) => (
-                              <span key={v.key} title={v.label} className={`vchip ${r.e?.q?.[v.key] ? 'on' : ''}`}><i className={`pip ${v.type}`} />{r.e?.q?.[v.key] || 0}</span>
+                              <span key={v.key} title={v.label} className={`vchip ${r.e?.q?.[v.key] ? 'on' : ''}`}><i className={`pip ${v.type}`} />{vAbbr(v)} {r.e?.q?.[v.key] || 0}</span>
                             ))}
                           </span>
                         </span>
                         <span className="row-price">
-                          <strong>{r.unit != null ? fmtEur(r.unit) : '—'}</strong>
+                          <strong>{r.unit != null ? fmtEur(r.unit) : r.d ? '—' : '…'}{r.intl ? <i className="intl-mark" aria-label="toutes langues">TL</i> : null}</strong>
                           {r.q ? <small className="gold">{fmtEur(r.value)}</small> : null}
                         </span>
                       </button>
@@ -268,8 +316,22 @@ export default function SetView({ id, idx, openCard }) {
         </>
       ) : null}
 
-      {info && !quick ? <button className={`btn fab ${mini ? 'mini' : ''}`} onClick={() => setQuick(true)} aria-label="Saisie rapide"><Icon name="bolt" size={20} /><span>Saisie rapide</span></button> : null}
-      {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires comptent comme obtenues en booster, sans prix d'achat.</p></div></Sheet> : null}
+      {info && !quick ? (
+        <div className={`set-dock ${entering ? 'entering' : ''}`}>
+          {entering ? (
+            <>
+              <span className="dock-msg"><b>Mode saisie</b> touche une carte : +1{version ? ` (${versions.find((x) => x.value === version)?.label || 'version filtrée'})` : ''} · appui long : fiche</span>
+              <button className="btn small primary" onClick={() => setEntering(false)}>Terminer</button>
+            </>
+          ) : (
+            <>
+              <button className="btn small ghost" onClick={() => setEntering(true)}><Icon name="tap" size={18} /> Mode saisie</button>
+              <button className="btn small ghost" onClick={() => setQuick(true)}><Icon name="bolt" size={18} /> Saisie rapide</button>
+            </>
+          )}
+        </div>
+      ) : null}
+      {boostOpen && info ? <Sheet onClose={() => setBoostOpen(false)} title="Boosters ouverts"><div className="boost-sheet"><h2>Boosters ouverts</h2><BoosterPanel setId={set.id} info={info} /><p className="muted small">Les boosters sont une dépense à part : les cartes que tu en tires n'ont pas de prix d'achat.</p></div></Sheet> : null}
       {costOpen && info ? <CompleteSheet info={info} loadedCount={Object.keys(details).length} onClose={() => setCostOpen(false)} onPick={() => { setCostOpen(false); setPicking(true); }} /> : null}
       {quick && set ? <QuickAdd groups={groups} details={details} idx={idx} onClose={() => setQuick(false)} /> : null}
     </div>
@@ -300,6 +362,18 @@ function QuickAdd({ groups, details, idx, onClose }) {
   const set = groups.find((g) => g.id === gid) || groups[0];
   const [text, setText] = useState('');
   const [type, setType] = useState('base');
+  const taRef = useRef(null);
+  // versions réellement présentes dans ce set (« Holo logo 30 ans », « Reverse »…)
+  const kinds = useMemo(() => {
+    const m = new Map();
+    for (const c of set.cards) for (const v of (details[c.id] ? variantsOf(details[c.id]) : []).slice(1)) { const k = versionCat(v); if (!m.has(k.id)) m.set(k.id, k.label); }
+    return [...m.entries()].slice(0, 3).map(([value, label]) => ({ value, label }));
+  }, [set, details]);
+  const key = (k) => {
+    if (k === '⌫') setText((t) => t.slice(0, -1));
+    else setText((t) => (k === ' ' && (!t || t.endsWith(' ')) ? t : t + k));
+    setDone(null);
+  };
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
   const { found, unknown } = useMemo(() => parseNumbers(text, set.cards), [text, set]);
@@ -311,8 +385,8 @@ function QuickAdd({ groups, details, idx, onClose }) {
       const d = details[c.id] || (await getCard(c.id).catch(() => null));
       if (!d) continue;
       const vars = variantsOf(d);
-      const v = (type !== 'base' && vars.find((x) => x.type === type && !x.special)) || vars.find((x) => x.type === type) || vars[0];
-      if (type !== 'base' && v.type !== type) continue; // cette variante n'existe pas pour la carte
+      const v = type === 'base' ? vars[0] : vars.find((x) => versionCat(x).id === type);
+      if (!v) continue; // cette version n'existe pas pour la carte
       addQty(d, v, 1); n++;
     }
     setBusy(false); setDone({ n, skipped: found.length - n }); setText('');
@@ -326,11 +400,15 @@ function QuickAdd({ groups, details, idx, onClose }) {
         {groups.length > 1 ? (
           <Segmented small value={gid} onChange={(v) => { setGid(v); setDone(null); }} options={groups.map((g, i) => ({ value: g.id, label: i ? g.name.replace(groups[0].name, '').trim() || g.name : 'Set principal' }))} />
         ) : null}
-        <textarea autoFocus rows={3} value={text} onChange={(e) => { setText(e.target.value); setDone(null); }}
-          placeholder="1, 12, 45-48, 101" inputMode="text" />
-        <Segmented small value={type} onChange={setType} options={[
-          { value: 'base', label: 'Variante de base' }, { value: 'reverse', label: 'Reverse' }, { value: 'holo', label: 'Holo' },
-        ]} />
+        <textarea ref={taRef} rows={2} value={text} onChange={(e) => { setText(e.target.value); setDone(null); }}
+          placeholder="1 12 45-48 101" inputMode="none" aria-label="Numéros des cartes" />
+        <div className="keypad" role="group" aria-label="Pavé numérique">
+          {['7', '8', '9', '4', '5', '6', '1', '2', '3', ' ', '0', '-', '⌫'].map((k) => (
+            <button key={k} type="button" className={k === ' ' ? 'kp-space' : k === '⌫' ? 'kp-del' : ''} onClick={() => key(k)}
+              aria-label={k === ' ' ? 'Espace (carte suivante)' : k === '⌫' ? 'Effacer' : k === '-' ? 'Tiret (plage)' : k}>{k === ' ' ? 'suivante' : k}</button>
+          ))}
+        </div>
+        <Segmented small value={type} onChange={setType} label="Version à ajouter" options={[{ value: 'base', label: 'Version de base' }, ...kinds]} />
         {found.length ? (
           <div className="quick-preview">
             {found.map((c, i) => (
@@ -354,6 +432,7 @@ function QuickAdd({ groups, details, idx, onClose }) {
 /** Combien coûterait de compléter le set (une carte par numéro) ou le master set (toutes les variantes). */
 function CompleteSheet({ info, loadedCount, onClose, onPick }) {
   const [mode, setMode] = useState('set');
+  const [withBonus, setWithBonus] = useState(false);
   const [prefs, setPrefs] = useCostPrefs();
   const prices = useApp((s) => s.prices);
   const [added, setAdded] = useState(0);
@@ -361,6 +440,7 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
     const out = [];
     for (const r of info.rows) {
       if (!r.vars?.length) continue;
+      if (!withBonus && isBonus(r.c.id)) continue; // cartes bonus : hors set, en option
       const card = { ...r.c, s: r.c.g };
       if (mode === 'set') {
         if (!r.q) out.push({ id: r.c.id, vk: r.vars[0].key, vt: r.vars[0].type, pe: r.pe, card, variant: r.vars[0], detail: r.d });
@@ -369,7 +449,7 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
       }
     }
     return out;
-  }, [info, mode]);
+  }, [info, mode, withBonus]);
   const res = useMemo(() => costOf(items, prices, prefs), [items, prices, prefs]);
   const ids = useMemo(() => [...new Set(items.map((i) => i.id))], [items]);
   useEffect(() => {
@@ -385,6 +465,10 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
         <h2 className="sheet-title">Coût pour compléter</h2>
         <Segmented value={mode} onChange={setMode} options={[{ value: 'set', label: 'Set (1 par numéro)' }, { value: 'master', label: 'Master set' }]} />
         <CostControls prefs={prefs} onChange={setPrefs} />
+        {info.bonus ? (
+          <label className="toggle small-toggle"><input type="checkbox" checked={withBonus} onChange={(e) => setWithBonus(e.target.checked)} />
+            <span>Compter les cartes bonus ({info.bonus - info.bonusOwned} manquante{info.bonus - info.bonusOwned > 1 ? 's' : ''})</span></label>
+        ) : null}
         {!info.masterReady ? <p className="muted small">Chargement des cartes… {loadedCount} / {info.rows.length}</p> : null}
         {!items.length && info.masterReady ? <p className="empty">Rien ne manque, bravo !</p> : (
           <>
@@ -417,12 +501,10 @@ function CompleteSheet({ info, loadedCount, onClose, onPick }) {
 function BoosterStat({ setId, info, onOpen }) {
   const b = useApp((s) => s.coll.lists[`boost:${setId}`]);
   const n = b && !b.del ? b.n || 0 : 0;
-  const spent = b?.p != null ? n * b.p : null;
-  const ratio = spent ? info.boosterValue / spent : null;
   return (
     <button className="set-stat" onClick={onOpen} aria-label={n ? `${n} booster${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}, voir le détail` : 'Noter les boosters ouverts'}>
       <small>Boosters</small>
-      <strong>{n ? fmtInt(n) : '—'}{ratio != null ? <em className={ratio >= 1 ? 'up' : 'down'}> ×{String(+ratio.toFixed(1)).replace('.', ',')}</em> : null}<Icon name="chevron" size={14} /></strong>
+      <strong>{n ? <>{fmtInt(n)} <em className="muted">ouvert{n > 1 ? 's' : ''}</em></> : <em className="muted">aucun</em>}<Icon name="chevron" size={14} /></strong>
     </button>
   );
 }
@@ -446,10 +528,10 @@ function BoosterPanel({ setId, info }) {
         </label>
       </div>
       <dl className="bp-sum">
-        <div><dt>Dépensé en boosters</dt><dd>{spent != null ? fmtEur(spent) : n ? 'prix à saisir' : '—'}</dd></div>
-        <div><dt>Cartes tirées et gardées ({fmtInt(info.boosterCards)})</dt><dd>{fmtEur(info.boosterValue)}</dd></div>
-        {spent ? <div className="bp-total"><dt>Écart</dt><dd className={info.boosterValue - spent >= 0 ? 'up' : 'down'}>{info.boosterValue - spent >= 0 ? '+' : ''}{fmtEur(info.boosterValue - spent)} <small>(×{String(+(info.boosterValue / spent).toFixed(1)).replace('.', ',')})</small></dd></div> : null}
+        <div><dt>Dépensé en boosters</dt><dd>{spent != null ? money(spent) : n ? 'prix à saisir' : '—'}</dd></div>
+        <div><dt>Cartes de ce set sans prix d'achat ({fmtInt(info.boosterCards)})</dt><dd>{money(info.boosterValue)}</dd></div>
       </dl>
+      <p className="muted small">L'app ne sait pas de quel booster vient chaque carte : toutes celles sans prix d'achat sont comptées ici, y compris celles d'avant tes boosters notés.</p>
     </section>
   );
 }

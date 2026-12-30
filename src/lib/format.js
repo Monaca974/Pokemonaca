@@ -7,7 +7,13 @@ export const fmtEurShort = (n) => (n == null ? '—' : n >= 1000 ? eur0.format(n
 export const fmtInt = (n) => int.format(n || 0);
 /** Avancement en % : arrondi vers le bas, 100 % seulement quand tout est là. */
 export const pctDone = (n, total) => (total ? Math.floor((n / total) * 100) : 0);
-export const fmtPct = (x) => (x == null ? '' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(0)} %`);
+// moins de 10 % : une décimale, pour ne jamais afficher « +0 % » sur une hausse
+export const fmtPct = (x) => {
+  if (x == null) return '';
+  const v = x * 100;
+  const d = Math.abs(v) < 10 && Math.abs(v) >= 0.05 ? 1 : 0;
+  return `${v > 0 ? '+' : ''}${v.toFixed(d).replace('.', ',')} %`;
+};
 
 export function ago(ts) {
   if (!ts) return 'jamais';
